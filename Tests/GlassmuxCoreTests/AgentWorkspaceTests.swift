@@ -47,9 +47,14 @@ struct AgentWorkspaceTests {
         #expect(Git.branchExists(repo, "glassmux/auth"))
         #expect(FileManager.default.fileExists(atPath: p.dir.appendingPathComponent(Hooks.settingsPath).path))
 
+        let skill = try String(contentsOf: p.dir.appendingPathComponent(BrowserSkill.path), encoding: .utf8)
+        #expect(skill.hasPrefix("---\nname: glassmux-browser\n"))
+        #expect(skill.contains("/Apps/Glassmux.app/Contents/MacOS/glassmux-cli browser"))
+
         let exclude = try String(contentsOf: repo.appendingPathComponent(".git/info/exclude"), encoding: .utf8)
         #expect(exclude.contains(Hooks.settingsPath + "\n"))
-        // The hook file is excluded, so the fresh worktree is clean.
+        #expect(exclude.contains(BrowserSkill.directory + "/\n"))
+        // The hook file and skill are excluded, so the fresh worktree is clean.
         #expect(Git.dirtySummary(p.dir) == nil)
     }
 

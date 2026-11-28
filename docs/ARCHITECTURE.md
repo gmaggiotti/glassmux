@@ -30,6 +30,8 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `AppearanceMode.swift` | System / light / dark (default dark). | — |
 | `SocketProtocol.swift` | Versioned newline-delimited JSON: `Request`/`Command`, `Response`, `JSONValue`, `LineCodec`. | `protocol.rs` (new format) |
 | `WorkspaceSummary.swift` | What `ls` returns (`WorkspaceSummary`/`PaneSummary`/`AgentSummary`) and its text table. | (new) |
+| `BrowserProtocol.swift` | `glassmux browser` requests and results, error codes, and the CLI's argument parser and output (`BrowserCommandLine`). | (new, M7) |
+| `BrowserSkill.swift` | The `glassmux-browser` Claude Code skill installed into agent directories. | (new, M7) |
 | `Browser.swift` | Pane kinds (`PaneKind`, `BrowserPane`) and `BrowserAddress.normalize` for typed URLs. Browser panes live in `Workspace.browsers`, beside `agents`; `WorkspaceList.openBrowser`/`resolveBrowser` open them and pick a command's target. | (new, M7) |
 | `UnixSocket.swift` | `SocketServer` (thread per connection, 0600, stale-socket recovery) and `SocketClient`. | `client.rs`/`server.rs` |
 | `EventStore.swift` | SQLite event log, same schema as Rust. | `store.rs` |
@@ -275,6 +277,44 @@ API key, and nothing leaves the machine.
 - **Focus:** `GlassmuxWebView.becomeFirstResponder` and the URL field's
   begin-editing tell the controller, which updates the model. `focus()`
   never pulls the user out of the URL field.
+
+### Browser commands (`glassmux browser …`)
+
+- **Protocol:** `{"v":1,"cmd":"browser","browser":{"action":"click","ref":"e3",…}}`
+  (`BrowserRequest`, a flat struct with optional fields). The answer is
+  `Response.browser` (`BrowserResult`). Failures set `Response.code`
+  (`stale_ref`, `timeout`, `no_browser`, `script_failed`, `not_supported`).
+  The CLI parses arguments with `BrowserCommandLine` in the core, where it's
+  tested.
+- **Threading:** browser requests are async (page loads, JavaScript). The
+  socket thread starts a main-actor task and waits on a semaphore
+  (`ResponseSlot`). Other commands still use `DispatchQueue.main.sync`. The
+  CLI's timeout is the command's own timeout plus 20 s.
+- **Targeting:** `--pane`, else the only browser in the caller's workspace
+  (`GLASSMUX_AGENT`, else `GLASSMUX_WORKSPACE`). Never chosen from focus.
+  `open` goes beside the calling agent's pane and takes focus only when
+  there's no caller or with `--focus true`.
+- **Page scripts** (`App/Browser/PageScripts.swift`, written from scratch):
+  `agent` is a user script in the `.defaultClient` content world, so pages
+  can't see or tamper with it. It builds the snapshot (an ARIA-ish role tree
+  with `eN` refs on interactive elements, including a pointer-cursor
+  heuristic for framework click handlers) and does click, fill, type, press
+  and scroll as DOM events. Refs live in that world's `window`, so a
+  navigation drops them and a stale ref fails with `STALE:` → `stale_ref`.
+  `console` runs in the page world and posts logs and uncaught errors to a
+  `WKScriptMessageHandler` (500 kept per pane). `eval` runs in the page world
+  through `callAsyncJavaScript` with `(0, eval)(code)`.
+- **Loads:** `WebPane.settledLoads` counts finished or failed navigations.
+  Navigation commands wait for it to move (15 s), and acting commands with
+  `--snapshot-after` wait 150 ms, plus the load if one started.
+- **Skill:** `BrowserSkill` writes `.claude/skills/glassmux-browser/SKILL.md`
+  (with the CLI's absolute path) into each Claude Code agent's directory
+  next to the hooks, git-excluded the same way.
+- **Known limits:** no Chrome DevTools Protocol in WKWebView, so no Playwright
+  or Puppeteer, network mocking, tracing, raw input, uploads or downloads
+  (`not_supported`). Clicks and keys are synthetic DOM events (`isTrusted`
+  is false). Snapshots skip iframes. A screenshot of a browser in a hidden
+  workspace may be blank.
 
 ## libghostty integration
 

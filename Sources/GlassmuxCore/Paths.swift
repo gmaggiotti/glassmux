@@ -1,11 +1,14 @@
 import Foundation
 
 /// An error whose message tells the user what to do next.
-public struct GlassmuxError: LocalizedError, Equatable, CustomStringConvertible {
+public struct GlassmuxError: LocalizedError, Equatable, CustomStringConvertible, Sendable {
     public let message: String
+    /// A stable reason scripts can check (`Response.code`), like `stale_ref`.
+    public let code: String?
 
-    public init(_ message: String) {
+    public init(_ message: String, code: String? = nil) {
         self.message = message
+        self.code = code
     }
 
     public var errorDescription: String? { message }

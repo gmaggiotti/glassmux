@@ -408,7 +408,9 @@ public struct WorkspaceList: Equatable, Sendable {
         switch ws.browserPanes.count {
         case 0:
             return .failure(
-                GlassmuxError("no browser in workspace \(ws.name); open one with glassmux browser open URL"))
+                GlassmuxError(
+                    "no browser in workspace \(ws.name); open one with glassmux browser open URL",
+                    code: BrowserErrorCode.noBrowser))
         case 1:
             return .success(ws.browserPanes[0])
         default:

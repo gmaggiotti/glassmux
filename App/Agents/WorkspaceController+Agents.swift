@@ -12,7 +12,16 @@ extension WorkspaceController {
     func startSocketServer() {
         let box = WeakBox(self)
         let server = SocketServer(path: paths.socket) { request in
-            DispatchQueue.main.sync {
+            // Browser commands await page loads and JavaScript, so they run
+            // as a main-actor task while this connection's thread waits.
+            if case let .browser(browserRequest) = request.command {
+                let answer = ResponseSlot()
+                Task { @MainActor in
+                    answer.set(await box.value?.handleBrowser(browserRequest) ?? .failure("glassmux is shutting down"))
+                }
+                return answer.wait()
+            }
+            return DispatchQueue.main.sync {
                 MainActor.assumeIsolated {
                     box.value?.handle(request) ?? .failure("glassmux is shutting down")
                 }
@@ -52,6 +61,8 @@ extension WorkspaceController {
             return apply(target, status: status, detail: message ?? "")
         case .list:
             return Response(ok: true, workspaces: list.summaries { panes[$0]?.workingDirectory })
+        case .browser:
+            return .failure("browser commands are handled asynchronously")
         case let .focus(target):
             guard show(target: target) else { return .failure("no agent or workspace named \(target)") }
             // Asked for explicitly, so it's fine to take focus from another app.
@@ -348,4 +359,21 @@ extension WorkspaceController {
 final class WeakBox<T: AnyObject>: @unchecked Sendable {
     weak var value: T?
     init(_ value: T) { self.value = value }
+}
+
+/// Hands one response from a main-actor task to the waiting socket thread.
+private final class ResponseSlot: @unchecked Sendable {
+    private let done = DispatchSemaphore(value: 0)
+    private var response = Response.failure("no answer")
+
+    func set(_ value: Response) {
+        response = value
+        done.signal()
+    }
+
+    /// The semaphore orders the write before this read.
+    func wait() -> Response {
+        done.wait()
+        return response
+    }
 }

@@ -95,11 +95,13 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/Agents/WorkspaceController+Agents.swift` | Socket handling, agent launch, status → UI, notifications, safe close. |
 | `App/Agents/AgentNotifier.swift` | macOS notifications and click-to-focus. |
 | `App/Agents/WorkspaceController+Session.swift` | Save and restore the session; Restart Agent. |
-| `App/Browser/WebPane.swift` | A browser pane: URL header plus a `WKWebView` with its own non-persistent data store. |
+| `App/Browser/WebPane.swift` | A browser pane: URL header plus a `WKWebView` with its own non-persistent data store; load tracking, console buffer, screenshots. |
+| `App/Browser/PageScripts.swift` | JavaScript run in pages: snapshot with refs, click/fill/type/press/scroll, console capture. |
+| `App/Browser/WorkspaceController+Browser.swift` | Answers `glassmux browser` requests. |
 | `App/Traces/TraceStore.swift` | One incremental `TraceReader` per Claude Code agent, refreshed on hooks and the 15 s timer, off the main thread. |
 | `App/Traces/TraceInspectorView.swift` | The trace inspector (⌥⌘I): totals, token breakdown, per-turn timeline. |
 | `Scripts/make-icon.swift` | Draws the placeholder app icon. |
-| `Sources/glassmux/main.swift` | The CLI (`report`, `hook`, `ls`, `focus`, `ping`). |
+| `Sources/glassmux/main.swift` | The CLI (`report`, `hook`, `ls`, `focus`, `browser`, `ping`). |
 | `App/Terminal/GhosttyRuntime.swift` | The one `TerminalController`: user config, theme, rejected-line fallback. |
 | `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |
 | `App/Terminal/GlassmuxTerminalView.swift` | Subclass of the package's view, with input fixes (dictation). |

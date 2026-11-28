@@ -66,6 +66,12 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
   ring, the sidebar and Dock show a badge, and macOS sends a notification.
   Click the notification, or press ⇧⌘U, to jump straight to that pane.
   The sidebar lists every agent under its workspace with its own status.
+- **A browser agents can drive.** ⇧⌘B opens a browser pane next to your
+  terminals. Agents open their dev server in it, read the page, fill in forms
+  and click through flows with `glassmux browser`, while you watch and keep
+  typing elsewhere. Each pane uses a private, throwaway session, so agents
+  never see your Safari logins. Claude Code agents get a `glassmux-browser`
+  skill that teaches them how.
 - **Safe by default.** Closing an agent never discards uncommitted work or
   deletes its branch unless you choose to. glassmux shows what would be lost
   ("3 files changed") and offers to keep the worktree.
@@ -268,6 +274,27 @@ glassmux ping                                      # is the app running?
 Any agent or script can report status this way, not just Claude Code.
 `new`, `send-keys`, `capture` and `kill` are coming next.
 
+### Browser
+
+```bash
+glassmux browser open localhost:3000       # open a browser pane in this workspace (prints its id)
+glassmux browser snapshot -i               # what you can interact with, with refs
+#   - textbox "Email" [ref=e2]
+#   - button "Submit" [ref=e5]
+glassmux browser fill e2 me@example.com
+glassmux browser click e5 --snapshot-after # act, then see the new page
+glassmux browser wait --url-contains /welcome
+glassmux browser get text main             # also: get url|title|html, screenshot, console, eval
+```
+
+Commands act on the only browser in the workspace they run in. Pass
+`--pane ID` (from `glassmux ls`) to pick another. Refs last until the next
+snapshot or navigation. Agents never get keyboard focus unless they ask for
+it with `open --focus true`. Run `glassmux browser --help` for every command.
+Browser panes are WebKit views without a DevTools protocol, so network
+mocking, tracing and Playwright aren't available. Those commands answer
+`not_supported`.
+
 ### Protocol
 
 Newline-delimited JSON over a Unix socket (`~/.glassmux/glassmux.sock`,
@@ -361,7 +388,7 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Per-agent LLM traces: prompts, tool calls, tokens and estimated cost (Claude Code)
 - [x] CI: tests, lint and a zero-warning build on every PR
 - [ ] Developer ID signing and notarization
-- [ ] In-app browser that agents can drive
+- [x] In-app browser that agents can drive (`glassmux browser`, ⇧⌘B)
 - [ ] Voice control: push-to-talk with local speech recognition, and talking to a specific agent ("socket-api, run the tests"). Plain dictation into the terminal already works.
 - [x] `glassmux ls` and `glassmux focus`
 - [ ] Later: the rest of the CLI and socket API (`new`, `send-keys`, `capture`, `kill`)

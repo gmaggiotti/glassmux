@@ -29,17 +29,40 @@ final class WebPane: NSObject {
     var onTitleChange: (() -> Void)?
     var onURLChange: ((String) -> Void)?
 
+    /// Page loads that finished or failed; commands wait for it to move.
+    private(set) var settledLoads = 0
+    /// Why the last load failed, until the next one starts.
+    private(set) var lastLoadError: String?
+    private var showingErrorPage = false
+    /// The address last asked for. WebKit puts `url` back to the previous
+    /// page before reporting a failure, so errors name this instead.
+    private var requestedURL: String?
+    /// What the page logged, oldest first (capped).
+    private(set) var consoleEntries: [ConsoleEntry] = []
+    static let consoleLimit = 500
+
     init(id: PaneID, url: String) {
         self.id = id
         currentURL = url
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
+        let scripts = config.userContentController
+        scripts.addUserScript(
+            WKUserScript(
+                source: PageScripts.agent, injectionTime: .atDocumentStart, forMainFrameOnly: true,
+                in: .defaultClient))
+        scripts.addUserScript(
+            WKUserScript(
+                source: PageScripts.console, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        let relay = ConsoleRelay()
+        scripts.add(relay, contentWorld: .page, name: "glassmuxConsole")
         webView = GlassmuxWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 300), configuration: config)
         view = WebPaneView(frame: NSRect(x: 0, y: 0, width: 400, height: 300 + Self.headerHeight))
         backButton = Self.button("chevron.left", "Back")
         forwardButton = Self.button("chevron.right", "Forward")
         reloadButton = Self.button("arrow.clockwise", "Reload")
         super.init()
+        relay.pane = self
         buildViews()
         observe()
         if url.isEmpty {
@@ -168,6 +191,7 @@ final class WebPane: NSObject {
     func load(_ text: String) -> Bool {
         guard let normalized = BrowserAddress.normalize(text), let url = URL(string: normalized) else { return false }
         setCurrentURL(normalized)
+        requestedURL = normalized
         addressField.stringValue = normalized
         if url.isFileURL {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
@@ -216,6 +240,7 @@ final class WebPane: NSObject {
     }
 
     func close() {
+        webView.configuration.userContentController.removeAllScriptMessageHandlers()
         observations.removeAll()
         webView.stopLoading()
         webView.navigationDelegate = nil
@@ -280,12 +305,30 @@ extension WebPane: WKNavigationDelegate, WKUIDelegate {
         showError(error)
     }
 
+    func webView(_: WKWebView, didStartProvisionalNavigation _: WKNavigation!) {
+        if !showingErrorPage { lastLoadError = nil }
+    }
+
+    func webView(_: WKWebView, didFinish _: WKNavigation!) {
+        requestedURL = nil
+        if showingErrorPage {
+            showingErrorPage = false
+        } else {
+            settledLoads += 1
+        }
+    }
+
     private func showError(_ error: Error) {
         let ns = error as NSError
         // Cancelled: the user (or a new navigation) interrupted it.
         if ns.domain == NSURLErrorDomain, ns.code == NSURLErrorCancelled { return }
         if ns.domain == "WebKitErrorDomain", ns.code == 102 { return }  // frame load interrupted (downloads)
-        let failed = (ns.userInfo[NSURLErrorFailingURLStringErrorKey] as? String) ?? currentURL
+        let failed =
+            (ns.userInfo[NSURLErrorFailingURLStringErrorKey] as? String)
+            ?? (ns.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString ?? requestedURL ?? currentURL
+        lastLoadError = "\(error.localizedDescription) (\(failed))"
+        settledLoads += 1
+        showingErrorPage = true
         webView.loadHTMLString(Self.errorPage(failed, error), baseURL: nil)
         setCurrentURL(failed)
         addressField.stringValue = failed
@@ -351,5 +394,109 @@ final class GlassmuxWebView: WKWebView {
         let took = super.becomeFirstResponder()
         if took { onFocus?() }
         return took
+    }
+}
+
+// MARK: - Driving the page (glassmux browser …)
+
+extension WebPane {
+    struct ScriptError: Error {
+        var message: String
+        var stale: Bool
+    }
+
+    /// Call one of the agent script's functions in its isolated world.
+    func agent(_ body: String, _ arguments: [String: Any] = [:]) async throws(ScriptError) -> Any? {
+        do {
+            return try await webView.callAsyncJavaScript(
+                body, arguments: arguments, in: nil, contentWorld: .defaultClient)
+        } catch {
+            throw Self.scriptError(error)
+        }
+    }
+
+    /// Run the caller's JavaScript in the page's own world, so it sees the
+    /// page's globals. Values come back as JSON-compatible data.
+    func evaluate(_ code: String) async throws(ScriptError) -> Any? {
+        let body = """
+            const value = await (0, eval)(code);
+            if (value === undefined) return null;
+            if (value instanceof Node) return value.outerHTML ? value.outerHTML.slice(0, 2000) : String(value);
+            try { return JSON.parse(JSON.stringify(value)); } catch (e) { return String(value); }
+            """
+        do {
+            return try await webView.callAsyncJavaScript(body, arguments: ["code": code], in: nil, contentWorld: .page)
+        } catch {
+            throw Self.scriptError(error)
+        }
+    }
+
+    private static func scriptError(_ error: Error) -> ScriptError {
+        let ns = error as NSError
+        var message =
+            (ns.userInfo["WKJavaScriptExceptionMessage"] as? String) ?? ns.localizedDescription
+        if message.hasPrefix("Error: ") { message.removeFirst(7) }
+        if message.hasPrefix("STALE:") { return ScriptError(message: String(message.dropFirst(6)), stale: true) }
+        return ScriptError(message: message, stale: false)
+    }
+
+    /// Wait until a load that started after `settledLoads` was `before`
+    /// finishes (or fails), up to `timeout` seconds. Returns false on timeout.
+    func waitForLoad(after before: Int, timeout: TimeInterval) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while settledLoads <= before {
+            if Date() > deadline { return false }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return true
+    }
+
+    /// Let a click or key press start its navigation, then wait for it.
+    func settle(timeout: TimeInterval = 10) async {
+        let before = settledLoads
+        try? await Task.sleep(for: .milliseconds(150))
+        if webView.isLoading { _ = await waitForLoad(after: before, timeout: timeout) }
+    }
+
+    func navigateBack() -> Bool { webView.goBack() != nil }
+    func navigateForward() -> Bool { webView.goForward() != nil }
+    func reloadPage() { reloadOrStopIfIdle() }
+
+    private func reloadOrStopIfIdle() {
+        if webView.url == nil || webView.url?.absoluteString == "about:blank", !currentURL.isEmpty {
+            load(currentURL)
+        } else {
+            webView.reload()
+        }
+    }
+
+    func screenshot(to url: URL) async throws -> URL {
+        let image = try await webView.takeSnapshot(configuration: nil)
+        guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
+            let png = bitmap.representation(using: .png, properties: [:])
+        else { throw GlassmuxError("could not encode the screenshot") }
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try png.write(to: url)
+        return url
+    }
+
+    fileprivate func record(level: String, message: String) {
+        consoleEntries.append(ConsoleEntry(level: level, message: message, at: Date()))
+        if consoleEntries.count > Self.consoleLimit {
+            consoleEntries.removeFirst(consoleEntries.count - Self.consoleLimit)
+        }
+    }
+}
+
+/// Receives console messages. Separate from `WebPane` because the content
+/// controller holds its handlers strongly.
+private final class ConsoleRelay: NSObject, WKScriptMessageHandler {
+    weak var pane: WebPane?
+
+    func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any], let text = body["message"] as? String else { return }
+        let level = (body["level"] as? String) ?? "log"
+        MainActor.assumeIsolated { pane?.record(level: level, message: text) }
     }
 }

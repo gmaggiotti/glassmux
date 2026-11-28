@@ -208,6 +208,10 @@ but **write everything from scratch: cmux is AGPL**.
   > (beside `agents`), `openBrowser`/`setBrowserURL`/`resolveBrowser`,
   > session save and restore, and pane kind and URL in `ls`. The browser
   > pane (WKWebView, header, ⇧⌘B, ⌘L, isolated data store) is done too.
+  > The socket commands, the `glassmux browser` CLI and the skill are done
+  > as well. One deviation: `open` takes focus only when there's no calling
+  > agent, or with `--focus true`. What's left is the done-when check with
+  > a real Claude Code agent.
 - **Shortcuts.** ⇧⌘B opens a browser split beside the focused pane, and ⌘L
   focuses its URL field. Add both to `GhosttyUserConfig.reservedKeys`.
 - **Isolation.** Each browser pane gets its own non-persistent
