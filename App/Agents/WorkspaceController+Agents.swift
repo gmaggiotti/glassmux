@@ -2,8 +2,8 @@ import AppKit
 import GlassmuxCore
 import SwiftUI
 
-/// Agent workspaces: the New Agent sheet, launching, status from hooks and
-/// `glassmux report`, notifications, and the safe close.
+/// Agents: the New Agent sheet, launching (in a new workspace or a split),
+/// status from hooks and `glassmux report`, notifications, and safe close.
 extension WorkspaceController {
     // MARK: - Socket
 
@@ -37,21 +37,21 @@ extension WorkspaceController {
         switch request.command {
         case .ping:
             return .ok
-        case let .hook(name, payload):
+        case let .hook(target, payload):
             let update = Hooks.interpret(json: payload.data)
-            record(name, kind: update.kind, detail: update.detail)
-            return apply(name, status: update.status, detail: update.detail)
-        case let .report(name, status, message):
-            record(name, kind: "report", detail: "\(status.rawValue)\(message.map { ": \($0)" } ?? "")")
-            return apply(name, status: status, detail: message ?? "")
+            record(target, kind: update.kind, detail: update.detail)
+            return apply(target, status: update.status, detail: update.detail)
+        case let .report(target, status, message):
+            record(target, kind: "report", detail: "\(status.rawValue)\(message.map { ": \($0)" } ?? "")")
+            return apply(target, status: status, detail: message ?? "")
         }
     }
 
-    private func apply(_ name: String, status: AgentStatus?, detail: String) -> Response {
-        guard list.workspace(named: name) != nil else {
-            return .failure("no workspace named \(name)")
+    private func apply(_ target: String, status: AgentStatus?, detail: String) -> Response {
+        guard list.isKnownTarget(target) else {
+            return .failure("no agent or workspace named \(target)")
         }
-        if let transition = list.report(workspace: name, status: status, detail: detail) {
+        if let transition = list.report(target: target, status: status, detail: detail) {
             render()
             notifyIfUseful(transition)
         } else {
@@ -65,13 +65,15 @@ extension WorkspaceController {
     private func notifyIfUseful(_ t: StatusTransition) {
         let finishedTurn = t.to == .idle && t.from == .working
         guard t.to == .waiting || finishedTurn || t.to == .exited else { return }
-        let looking = NSApp.isActive && view.window?.isKeyWindow == true && list.selectedID == t.workspace
+        let ws = list.selected
+        let visible = ws?.id == t.workspace && (t.pane.map { ws?.isVisible($0) ?? false } ?? true)
+        let looking = NSApp.isActive && view.window?.isKeyWindow == true && visible
         if !looking { notifier.notify(t) }
     }
 
-    func record(_ workspace: String, kind: String, detail: String) {
+    func record(_ target: String, kind: String, detail: String) {
         do {
-            try store?.record(workspace: workspace, kind: kind, detail: detail)
+            try store?.record(workspace: target, kind: kind, detail: detail)
         } catch {
             NSLog("glassmux: %@", error.localizedDescription)
         }
@@ -79,19 +81,35 @@ extension WorkspaceController {
 
     // MARK: - Navigation
 
-    func showWorkspace(named name: String) {
-        guard let ws = list.workspace(named: name) else { return }
-        list.select(id: ws.id)
+    /// Bring an agent (or workspace) into view: select its workspace and
+    /// focus its pane.
+    func show(target name: String) {
+        if let (_, pane, _) = list.agent(named: name) {
+            list.focus(pane: pane)
+        } else if let ws = list.workspace(named: name) {
+            list.select(id: ws.id)
+        } else {
+            return
+        }
         view.window?.makeKeyAndOrderFront(nil)
         render()
     }
 
+    func focusAgent(workspace: WorkspaceID, pane: PaneID) {
+        list.focus(pane: pane)
+        render()
+    }
+
     @objc func jumpToWaitingAgent(_: Any?) {
-        guard let id = list.nextNeedingAttention() else {
+        guard let hit = list.nextNeedingAttention() else {
             NSSound.beep()
             return
         }
-        list.select(id: id)
+        if let pane = hit.pane {
+            list.focus(pane: pane)
+        } else {
+            list.select(id: hit.workspace)
+        }
         render()
     }
 
@@ -99,9 +117,9 @@ extension WorkspaceController {
 
     @objc func newAgent(_: Any?) {
         guard let window = view.window, agentSheet == nil else { return }
-        let model = NewAgentModel(directory: URL(fileURLWithPath: currentDirectory),
-                                  takenNames: Set(list.workspaces.map(\.name)),
-                                  worktreesDir: paths.worktrees)
+        let taken = Set(list.workspaces.flatMap { ws in [ws.name] + ws.agents.values.map(\.name) })
+        let model = NewAgentModel(directory: URL(fileURLWithPath: currentDirectory), takenNames: taken,
+                                  worktreesDir: paths.worktrees, canSplit: list.selected != nil)
         let sheet = NSWindow(contentViewController: NSHostingController(rootView: NewAgentSheet(model: model)))
         model.onCancel = { [weak self] in self?.dismissAgentSheet() }
         model.onCreate = { [weak self] request in self?.launchAgent(request, model: model) }
@@ -115,7 +133,7 @@ extension WorkspaceController {
     }
 
     /// Create the worktree and hooks (git work, off the main thread), then
-    /// open the agent's workspace.
+    /// open the agent's pane.
     func launchAgent(_ request: AgentRequest, model: NewAgentModel) {
         model.isWorking = true
         let paths = paths
@@ -133,7 +151,7 @@ extension WorkspaceController {
                 switch result {
                 case let .success(prepared):
                     self.dismissAgentSheet()
-                    self.openAgentWorkspace(request, prepared: prepared, hooks: hookKind == "claude")
+                    self.openAgent(request, prepared: prepared, hooks: hookKind == "claude")
                 case let .failure(error):
                     model.error = error.localizedDescription
                 }
@@ -141,17 +159,27 @@ extension WorkspaceController {
         }
     }
 
-    private func openAgentWorkspace(_ request: AgentRequest, prepared: AgentWorkspace.Prepared, hooks: Bool) {
+    private func openAgent(_ request: AgentRequest, prepared: AgentWorkspace.Prepared, hooks: Bool) {
         let launch = AgentLaunch(agent: request.agent, prompt: request.prompt, workdir: prepared)
-        let (ws, pane) = list.add(name: request.name, agent: launch)
+        let workspace: WorkspaceID
+        let pane: PaneID
+        switch request.placement {
+        case .newWorkspace:
+            (workspace, pane) = list.add(name: request.name, agent: launch)
+            makeContainer(for: workspace)
+        case .splitRight, .splitDown:
+            guard let ws = list.selectedID,
+                  let p = list.splitFocused(request.placement == .splitRight ? .right : .down,
+                                            agent: launch, agentName: request.name)
+            else { return }
+            (workspace, pane) = (ws, p)
+        }
         if !hooks {
-            list.report(workspace: request.name, status: nil,
+            list.report(target: request.name, status: nil,
                         detail: "running \(request.agent) (it doesn't report status)")
         }
-        makeContainer(for: ws)
         let script = AgentWorkspace.agentCommand(agent: request.agent, prompt: request.prompt, cli: cliPath)
-        makePane(pane, in: ws, cwd: prepared.dir.path, command: Self.inLoginShell(script))
-        agentPanes[ws] = pane
+        makePane(pane, in: workspace, cwd: prepared.dir.path, command: Self.inLoginShell(script), agent: request.name)
         notifier.requestPermissionIfNeeded()
         record(request.name, kind: "created",
                detail: "\(request.agent) in \(prepared.dir.path)\(prepared.branch.map { " on \($0)" } ?? "")")
@@ -165,18 +193,61 @@ extension WorkspaceController {
         return "\(AgentWorkspace.shellQuote(shell)) -l -i -c \(AgentWorkspace.shellQuote(script))"
     }
 
+    // MARK: - Agent pane actions
+
+    /// The menu behind an agent pane's header.
+    func agentMenu(for pane: PaneID) -> NSMenu? {
+        guard let agent = list.agent(in: pane) else { return nil }
+        let menu = NSMenu()
+        let reveal = menu.addItem(withTitle: "Reveal Worktree in Finder", action: #selector(revealAgentWorktree(_:)), keyEquivalent: "")
+        reveal.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
+        reveal.representedObject = pane
+        reveal.target = self
+        if let branch = agent.launch.workdir.branch {
+            let copy = menu.addItem(withTitle: "Copy Branch Name (\(branch))", action: #selector(copyAgentBranch(_:)), keyEquivalent: "")
+            copy.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
+            copy.representedObject = pane
+            copy.target = self
+        }
+        menu.addItem(.separator())
+        let close = menu.addItem(withTitle: "Close Agent…", action: #selector(closeAgentPane(_:)), keyEquivalent: "")
+        close.image = NSImage(systemSymbolName: "xmark.square", accessibilityDescription: nil)
+        close.representedObject = pane
+        close.target = self
+        return menu
+    }
+
+    /// The pane a menu item is about: its `representedObject`, else the
+    /// focused pane (menu bar).
+    private func pane(from sender: Any?) -> PaneID? {
+        sender as? PaneID ?? (sender as? NSMenuItem)?.representedObject as? PaneID ?? list.focusedPane
+    }
+
+    @objc func revealAgentWorktree(_ sender: Any?) {
+        guard let pane = pane(from: sender), let agent = list.agent(in: pane) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([agent.launch.workdir.dir])
+    }
+
+    @objc func copyAgentBranch(_ sender: Any?) {
+        guard let pane = pane(from: sender), let branch = list.agent(in: pane)?.launch.workdir.branch else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(branch, forType: .string)
+    }
+
+    @objc func closeAgentPane(_ sender: Any?) {
+        guard let pane = pane(from: sender) else { return }
+        closePanes([pane])
+    }
+
     // MARK: - Closing
 
-    /// Ask how to close an agent workspace that has a worktree. Uncommitted
-    /// changes are only discarded on an explicit, destructive choice, and
-    /// the branch is kept unless the user ticks "delete branch".
-    func confirmAgentClose(
-        _ ws: Workspace, _ agent: AgentLaunch,
-        then proceed: @escaping (AgentWorkspace.CleanupOptions) -> Void
-    ) {
+    /// Ask how to close an agent that has a worktree. Uncommitted changes
+    /// are only discarded on an explicit, destructive choice, and the branch
+    /// is kept unless the user ticks "delete branch".
+    func confirmAgentClose(_ agent: PaneAgent, then proceed: @escaping (AgentWorkspace.CleanupOptions) -> Void) {
         guard let window = view.window else { return }
-        let dir = agent.workdir.dir
-        let branch = agent.workdir.branch ?? "its branch"
+        let dir = agent.launch.workdir.dir
+        let branch = agent.launch.workdir.branch ?? "its branch"
         let dirty = FileManager.default.fileExists(atPath: dir.path) ? Git.dirtySummary(dir) : nil
 
         let alert = NSAlert()
@@ -185,12 +256,12 @@ extension WorkspaceController {
         alert.suppressionButton?.state = .off
         if let dirty {
             alert.alertStyle = .critical
-            alert.messageText = "“\(ws.name)” has uncommitted changes"
+            alert.messageText = "Agent “\(agent.name)” has uncommitted changes"
             alert.informativeText = "\(dirty) in \(abbreviate(dir.path)). Keep the worktree to come back to them, or discard them. Commits on \(branch) are kept either way, unless you delete the branch."
             alert.addButton(withTitle: "Keep Worktree")
             alert.addButton(withTitle: "Discard Changes").hasDestructiveAction = true
         } else {
-            alert.messageText = "Close agent “\(ws.name)”?"
+            alert.messageText = "Close agent “\(agent.name)”?"
             alert.informativeText = "Its worktree \(abbreviate(dir.path)) is removed. The branch \(branch) and its commits are kept, so you can resume or merge it later."
             alert.addButton(withTitle: "Close")
             alert.addButton(withTitle: "Keep Worktree")
@@ -211,16 +282,15 @@ extension WorkspaceController {
         }
     }
 
-    /// The workspace's last pane is gone: clean up its worktree as the user
-    /// chose, or keep everything if they weren't asked (the shell exited).
-    func finishAgentWorkspace(_ ws: Workspace) {
-        guard let agent = ws.agent else { return }
-        let options = cleanupOnClose.removeValue(forKey: ws.id) ?? .init(keepWorktree: true)
+    /// An agent's pane is gone: clean up its worktree as the user chose, or
+    /// keep everything if they weren't asked (the shell exited).
+    func finishAgent(_ agent: PaneAgent, pane: PaneID) {
+        let options = cleanupOnClose.removeValue(forKey: pane) ?? .init(keepWorktree: true)
         do {
-            let notes = try AgentWorkspace.cleanup(agent.workdir, options: options)
-            record(ws.name, kind: "closed", detail: notes.joined(separator: "; "))
+            let notes = try AgentWorkspace.cleanup(agent.launch.workdir, options: options)
+            record(agent.name, kind: "closed", detail: notes.joined(separator: "; "))
         } catch {
-            record(ws.name, kind: "closed", detail: "cleanup failed: \(error.localizedDescription)")
+            record(agent.name, kind: "closed", detail: "cleanup failed: \(error.localizedDescription)")
             if let window = view.window {
                 NSAlert(error: error).beginSheetModal(for: window)
             }

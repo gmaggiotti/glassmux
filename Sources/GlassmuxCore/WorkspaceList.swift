@@ -3,7 +3,7 @@ import Foundation
 
 public typealias WorkspaceID = Int
 
-/// A named split tree of terminal panes.
+/// A named split tree of terminal panes. Any pane can run an agent.
 public struct Workspace: Identifiable, Equatable, Codable, Sendable {
     public let id: WorkspaceID
     public var name: String
@@ -12,19 +12,43 @@ public struct Workspace: Identifiable, Equatable, Codable, Sendable {
     public var focused: PaneID
     /// When true, only `focused` is shown, filling the workspace.
     public var zoomed = false
-    /// Set for agent workspaces (started from the New Agent sheet).
-    public var agent: AgentLaunch?
-    /// Last status an agent (or `glassmux report`) reported, if any.
+    /// Agents, keyed by the pane they run in.
+    public var agents: [PaneID: PaneAgent] = [:]
+    /// Status reported for the workspace itself (`glassmux report` from a
+    /// plain shell pane), as opposed to one of its agents.
     public var status: StatusInfo?
 
     public var panes: [PaneID] { tree.panes }
 
-    /// Waiting and not yet looked at.
-    public var needsAttention: Bool { status?.needsAttention ?? false }
+    /// Agent panes in reading order.
+    public var agentPanes: [PaneID] { panes.filter { agents[$0] != nil } }
+
+    /// Whether `pane` can be seen right now (not hidden behind a zoom).
+    public func isVisible(_ pane: PaneID) -> Bool {
+        !zoomed || pane == focused
+    }
+
+    /// Some agent here is waiting and hasn't been looked at.
+    public var needsAttention: Bool {
+        agents.values.contains { $0.status.needsAttention } || (status?.needsAttention ?? false)
+    }
+
+    /// The most urgent status among its agents (and its own), for the sidebar.
+    public var summaryStatus: AgentStatus? {
+        (agents.values.map(\.status.status) + [status?.status].compactMap { $0 })
+            .max { $0.urgency < $1.urgency }
+    }
 }
 
-/// How an agent workspace was started; enough to clean it up and, later,
-/// to restore it.
+/// An agent running in a pane.
+public struct PaneAgent: Equatable, Codable, Sendable {
+    /// Its address (hooks report to it), branch suffix and worktree folder.
+    public var name: String
+    public var launch: AgentLaunch
+    public var status: StatusInfo
+}
+
+/// How an agent was started; enough to clean it up and, later, to restore it.
 public struct AgentLaunch: Equatable, Codable, Sendable {
     /// "claude", "codex", or a custom command line.
     public var agent: String
@@ -46,13 +70,29 @@ public struct StatusInfo: Equatable, Codable, Sendable {
     public var since: Date
     /// When `detail` last changed (any event).
     public var updated: Date
-    /// Became waiting and the user hasn't looked at it since.
+    /// Became waiting while not visible, and nobody has looked since.
     public var needsAttention: Bool
+}
+
+public extension AgentStatus {
+    /// Which status the sidebar shows for a group: the one needing you most.
+    var urgency: Int {
+        switch self {
+        case .exited: 0
+        case .idle: 1
+        case .starting: 2
+        case .working: 3
+        case .waiting: 4
+        }
+    }
 }
 
 /// A status change worth telling the user about.
 public struct StatusTransition: Equatable, Sendable {
     public var workspace: WorkspaceID
+    /// The agent's pane, or nil for a workspace-level report.
+    public var pane: PaneID?
+    /// Agent name (or workspace name for a workspace-level report).
     public var name: String
     public var from: AgentStatus?
     public var to: AgentStatus
@@ -70,8 +110,8 @@ public enum CloseResult: Equatable, Sendable {
 }
 
 /// Every workspace in the window and which one is selected. The app
-/// mirrors this into views; all rules about focus live here so they can be
-/// tested without AppKit.
+/// mirrors this into views; all rules about focus and status live here so
+/// they can be tested without AppKit.
 public struct WorkspaceList: Equatable, Sendable {
     public private(set) var workspaces: [Workspace] = []
     public private(set) var selectedID: WorkspaceID?
@@ -92,12 +132,28 @@ public struct WorkspaceList: Equatable, Sendable {
         workspaces.first { $0.name == name }
     }
 
-    public func isNameTaken(_ name: String) -> Bool {
-        workspaces.contains { $0.name == name }
-    }
-
     public func workspace(containing pane: PaneID) -> Workspace? {
         workspaces.first { $0.tree.contains(pane) }
+    }
+
+    /// The agent with this name, wherever it runs.
+    public func agent(named name: String) -> (workspace: Workspace, pane: PaneID, agent: PaneAgent)? {
+        for ws in workspaces {
+            if let (pane, agent) = ws.agents.first(where: { $0.value.name == name }) {
+                return (ws, pane, agent)
+            }
+        }
+        return nil
+    }
+
+    public func agent(in pane: PaneID) -> PaneAgent? {
+        workspace(containing: pane)?.agents[pane]
+    }
+
+    /// Workspace and agent names share one namespace: both are addresses
+    /// for `glassmux report` and the CLI.
+    public func isNameTaken(_ name: String) -> Bool {
+        workspace(named: name) != nil || agent(named: name) != nil
     }
 
     /// The pane that should have keyboard focus right now.
@@ -105,20 +161,18 @@ public struct WorkspaceList: Equatable, Sendable {
 
     // MARK: - Workspaces
 
-    /// Add a workspace with one pane and select it. Agent workspaces start
-    /// in the `starting` state.
+    /// Add a workspace with one pane and select it. With `agent`, that pane
+    /// runs the agent, and the workspace takes the agent's name.
     @discardableResult
     public mutating func add(name: String? = nil, agent: AgentLaunch? = nil, now: Date = Date())
         -> (workspace: WorkspaceID, pane: PaneID)
     {
         lastWorkspace += 1
         let pane = newPaneID()
-        var workspace = Workspace(id: lastWorkspace, name: name ?? uniqueName("shell"),
-                                  tree: .leaf(pane), focused: pane)
+        let wsName = name ?? uniqueName("shell")
+        var workspace = Workspace(id: lastWorkspace, name: wsName, tree: .leaf(pane), focused: pane)
         if let agent {
-            workspace.agent = agent
-            workspace.status = StatusInfo(status: .starting, detail: "starting \(agent.agent)",
-                                          since: now, updated: now, needsAttention: false)
+            workspace.agents[pane] = Self.newAgent(wsName, agent, now)
         }
         workspaces.append(workspace)
         selectedID = workspace.id
@@ -153,74 +207,120 @@ public struct WorkspaceList: Equatable, Sendable {
         markSeen(selectedID)
     }
 
-    /// Agent workspaces keep their name: it's their branch, worktree folder
-    /// and the address their hooks report to.
+    /// Rename a workspace. Agents keep their own names (their branch and
+    /// hook address), so this never affects them.
     public mutating func rename(_ id: WorkspaceID, to name: String) throws {
-        guard let ws = workspaces.first(where: { $0.id == id }) else { return }
-        guard ws.agent == nil else {
-            throw GlassmuxError("agent workspaces can't be renamed: the name is their branch and worktree")
-        }
+        guard let ws = workspaces.first(where: { $0.id == id }), ws.name != name else { return }
         try AgentWorkspace.validateName(name)
-        guard !workspaces.contains(where: { $0.name == name && $0.id != id }) else {
-            throw GlassmuxError("a workspace named \(name) already exists")
+        guard !isNameTaken(name) else {
+            throw GlassmuxError("the name \(name) is already used by a workspace or agent")
         }
         update(id) { $0.name = name }
     }
 
     // MARK: - Status
 
-    /// Record what a workspace's agent reported. `status == nil` updates the
-    /// detail only (e.g. a PostToolUse event). Returns the transition when
-    /// the status actually changed.
+    /// Record what an agent (or a workspace) reported. `target` is an agent
+    /// name or a workspace name. `status == nil` updates the detail only
+    /// (e.g. a PostToolUse event). Returns the transition when the status
+    /// actually changed; nil also when the target is unknown.
     @discardableResult
     public mutating func report(
-        workspace name: String, status: AgentStatus?, detail: String, now: Date = Date()
+        target: String, status: AgentStatus?, detail: String, now: Date = Date()
     ) -> StatusTransition? {
-        guard let ws = workspace(named: name) else { return nil }
-        let old = ws.status
+        if let (ws, pane, agent) = agent(named: target) {
+            let seen = selectedID == ws.id && ws.isVisible(pane)
+            guard let info = Self.updated(agent.status, status, detail, now, seen: seen) else { return nil }
+            update(ws.id) { $0.agents[pane]?.status = info }
+            guard info.status != agent.status.status else { return nil }
+            return StatusTransition(workspace: ws.id, pane: pane, name: agent.name,
+                                    from: agent.status.status, to: info.status, detail: detail)
+        }
+        if let ws = workspace(named: target) {
+            guard let info = Self.updated(ws.status, status, detail, now, seen: selectedID == ws.id) else { return nil }
+            update(ws.id) { $0.status = info }
+            guard info.status != ws.status?.status else { return nil }
+            return StatusTransition(workspace: ws.id, pane: nil, name: ws.name,
+                                    from: ws.status?.status, to: info.status, detail: detail)
+        }
+        return nil
+    }
+
+    public func isKnownTarget(_ name: String) -> Bool { isNameTaken(name) }
+
+    private static func updated(
+        _ old: StatusInfo?, _ status: AgentStatus?, _ detail: String, _ now: Date, seen: Bool
+    ) -> StatusInfo? {
         guard let newStatus = status ?? old?.status else { return nil }
         let changed = old?.status != newStatus
-        // Looking at the workspace right now counts as having seen it.
-        let seen = selectedID == ws.id
-        update(ws.id) {
-            $0.status = StatusInfo(
-                status: newStatus,
-                detail: detail.isEmpty ? (old?.detail ?? "") : detail,
-                since: changed ? now : (old?.since ?? now),
-                updated: now,
-                needsAttention: newStatus == .waiting && (changed ? !seen : (old?.needsAttention ?? false))
-            )
-        }
-        guard changed else { return nil }
-        return StatusTransition(workspace: ws.id, name: ws.name, from: old?.status, to: newStatus, detail: detail)
+        return StatusInfo(
+            status: newStatus,
+            detail: detail.isEmpty ? (old?.detail ?? "") : detail,
+            since: changed ? now : (old?.since ?? now),
+            updated: now,
+            needsAttention: newStatus == .waiting && (changed ? !seen : (old?.needsAttention ?? false))
+        )
     }
 
-    /// The next workspace that needs attention after the selected one
-    /// (wrapping), or any waiting one if none is unseen.
-    public func nextNeedingAttention() -> WorkspaceID? {
+    /// The next agent pane that needs attention after the current position
+    /// (wrapping), else any waiting agent pane that isn't focused.
+    public func nextNeedingAttention() -> (workspace: WorkspaceID, pane: PaneID?)? {
         guard !workspaces.isEmpty else { return nil }
-        let start = (selectedIndex ?? -1) + 1
-        let order = (0 ..< workspaces.count).map { workspaces[(start + $0) % workspaces.count] }
-        return order.first(where: \.needsAttention)?.id
-            ?? order.first(where: { $0.status?.status == .waiting && $0.id != selectedID })?.id
+        let start = selectedIndex ?? 0
+        let order = (0 ... workspaces.count).map { workspaces[(start + $0) % workspaces.count] }
+        var candidates: [(WorkspaceID, PaneID?, Bool)] = []
+        for ws in order {
+            for pane in ws.agentPanes {
+                let status = ws.agents[pane]!.status
+                guard status.status == .waiting else { continue }
+                candidates.append((ws.id, pane, status.needsAttention))
+            }
+            if let status = ws.status, status.status == .waiting {
+                candidates.append((ws.id, nil, status.needsAttention))
+            }
+        }
+        let current = (selectedID, focusedPane)
+        let notCurrent = candidates.filter { !($0.0 == current.0 && ($0.1 == nil || $0.1 == current.1)) }
+        if let hit = notCurrent.first(where: \.2) ?? candidates.first(where: \.2) ?? notCurrent.first {
+            return (hit.0, hit.1)
+        }
+        return nil
     }
 
+    /// Everything visible in this workspace now counts as seen.
     private mutating func markSeen(_ id: WorkspaceID?) {
         guard let id else { return }
-        update(id) { $0.status?.needsAttention = false }
+        update(id) { ws in
+            for pane in ws.agents.keys where ws.isVisible(pane) {
+                ws.agents[pane]?.status.needsAttention = false
+            }
+            ws.status?.needsAttention = false
+        }
+    }
+
+    private static func newAgent(_ name: String, _ launch: AgentLaunch, _ now: Date) -> PaneAgent {
+        PaneAgent(name: name, launch: launch,
+                  status: StatusInfo(status: .starting, detail: "starting \(launch.agent)",
+                                     since: now, updated: now, needsAttention: false))
     }
 
     // MARK: - Panes
 
     /// Split the selected workspace's focused pane; the new pane gets focus.
+    /// With `agent`, the new pane runs that agent under `agentName`.
     @discardableResult
-    public mutating func splitFocused(_ axis: SplitAxis) -> PaneID? {
+    public mutating func splitFocused(
+        _ axis: SplitAxis, agent: AgentLaunch? = nil, agentName: String? = nil, now: Date = Date()
+    ) -> PaneID? {
         guard let ws = selected else { return nil }
         let pane = newPaneID()
         update(ws.id) {
             $0.tree.split($0.focused, axis: axis, new: pane)
             $0.focused = pane
             $0.zoomed = false
+            if let agent, let agentName {
+                $0.agents[pane] = Self.newAgent(agentName, agent, now)
+            }
         }
         return pane
     }
@@ -229,8 +329,11 @@ public struct WorkspaceList: Equatable, Sendable {
     public mutating func focus(pane: PaneID) {
         guard let ws = workspace(containing: pane) else { return }
         selectedID = ws.id
+        update(ws.id) {
+            $0.focused = pane
+            if $0.zoomed, ws.focused != pane { $0.zoomed = false }
+        }
         markSeen(ws.id)
-        update(ws.id) { $0.focused = pane }
     }
 
     /// Move focus within the selected workspace. Leaves zoom, since the
@@ -244,6 +347,7 @@ public struct WorkspaceList: Equatable, Sendable {
             $0.focused = target
             $0.zoomed = false
         }
+        markSeen(ws.id)
         return target
     }
 
@@ -256,6 +360,7 @@ public struct WorkspaceList: Equatable, Sendable {
             $0.focused = pane
             $0.zoomed = false
         }
+        markSeen(ws.id)
         return pane
     }
 
@@ -290,11 +395,13 @@ public struct WorkspaceList: Equatable, Sendable {
     public mutating func toggleZoom() {
         guard let ws = selected else { return }
         update(ws.id) { $0.zoomed = $0.panes.count > 1 ? !$0.zoomed : false }
+        markSeen(ws.id)
     }
 
-    /// Close a pane (the user closed it, or its shell exited). Closing a
-    /// workspace's last pane closes the workspace, and selection moves to
-    /// the workspace that took its place in the list (or the previous one).
+    /// Close a pane (the user closed it, or its shell exited), and forget its
+    /// agent. Closing a workspace's last pane closes the workspace, and
+    /// selection moves to the workspace that took its place in the list (or
+    /// the previous one).
     public mutating func close(pane: PaneID) -> CloseResult {
         guard let index = workspaces.firstIndex(where: { $0.tree.contains(pane) }) else { return .notFound }
         let ws = workspaces[index]
@@ -310,6 +417,7 @@ public struct WorkspaceList: Equatable, Sendable {
         update(ws.id) {
             $0.tree = tree
             $0.focused = focus
+            $0.agents[pane] = nil
             if $0.panes.count < 2 { $0.zoomed = false }
             if ws.focused == pane { $0.zoomed = false }
         }
@@ -332,13 +440,12 @@ public struct WorkspaceList: Equatable, Sendable {
         body(&workspaces[index])
     }
 
-    /// "shell", then "shell-2", "shell-3"… (valid agent-workspace names, so
-    /// the CLI can address them later).
+    /// "shell", then "shell-2", "shell-3"… (valid names, so the CLI can
+    /// address them).
     private func uniqueName(_ base: String) -> String {
-        let taken = Set(workspaces.map(\.name))
-        if !taken.contains(base) { return base }
+        if !isNameTaken(base) { return base }
         var n = 2
-        while taken.contains("\(base)-\(n)") { n += 1 }
+        while isNameTaken("\(base)-\(n)") { n += 1 }
         return "\(base)-\(n)"
     }
 }

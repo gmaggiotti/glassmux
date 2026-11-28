@@ -93,6 +93,9 @@ enum MainMenu {
                                 modifiers: [.command, .control], icon: "\(n).square", target: ws).tag = n - 1
         }
         paneMenu.addItem(.separator())
+        paneMenu.add("Reveal Agent Worktree in Finder", #selector(WorkspaceController.revealAgentWorktree(_:)),
+                     icon: "folder", target: ws)
+        paneMenu.addItem(.separator())
         paneMenu.addSubmenu(focusNumberMenu, icon: "number.square")
         paneMenu.addSubmenu(swapMenu, icon: "arrow.left.arrow.right.square")
         paneMenu.addSubmenu(resizeMenu, icon: "arrow.up.and.down.and.arrow.left.and.right")

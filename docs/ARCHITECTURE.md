@@ -108,20 +108,38 @@ glassmux report ─────────────────────�
   `GLASSMUX_SOCKET` (`TerminalSurfaceOptions.envVars`, verified from inside
   the agent with `env`; `ps eww` truncates long environments, so don't
   rely on it).
-- **Status model:** `Workspace.status` (`StatusInfo`: status, detail,
-  since, updated, needsAttention). `WorkspaceList.report` returns a
-  `StatusTransition` only when the status changes. Attention is set on
-  becoming *waiting* while not selected, and cleared by selecting the
-  workspace. `nextNeedingAttention()` drives ⇧⌘U.
-- **Agent names are addresses:** hooks report to `--workspace <name>`, and
-  the name is also the branch and worktree folder, so agent workspaces
-  can't be renamed.
-- **Closing:** ⌘W on an agent's last pane or ⇧⌘W shows a sheet. With
-  uncommitted changes, the choices are *Keep Worktree* (the default) or
-  *Discard Changes* (destructive). When clean, they're *Close* or *Keep
-  Worktree*. "Also delete branch" is an explicit checkbox. If the shell
-  simply exits, the worktree is kept. Cleanup runs
-  `AgentWorkspace.cleanup` and is logged.
+- **Agents live in panes.** `Workspace.agents: [PaneID: PaneAgent]`
+  (name, `AgentLaunch`, `StatusInfo`). An agent opens in a new workspace
+  (`WorkspaceList.add(name:agent:)`, which takes the agent's name) or in a
+  split of the current one (`splitFocused(_:agent:agentName:)`), so several
+  agents can run side by side. `Workspace.status` holds workspace-level
+  reports (`glassmux report` from a plain shell pane), and `summaryStatus`
+  is the most urgent of all (waiting > working > starting > idle > exited).
+- **Addresses:** agent and workspace names share one namespace.
+  `report(target:)` resolves an agent name first, then a workspace name.
+  Agent panes get `GLASSMUX_AGENT`, every pane gets `GLASSMUX_WORKSPACE`,
+  and the CLI targets `--agent`, then `$GLASSMUX_AGENT`, then
+  `$GLASSMUX_WORKSPACE`. Hooks are installed as `hook --agent <name>`.
+  Renaming a workspace never renames its agents. An agent's name is its
+  branch and worktree.
+- **Attention:** set on becoming *waiting* while the pane isn't visible
+  (other workspace, or hidden behind a zoom). Cleared when that pane is seen:
+  its workspace is selected and it's visible. `nextNeedingAttention()`
+  returns a (workspace, pane) for ⇧⌘U and notification clicks.
+- **Pane headers:** `PaneContainerView` carves a 24-pt `PaneHeaderBar`
+  (SwiftUI in `NSHostingView`) from the top of each agent pane. It holds the
+  status, action and branch, and an ⋯ menu that also opens on right-click.
+  Rings and dim overlays cover header plus terminal.
+- **Sidebar:** a workspace that is a single agent of the same name shows
+  inline, as before. Otherwise agents are child rows (`SidebarModel.Item`
+  is `.workspace` or `.agent`), and clicking one focuses its pane.
+- **Closing:** ⌘W on an agent pane, *Close Agent…*, or ⇧⌘W (which asks
+  agent by agent, and Cancel stops) shows a sheet. With uncommitted changes,
+  the choices are *Keep Worktree* (the default) or *Discard Changes*
+  (destructive). When clean, they're *Close* or *Keep Worktree*. "Also
+  delete branch" is an explicit checkbox. If the agent's shell simply exits,
+  its worktree is kept. Cleanup runs `AgentWorkspace.cleanup` per agent and
+  is logged.
 - **Notifications:** `UNUserNotificationCenter`. Permission is requested
   when the first agent starts, not at launch. There's one notification per
   workspace (newer replaces older), it's cleared when you view the workspace,

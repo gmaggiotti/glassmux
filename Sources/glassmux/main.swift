@@ -9,9 +9,10 @@ let usage = """
 usage: glassmux <command> [options]
 
 commands:
-  report <starting|working|waiting|idle|exited> [message] [--workspace NAME]
-                     set a workspace's status (default: $GLASSMUX_WORKSPACE)
-  hook --workspace NAME
+  report <starting|working|waiting|idle|exited> [message] [--agent NAME]
+                     set an agent's (or workspace's) status; defaults to the
+                     pane you run it in ($GLASSMUX_AGENT, else $GLASSMUX_WORKSPACE)
+  hook --agent NAME
                      Claude Code hook: reads the event JSON on stdin.
                      Never fails and never prints, so it can't break the agent.
   ping               check that the app is running
@@ -42,6 +43,13 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+/// Who a command is about: `--agent`/`--workspace`, else the pane it runs in.
+@MainActor func target() -> String? {
+    takeOption("--agent") ?? takeOption("--workspace")
+        ?? environment["GLASSMUX_AGENT"].flatMap { $0.isEmpty ? nil : $0 }
+        ?? environment["GLASSMUX_WORKSPACE"].flatMap { $0.isEmpty ? nil : $0 }
+}
+
 @MainActor func send(_ command: Command) -> Response {
     do {
         return try SocketClient.send(Request(command), to: paths.socket)
@@ -60,7 +68,7 @@ switch command {
 case "hook":
     // Hooks must never get in the agent's way: swallow every error, print
     // nothing, always exit 0, and give up quickly if the app is busy.
-    let workspace = takeOption("--workspace") ?? environment["GLASSMUX_WORKSPACE"]
+    let workspace = target()
     let input = FileHandle.standardInput.readDataToEndOfFile()
     if let workspace {
         _ = try? SocketClient.send(Request(.hook(workspace: workspace, payload: JSONValue.parse(input))),
@@ -69,9 +77,8 @@ case "hook":
     exit(0)
 
 case "report":
-    let workspace = takeOption("--workspace") ?? environment["GLASSMUX_WORKSPACE"]
-    guard let workspace else {
-        fail("which workspace? run this inside a glassmux terminal or pass --workspace NAME")
+    guard let workspace = target() else {
+        fail("which agent? run this inside a glassmux terminal or pass --agent NAME")
     }
     guard let raw = args.first else { fail("missing status\n\n\(usage)") }
     guard let status = AgentStatus(parsing: raw) else {

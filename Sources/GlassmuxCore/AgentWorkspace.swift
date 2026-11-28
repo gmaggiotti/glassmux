@@ -79,7 +79,7 @@ public enum AgentWorkspace {
         }
 
         if agent == "claude" {
-            let hook = "\(shellQuote(cli)) hook --workspace \(name)"
+            let hook = "\(shellQuote(cli)) hook --agent \(name)"
             try Hooks.installClaudeHooks(in: prepared.dir, hookCommand: hook)
             if Git.repoRoot(prepared.dir) != nil {
                 try Git.exclude(prepared.dir, pattern: Hooks.settingsPath)

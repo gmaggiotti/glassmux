@@ -18,9 +18,13 @@ your existing Ghostty config. MIT-licensed. Scriptable from the command line.
 
 ### Agents
 
-- **Agent workspaces.** Start an agent from a sheet (⇧⌘A): name, agent
-  (`claude`, `codex` or any command line), optional prompt. It runs in your
-  login shell, so it sees the same `PATH` as your terminal.
+- **Agents side by side.** Start an agent (⇧⌘A) in a new workspace or in a
+  split of the current one, so several agents work in view at once: `claude`,
+  `codex` or any command line, with an optional prompt. Agents run in your
+  login shell, so they see the same `PATH` as your terminal.
+- **Pane headers.** Every agent pane shows its name, status, current action
+  and branch, with quick actions: reveal the worktree in Finder, copy the
+  branch name, close.
 - **One git worktree per agent.** Each agent gets its own checkout at
   `~/.glassmux/worktrees/<repo>/<name>` on branch `glassmux/<name>`.
   Parallel agents never touch each other's files or your own checkout.
@@ -31,7 +35,8 @@ your existing Ghostty config. MIT-licensed. Scriptable from the command line.
   happened.
 - **Attention routing.** When an agent needs you, its pane gets a pulsing
   ring, the sidebar and Dock show a badge, and macOS sends a notification.
-  Click the notification, or press ⇧⌘U, to jump straight to it.
+  Click the notification, or press ⇧⌘U, to jump straight to that pane.
+  The sidebar lists every agent under its workspace with its own status.
 - **Safe by default.** Closing an agent never discards uncommitted work or
   deletes its branch unless you choose to. glassmux shows what would be lost
   ("3 files changed") and offers to keep the worktree.
@@ -76,11 +81,13 @@ make run         # generates the Xcode project, builds (Debug) and launches
 
 1. `make run`, then `cd` into a git repository in the first terminal.
 2. Press **⇧⌘A**, name the agent (for example `fix-login`), pick Claude
-   Code, add a prompt, and press **Start Agent**.
+   Code, add a prompt, choose **Open in: New Workspace**, and press
+   **Start Agent**. Start a second one with **Open in: Split Right** to run
+   both side by side.
 3. glassmux creates the worktree and branch `glassmux/fix-login`, starts
    `claude` there and follows its status in the sidebar.
 4. When it needs you, you get a notification. Press **⇧⌘U** to jump to it.
-5. When you're done, close the workspace (⇧⌘W). Review and merge the
+5. When you're done, close the agent (⌘W in its pane). Review and merge the
    branch as usual: `git log glassmux/fix-login`.
 
 Claude Code asks once whether to trust each new folder, and points out the
@@ -103,7 +110,7 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 | Move divider (hold to repeat) | ⌃⌘ ← → ↑ ↓ |
 | Equalize panes | ⌃⌘= |
 | Zoom pane | ⇧⌘↩ |
-| Close pane / workspace | ⌘W / ⇧⌘W |
+| Close pane or agent / workspace | ⌘W / ⇧⌘W |
 | Full screen | ⌃⌘F |
 
 ## Command line
@@ -159,6 +166,26 @@ shows up as a change.
 | `UserPromptSubmit`, `PreToolUse` | working |
 | `Notification` (permission prompt, question) | waiting |
 | `SessionEnd`, or the agent process exits | exited |
+
+## Worktrees
+
+Each agent's worktree lives at `~/.glassmux/worktrees/<repo>/<agent>` on
+branch `glassmux/<agent>`. `git worktree list` in your repository shows them,
+and *Reveal Worktree in Finder* (pane header ⋯ menu, sidebar context menu or
+the Pane menu) opens one.
+
+Worktrees are **never deleted silently**:
+
+| When | Worktree | Branch |
+| --- | --- | --- |
+| You close the agent and choose **Close** (no uncommitted changes) | removed | kept |
+| You close the agent and choose **Discard Changes** | removed | kept |
+| You choose **Keep Worktree**, the agent's shell exits, or the app quits | kept | kept |
+| You tick **Also delete branch** | — | deleted |
+
+Starting an agent with the same name later resumes its branch, and its
+worktree if it was kept. To clean up by hand:
+`git worktree remove <path>` and `git branch -D glassmux/<agent>`.
 
 ## Configuration
 

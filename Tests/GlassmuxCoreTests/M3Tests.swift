@@ -107,57 +107,102 @@ struct AgentStatusTests {
         AgentLaunch(agent: "claude", prompt: nil, workdir: .init(dir: URL(fileURLWithPath: "/tmp")))
     }
 
-    @Test func agentWorkspacesStartInStarting() {
+    @Test func agentWorkspaceRunsTheAgentInItsFirstPane() {
         var list = WorkspaceList()
-        list.add(name: "auth", agent: launch(), now: t0)
-        #expect(list.selected?.status?.status == .starting)
+        let a = list.add(name: "auth", agent: launch(), now: t0)
+        #expect(list.selected?.agents[a.pane]?.name == "auth")
+        #expect(list.selected?.agents[a.pane]?.status.status == .starting)
+        #expect(list.selected?.summaryStatus == .starting)
+    }
+
+    @Test func agentsInSplitsHaveTheirOwnStatus() {
+        var list = WorkspaceList()
+        let (ws, p1) = list.add(name: "team", agent: launch(), now: t0)
+        let p2 = list.splitFocused(.right, agent: launch(), agentName: "api", now: t0)!
+        let p3 = list.splitFocused(.down)! // a plain shell
+        #expect(list.selected?.agentPanes == [p1, p2])
+        #expect(list.agent(in: p3) == nil)
+        #expect(list.agent(named: "api")?.pane == p2)
+        list.report(target: "api", status: .working, detail: "Bash: ls", now: t0 + 1)
+        list.report(target: "team", status: .idle, detail: "finished turn", now: t0 + 1)
+        #expect(list.agent(named: "api")?.agent.status.status == .working)
+        #expect(list.agent(named: "team")?.agent.status.status == .idle)
+        #expect(list.workspace(named: "team")?.summaryStatus == .working, "most urgent wins")
+        // Closing a pane forgets its agent.
+        _ = list.close(pane: p2)
+        #expect(list.agent(named: "api") == nil)
+        #expect(list.workspaces.first { $0.id == ws }?.agentPanes == [p1])
     }
 
     @Test func reportsTransitionsAndAttention() {
         var list = WorkspaceList()
         let a = list.add(name: "auth", agent: launch(), now: t0)
         list.add() // select another workspace, so "auth" isn't being looked at
-        let t1 = list.report(workspace: "auth", status: .working, detail: "Bash: ls", now: t0 + 5)
-        #expect(t1?.from == .starting && t1?.to == .working)
+        let t1 = list.report(target: "auth", status: .working, detail: "Bash: ls", now: t0 + 5)
+        #expect(t1?.from == .starting && t1?.to == .working && t1?.pane == a.pane)
         // Same status: no transition, but the detail moves on.
-        #expect(list.report(workspace: "auth", status: .working, detail: "Edit: a.swift", now: t0 + 9) == nil)
-        #expect(list.workspace(named: "auth")?.status?.detail == "Edit: a.swift")
-        #expect(list.workspace(named: "auth")?.status?.since == t0 + 5)
+        #expect(list.report(target: "auth", status: .working, detail: "Edit: a.swift", now: t0 + 9) == nil)
+        #expect(list.agent(named: "auth")?.agent.status.detail == "Edit: a.swift")
+        #expect(list.agent(named: "auth")?.agent.status.since == t0 + 5)
         // Detail-only update keeps the status.
-        list.report(workspace: "auth", status: nil, detail: "done: Edit: a.swift", now: t0 + 10)
-        #expect(list.workspace(named: "auth")?.status?.status == .working)
+        list.report(target: "auth", status: nil, detail: "done: Edit: a.swift", now: t0 + 10)
+        #expect(list.agent(named: "auth")?.agent.status.status == .working)
 
-        let w = list.report(workspace: "auth", status: .waiting, detail: "needs permission", now: t0 + 20)
+        let w = list.report(target: "auth", status: .waiting, detail: "needs permission", now: t0 + 20)
         #expect(w?.to == .waiting)
         #expect(list.workspace(named: "auth")?.needsAttention == true)
-        #expect(list.nextNeedingAttention() == a.workspace)
+        #expect(list.nextNeedingAttention()?.workspace == a.workspace)
+        #expect(list.nextNeedingAttention()?.pane == a.pane)
         // Looking at it clears the attention flag but it's still waiting.
         list.select(id: a.workspace)
         #expect(list.workspace(named: "auth")?.needsAttention == false)
-        #expect(list.workspace(named: "auth")?.status?.status == .waiting)
+        #expect(list.agent(named: "auth")?.agent.status.status == .waiting)
     }
 
-    @Test func waitingWhileSelectedNeedsNoAttention() {
+    @Test func aWaitingAgentHiddenBehindZoomStillNeedsAttention() {
+        var list = WorkspaceList()
+        let (_, p1) = list.add(name: "a", agent: launch(), now: t0)
+        list.splitFocused(.right, agent: launch(), agentName: "b", now: t0)
+        list.toggleZoom() // "b" fills the workspace; "a" is hidden
+        list.report(target: "a", status: .waiting, detail: "needs you", now: t0)
+        #expect(list.agent(named: "a")?.agent.status.needsAttention == true)
+        list.focus(pane: p1) // unzooms onto it
+        #expect(list.agent(named: "a")?.agent.status.needsAttention == false)
+    }
+
+    @Test func workspaceLevelReportsStillWork() {
+        var list = WorkspaceList()
+        list.add(name: "scripts")
+        let t = list.report(target: "scripts", status: .working, detail: "deploying", now: t0)
+        #expect(t?.pane == nil)
+        #expect(list.workspace(named: "scripts")?.summaryStatus == .working)
+    }
+
+    @Test func waitingWhileVisibleNeedsNoAttention() {
         var list = WorkspaceList()
         list.add(name: "auth", agent: launch(), now: t0)
-        list.report(workspace: "auth", status: .waiting, detail: "x", now: t0)
+        list.report(target: "auth", status: .waiting, detail: "x", now: t0)
         #expect(list.selected?.needsAttention == false)
     }
 
-    @Test func unknownWorkspaceIsIgnored() {
+    @Test func unknownTargetIsIgnored() {
         var list = WorkspaceList()
-        #expect(list.report(workspace: "ghost", status: .idle, detail: "") == nil)
+        #expect(list.report(target: "ghost", status: .idle, detail: "") == nil)
+        #expect(!list.isKnownTarget("ghost"))
     }
 
-    @Test func agentWorkspacesCantBeRenamed() throws {
+    @Test func workspaceAndAgentNamesShareANamespace() throws {
         var list = WorkspaceList()
         let a = list.add(name: "auth", agent: launch())
+        list.splitFocused(.right, agent: launch(), agentName: "api")
         let s = list.add()
-        #expect(throws: GlassmuxError.self) { try list.rename(a.workspace, to: "x") }
+        #expect(throws: GlassmuxError.self) { try list.rename(s.workspace, to: "api") }
         #expect(throws: GlassmuxError.self) { try list.rename(s.workspace, to: "auth") }
         #expect(throws: GlassmuxError.self) { try list.rename(s.workspace, to: "bad name") }
-        try list.rename(s.workspace, to: "notes")
-        #expect(list.workspace(named: "notes") != nil)
+        // Renaming a workspace leaves its agents' names alone.
+        try list.rename(a.workspace, to: "team")
+        #expect(list.agent(named: "auth") != nil)
+        #expect(list.isNameTaken("team") && list.isNameTaken("api"))
     }
 
     @Test func relativeAges() {

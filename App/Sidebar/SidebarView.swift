@@ -1,3 +1,4 @@
+import AppKit
 import GlassmuxCore
 import Observation
 import SwiftUI
@@ -14,22 +15,60 @@ final class SidebarModel {
         var detail: String
         var paneCount: Int
         var position: Int
+        /// Most urgent status of its agents (or its own).
         var status: AgentStatus?
+        /// Workspace-level report detail, if any.
         var statusDetail: String
-        /// Time since the status changed ("3m").
+        var age: String
+        var needsAttention: Bool
+        var agents: [AgentRow]
+
+        /// A workspace that is just one agent of the same name: show the
+        /// agent inline instead of as a child row.
+        var soloAgent: AgentRow? {
+            agents.count == 1 && agents[0].name == name ? agents[0] : nil
+        }
+    }
+
+    struct AgentRow: Identifiable, Equatable {
+        var id: PaneID { pane }
+        let workspace: WorkspaceID
+        let pane: PaneID
+        var name: String
+        var status: AgentStatus
+        var detail: String
         var age: String
         var needsAttention: Bool
         var branch: String?
-        var agent: String?
+        var focused: Bool
+    }
+
+    enum AgentAction { case reveal, copyBranch, close }
+
+    enum Item: Hashable {
+        case workspace(WorkspaceID)
+        case agent(WorkspaceID, PaneID)
     }
 
     var rows: [Row] = []
     var selection: WorkspaceID?
 
     @ObservationIgnored var onSelect: ((WorkspaceID) -> Void)?
+    @ObservationIgnored var onFocusAgent: ((WorkspaceID, PaneID) -> Void)?
+    @ObservationIgnored var onAgentAction: ((PaneID, AgentAction) -> Void)?
     @ObservationIgnored var onRename: ((WorkspaceID) -> Void)?
     @ObservationIgnored var onClose: ((WorkspaceID) -> Void)?
     @ObservationIgnored var onNew: (() -> Void)?
+
+    /// The highlighted item: the focused agent row when it has its own row,
+    /// else the selected workspace.
+    var selectedItem: Item? {
+        guard let id = selection, let row = rows.first(where: { $0.id == id }) else { return nil }
+        if row.soloAgent == nil, let agent = row.agents.first(where: \.focused) {
+            return .agent(id, agent.pane)
+        }
+        return .workspace(id)
+    }
 }
 
 struct SidebarView: View {
@@ -37,18 +76,33 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: Binding(
-            get: { model.selection },
-            set: { if let id = $0 { model.onSelect?(id) } }
+            get: { model.selectedItem },
+            set: { item in
+                switch item {
+                case let .workspace(id)?: model.onSelect?(id)
+                case let .agent(ws, pane)?: model.onFocusAgent?(ws, pane)
+                case nil: break
+                }
+            }
         )) {
             Section("Workspaces") {
                 ForEach(model.rows) { row in
-                    SidebarRow(row: row)
-                        .tag(row.id)
+                    WorkspaceRow(row: row)
+                        .tag(SidebarModel.Item.workspace(row.id))
                         .contextMenu {
                             Button("Rename…", systemImage: "pencil") { model.onRename?(row.id) }
+                            if let solo = row.soloAgent { agentActions(solo) }
                             Divider()
                             Button("Close Workspace", systemImage: "xmark.rectangle") { model.onClose?(row.id) }
                         }
+                    if row.soloAgent == nil {
+                        ForEach(row.agents) { agent in
+                            AgentRowView(agent: agent)
+                                .padding(.leading, 18)
+                                .tag(SidebarModel.Item.agent(row.id, agent.pane))
+                                .contextMenu { agentActions(agent) }
+                        }
+                    }
                 }
             }
         }
@@ -65,51 +119,85 @@ struct SidebarView: View {
             .padding(10)
         }
     }
+
+    @ViewBuilder
+    private func agentActions(_ agent: SidebarModel.AgentRow) -> some View {
+        Button("Reveal Worktree in Finder", systemImage: "folder") { model.onAgentAction?(agent.pane, .reveal) }
+        if let branch = agent.branch {
+            Button("Copy Branch Name (\(branch))", systemImage: "doc.on.doc") {
+                model.onAgentAction?(agent.pane, .copyBranch)
+            }
+        }
+        Button("Close Agent…", systemImage: "xmark.square") { model.onAgentAction?(agent.pane, .close) }
+    }
 }
 
-private struct SidebarRow: View {
+private struct WorkspaceRow: View {
     let row: SidebarModel.Row
+
+    var body: some View {
+        if let solo = row.soloAgent {
+            AgentRowView(agent: solo, title: row.name, shortcut: row.position, paneCount: row.paneCount)
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    StatusIcon(status: row.status, isAgent: !row.agents.isEmpty)
+                    Text(row.name).fontWeight(.medium).lineLimit(1)
+                    if row.needsAttention { AttentionDot() }
+                    Spacer(minLength: 4)
+                    if row.position < 9 {
+                        Text("⌘\(row.position + 1)").font(.caption).foregroundStyle(.tertiary)
+                    }
+                }
+                HStack(spacing: 4) {
+                    if !row.statusDetail.isEmpty {
+                        Text(row.statusDetail).lineLimit(1)
+                    } else {
+                        Text(row.detail).lineLimit(1).truncationMode(.head)
+                    }
+                    if !row.agents.isEmpty {
+                        Text("· \(row.agents.count) agent\(row.agents.count == 1 ? "" : "s")")
+                    } else if row.paneCount > 1 {
+                        Text("· \(row.paneCount) panes")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 22)
+            }
+            .padding(.vertical, 3)
+        }
+    }
+}
+
+/// One agent: status icon, name, "status · age", what it's doing, branch.
+private struct AgentRowView: View {
+    let agent: SidebarModel.AgentRow
+    var title: String?
+    var shortcut: Int?
+    var paneCount = 1
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                StatusIcon(status: row.status, isAgent: row.agent != nil)
-                Text(row.name)
-                    .fontWeight(.medium)
-                    .lineLimit(1)
-                if row.needsAttention {
-                    Circle().fill(.orange).frame(width: 7, height: 7)
-                        .help("Waiting for you")
-                }
+                StatusIcon(status: agent.status, isAgent: true)
+                Text(title ?? agent.name).fontWeight(.medium).lineLimit(1)
+                if agent.needsAttention { AttentionDot() }
                 Spacer(minLength: 4)
-                if let status = row.status {
-                    Text("\(status.rawValue) · \(row.age)")
-                        .font(.caption)
-                        .foregroundStyle(status == .waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                } else if row.position < 9 {
-                    Text("⌘\(row.position + 1)")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                }
+                Text("\(agent.status.rawValue) · \(agent.age)")
+                    .font(.caption)
+                    .foregroundStyle(agent.status == .waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
             }
             Group {
-                if row.status != nil, !row.statusDetail.isEmpty {
-                    Text(row.statusDetail)
-                        .lineLimit(2)
-                        .truncationMode(.tail)
+                if !agent.detail.isEmpty {
+                    Text(agent.detail).lineLimit(2).truncationMode(.tail)
                 }
                 HStack(spacing: 4) {
-                    if let branch = row.branch {
+                    if let branch = agent.branch {
                         Image(systemName: "arrow.triangle.branch")
                         Text(branch).lineLimit(1)
-                    } else {
-                        Text(row.detail)
-                            .lineLimit(1)
-                            .truncationMode(.head)
                     }
-                    if row.paneCount > 1 {
-                        Text("· \(row.paneCount) panes")
-                    }
+                    if paneCount > 1 { Text("· \(paneCount) panes") }
                 }
                 .foregroundStyle(.tertiary)
             }
@@ -121,19 +209,25 @@ private struct SidebarRow: View {
     }
 }
 
+private struct AttentionDot: View {
+    var body: some View {
+        Circle().fill(.orange).frame(width: 7, height: 7).help("Waiting for you")
+    }
+}
+
 /// Terminal icon for shells; a colored status symbol for agents.
-private struct StatusIcon: View {
+struct StatusIcon: View {
     let status: AgentStatus?
     let isAgent: Bool
 
     var body: some View {
-        Image(systemName: symbol)
-            .foregroundStyle(color)
+        Image(systemName: Self.symbol(status, isAgent: isAgent))
+            .foregroundStyle(Self.color(status))
             .frame(width: 16)
             .help(status?.rawValue ?? "shell")
     }
 
-    private var symbol: String {
+    static func symbol(_ status: AgentStatus?, isAgent: Bool) -> String {
         switch status {
         case nil: isAgent ? "sparkles" : "terminal"
         case .starting: "hourglass"
@@ -144,10 +238,9 @@ private struct StatusIcon: View {
         }
     }
 
-    private var color: Color {
+    static func color(_ status: AgentStatus?) -> Color {
         switch status {
-        case nil: .secondary
-        case .starting: .secondary
+        case nil, .starting: .secondary
         case .working: .blue
         case .waiting: .orange
         case .idle: .green

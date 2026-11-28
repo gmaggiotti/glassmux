@@ -4,12 +4,27 @@ import SwiftUI
 
 /// What the user asked for in the New Agent sheet.
 struct AgentRequest: Sendable {
+    enum Placement: String, CaseIterable, Identifiable, Sendable {
+        case newWorkspace = "New Workspace"
+        case splitRight = "Split Right"
+        case splitDown = "Split Down"
+        var id: String { rawValue }
+        var symbol: String {
+            switch self {
+            case .newWorkspace: "plus.square.on.square"
+            case .splitRight: "rectangle.split.2x1"
+            case .splitDown: "rectangle.split.1x2"
+            }
+        }
+    }
+
     var name: String
     /// "claude", "codex", or the custom command line.
     var agent: String
     var prompt: String?
     var directory: URL
     var useWorktree: Bool
+    var placement: Placement
 }
 
 @MainActor
@@ -27,6 +42,7 @@ final class NewAgentModel {
     var customCommand = ""
     var prompt = ""
     var useWorktree = true
+    var placement: AgentRequest.Placement = .newWorkspace
     var directory: URL { didSet { refreshRepo() } }
     var error: String?
     var isWorking = false
@@ -35,13 +51,16 @@ final class NewAgentModel {
 
     @ObservationIgnored let takenNames: Set<String>
     @ObservationIgnored let worktreesDir: URL
+    /// Whether there's a pane to split (otherwise only "New Workspace").
+    @ObservationIgnored let canSplit: Bool
     @ObservationIgnored var onCreate: ((AgentRequest) -> Void)?
     @ObservationIgnored var onCancel: (() -> Void)?
 
-    init(directory: URL, takenNames: Set<String>, worktreesDir: URL) {
+    init(directory: URL, takenNames: Set<String>, worktreesDir: URL, canSplit: Bool) {
         self.directory = directory
         self.takenNames = takenNames
         self.worktreesDir = worktreesDir
+        self.canSplit = canSplit
         var n = 1
         while takenNames.contains("agent-\(n)") { n += 1 }
         name = "agent-\(n)"
@@ -67,7 +86,7 @@ final class NewAgentModel {
         if (try? AgentWorkspace.validateName(name)) == nil {
             return "Use letters, digits, '-' and '_' (max 40)."
         }
-        if takenNames.contains(name) { return "A workspace named \(name) already exists." }
+        if takenNames.contains(name) { return "\(name) is already used by a workspace or agent." }
         return nil
     }
 
@@ -76,7 +95,7 @@ final class NewAgentModel {
     }
 
     /// One line explaining where the agent will run.
-    var placement: String {
+    var placementNote: String {
         guard let repo = repoRoot else {
             return "Not a git repository: the agent runs directly in this folder."
         }
@@ -93,7 +112,8 @@ final class NewAgentModel {
         let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         onCreate?(AgentRequest(name: name, agent: agentCommand,
                                prompt: trimmedPrompt.isEmpty ? nil : trimmedPrompt,
-                               directory: directory, useWorktree: useWorktree && repoRoot != nil))
+                               directory: directory, useWorktree: useWorktree && repoRoot != nil,
+                               placement: canSplit ? placement : .newWorkspace))
     }
 
     static func tilde(_ path: String) -> String {
@@ -126,6 +146,15 @@ struct NewAgentSheet: View {
                     TextField("Command", text: $model.customCommand, prompt: Text("aider --model sonnet"))
                 }
 
+                Picker("Open in", selection: $model.placement) {
+                    ForEach(AgentRequest.Placement.allCases) { placement in
+                        Label(placement.rawValue, systemImage: placement.symbol).tag(placement)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(!model.canSplit)
+                .help("Run several agents side by side in the current workspace by opening them in a split")
+
                 LabeledContent("Folder") {
                     HStack {
                         Text(NewAgentModel.tilde(model.directory.path))
@@ -139,7 +168,7 @@ struct NewAgentSheet: View {
 
                 Toggle("Use a git worktree (own folder and branch)", isOn: $model.useWorktree)
                     .disabled(model.repoRoot == nil)
-                Text(model.placement)
+                Text(model.placementNote)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

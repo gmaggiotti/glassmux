@@ -8,7 +8,7 @@ import GlassmuxCore
 final class AgentNotifier: NSObject {
     nonisolated static let workspaceKey = "workspace"
 
-    /// Called with the workspace name when the user clicks a notification.
+    /// Called with the agent (or workspace) name when the user clicks a notification.
     var onOpen: ((String) -> Void)?
     private var askedForPermission = false
 
@@ -52,7 +52,7 @@ final class AgentNotifier: NSObject {
     }
 
     /// The user is looking at it now; the notification is stale.
-    func clear(workspace name: String) {
+    func clear(agent name: String) {
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["glassmux.\(name)"])
     }
 }

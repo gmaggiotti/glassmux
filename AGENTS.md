@@ -77,8 +77,8 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/AppearanceController.swift` | Light/dark/system appearance, persisted. |
 | `App/MainWindowController.swift` | The window: native sidebar split, toolbar. |
 | `App/Workspaces/WorkspaceController.swift` | Owns `WorkspaceList`, panes and containers; every workspace/pane action; `render()`. |
-| `App/Workspaces/PaneContainerView.swift` | Lays out one workspace's panes, dividers (drag), dim overlays. |
-| `App/Sidebar/SidebarView.swift` | SwiftUI sidebar (status icons, ages, badges) and its `SidebarModel`. |
+| `App/Workspaces/PaneContainerView.swift` | Lays out one workspace's panes, agent pane headers, attention rings, dividers (drag), dim overlays. |
+| `App/Sidebar/SidebarView.swift` | SwiftUI sidebar (workspaces with agent child rows, status icons, ages, badges) and its `SidebarModel`. |
 | `App/Agents/NewAgentSheet.swift` | The New Agent sheet (⇧⌘A) and its model. |
 | `App/Agents/WorkspaceController+Agents.swift` | Socket handling, agent launch, status → UI, notifications, safe close. |
 | `App/Agents/AgentNotifier.swift` | macOS notifications and click-to-focus. |
