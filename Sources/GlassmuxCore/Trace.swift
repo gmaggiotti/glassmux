@@ -182,7 +182,7 @@ public struct TraceBuilder: Sendable {
         case "user":
             consumeUser(record, time: time, session: session)
         case "assistant":
-            consumeAssistant(record, time: time, session: session)
+            consumeAssistant(record, time: time, session: session, cwd: record["cwd"] as? String)
         default:
             break
         }
@@ -206,7 +206,7 @@ public struct TraceBuilder: Sendable {
                           prompt: prompt, start: time, end: time, sessionID: session))
     }
 
-    private mutating func consumeAssistant(_ record: [String: Any], time: Date?, session: String?) {
+    private mutating func consumeAssistant(_ record: [String: Any], time: Date?, session: String?, cwd: String?) {
         guard let message = record["message"] as? [String: Any] else { return }
         if turns.isEmpty {
             turns.append(Turn(id: "\(session ?? "")-start", prompt: "", start: time, end: time, sessionID: session))
@@ -237,7 +237,7 @@ public struct TraceBuilder: Sendable {
                 let id = (block["id"] as? String) ?? UUID().uuidString
                 guard openTools[id] == nil else { continue }
                 let name = (block["name"] as? String) ?? "tool"
-                let summary = Self.toolSummary(name: name, input: block["input"] as? [String: Any] ?? [:])
+                let summary = Self.toolSummary(name: name, input: block["input"] as? [String: Any] ?? [:], cwd: cwd)
                 openTools[id] = (index, turns[index].tools.count)
                 turns[index].tools.append(ToolCall(id: id, name: name, summary: summary, start: time))
             case "text":
@@ -285,10 +285,25 @@ public struct TraceBuilder: Sendable {
         return String(text[a.upperBound ..< b.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func toolSummary(name: String, input: [String: Any]) -> String {
-        let keys = ["command", "file_path", "path", "pattern", "url", "query", "description", "prompt"]
-        guard let arg = keys.lazy.compactMap({ input[$0] as? String }).first(where: { !$0.isEmpty }) else { return "" }
-        return Hooks.oneLine(arg, max: 300)
+    static func toolSummary(name: String, input: [String: Any], cwd: String? = nil,
+                            home: String = NSHomeDirectory()) -> String {
+        let keys = ["command", "file_path", "notebook_path", "path", "pattern", "url", "query", "description", "prompt"]
+        guard let key = keys.first(where: { !((input[$0] as? String) ?? "").isEmpty }),
+              let arg = input[key] as? String else { return "" }
+        let isPath = key.hasSuffix("path")
+        return Hooks.oneLine(isPath ? shortPath(arg, cwd: cwd, home: home) : arg, max: 300)
+    }
+
+    /// Absolute paths are long and all start the same: show them relative
+    /// to the agent's directory, or under `~`.
+    static func shortPath(_ path: String, cwd: String?, home: String) -> String {
+        if let cwd, !cwd.isEmpty {
+            let base = cwd.hasSuffix("/") ? cwd : cwd + "/"
+            if path.hasPrefix(base), path.count > base.count { return String(path.dropFirst(base.count)) }
+        }
+        let homeBase = home.hasSuffix("/") ? home : home + "/"
+        if !home.isEmpty, path.hasPrefix(homeBase) { return "~/" + path.dropFirst(homeBase.count) }
+        return path
     }
 
     nonisolated(unsafe) private static let dateFormatter: ISO8601DateFormatter = {

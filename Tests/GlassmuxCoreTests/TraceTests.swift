@@ -167,6 +167,16 @@ struct TraceBuilderTests {
         #expect(b.turns[0].prompt == "")
     }
 
+    @Test func toolPathsAreShownRelativeToTheAgentsDirectory() {
+        let home = "/Users/someone"
+        let cwd = "/Users/someone/src/app"
+        #expect(TraceBuilder.toolSummary(name: "Read", input: ["file_path": "/Users/someone/src/app/Sources/a.swift"], cwd: cwd, home: home) == "Sources/a.swift")
+        #expect(TraceBuilder.toolSummary(name: "Read", input: ["file_path": "/Users/someone/.zshrc"], cwd: cwd, home: home) == "~/.zshrc")
+        #expect(TraceBuilder.toolSummary(name: "Read", input: ["file_path": "/etc/hosts"], cwd: cwd, home: home) == "/etc/hosts")
+        // Commands are left alone, even when they contain paths.
+        #expect(TraceBuilder.toolSummary(name: "Bash", input: ["command": "cat /Users/someone/src/app/x"], cwd: cwd, home: home) == "cat /Users/someone/src/app/x")
+    }
+
     @Test func garbageLinesAreIgnored() {
         let b = T.build(["", "not json", #"{"type":"mode","mode":"x"}"#, T.prompt("ok", at: "2026-11-28T10:00:00Z")])
         #expect(b.turns.map(\.prompt) == ["ok"])
