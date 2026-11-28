@@ -111,7 +111,8 @@ final class WorkspaceController: NSViewController {
                                        detail: agent.status.detail,
                                        age: RelativeAge.format(since: agent.status.since, now: now),
                                        branch: agent.launch.workdir.branch,
-                                       focused: pane == ws.focused)
+                                       focused: pane == ws.focused,
+                                       resumes: agent.resumeConversation != nil)
         }
         return out
     }
@@ -128,7 +129,8 @@ final class WorkspaceController: NSViewController {
                                              status: a.status.status, detail: a.status.detail,
                                              age: age(a.status), needsAttention: a.status.needsAttention,
                                              branch: a.launch.workdir.branch,
-                                             focused: list.selectedID == ws.id && ws.focused == pane)
+                                             focused: list.selectedID == ws.id && ws.focused == pane,
+                                             resumes: a.resumeConversation != nil)
             }
             return SidebarModel.Row(
                 id: ws.id, name: ws.name,

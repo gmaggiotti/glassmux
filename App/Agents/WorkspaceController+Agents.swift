@@ -40,6 +40,7 @@ extension WorkspaceController {
         case let .hook(target, payload):
             let update = Hooks.interpret(json: payload.data)
             record(target, kind: update.kind, detail: update.detail)
+            if let id = update.sessionID { list.setSessionID(id, forAgent: target) }
             return apply(target, status: update.status, detail: update.detail)
         case let .report(target, status, message):
             record(target, kind: "report", detail: "\(status.rawValue)\(message.map { ": \($0)" } ?? "")")
@@ -169,16 +170,19 @@ extension WorkspaceController {
 
     private func openAgent(_ request: AgentRequest, prepared: AgentWorkspace.Prepared, hooks: Bool) {
         let launch = AgentLaunch(agent: request.agent, prompt: request.prompt, workdir: prepared)
+        // Claude Code gets a conversation id chosen here, so Resume Agent can
+        // reopen exactly this conversation later.
+        let sessionID = AgentWorkspace.isClaude(request.agent) ? UUID().uuidString.lowercased() : nil
         let workspace: WorkspaceID
         let pane: PaneID
         switch request.placement {
         case .newWorkspace:
-            (workspace, pane) = list.add(name: request.name, agent: launch)
+            (workspace, pane) = list.add(name: request.name, agent: launch, sessionID: sessionID)
             makeContainer(for: workspace)
         case .splitRight, .splitDown:
             guard let ws = list.selectedID,
                   let p = list.splitFocused(request.placement == .splitRight ? .right : .down,
-                                            agent: launch, agentName: request.name)
+                                            agent: launch, agentName: request.name, sessionID: sessionID)
             else { return }
             (workspace, pane) = (ws, p)
         }
@@ -186,7 +190,8 @@ extension WorkspaceController {
             list.report(target: request.name, status: nil,
                         detail: "running \(request.agent) (it doesn't report status)")
         }
-        let script = AgentWorkspace.agentCommand(agent: request.agent, prompt: request.prompt, cli: cliPath)
+        let script = AgentWorkspace.agentCommand(agent: request.agent, prompt: request.prompt, cli: cliPath,
+                                                 conversation: sessionID.map { .new(id: $0) })
         makePane(pane, in: workspace, cwd: prepared.dir.path, command: Self.inLoginShell(script), agent: request.name)
         notifier.requestPermissionIfNeeded()
         record(request.name, kind: "created",

@@ -11,6 +11,8 @@ struct PaneHeaderInfo: Equatable {
     var age: String
     var branch: String?
     var focused: Bool
+    /// Claude Code agents resume their conversation; others restart.
+    var resumes: Bool
 }
 
 /// Shows one workspace's panes. Every terminal view is a direct subview, and
@@ -242,7 +244,7 @@ struct PaneHeaderBar: View {
             Button("Copy Branch Name (\(branch))", systemImage: "doc.on.doc") { onAction(.copyBranch) }
         }
         Divider()
-        Button("Restart Agent", systemImage: "arrow.clockwise") { onAction(.restart) }
+        Button(info.resumes ? "Resume Agent" : "Restart Agent", systemImage: "arrow.clockwise") { onAction(.restart) }
         Button("Close Agent…", systemImage: "xmark.square") { onAction(.close) }
     }
 }

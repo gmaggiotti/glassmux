@@ -28,6 +28,8 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
         /// Last known status, for the record ("idle · finished turn").
         public var lastStatus: AgentStatus
         public var lastDetail: String
+        /// Claude Code conversation to resume.
+        public var sessionID: String?
     }
 
     /// Capture `list`. `directory` gives each pane's current directory.
@@ -45,7 +47,8 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
                 directories: dirs,
                 agents: ws.agents.mapValues {
                     AgentSnapshot(name: $0.name, launch: $0.launch,
-                                  lastStatus: $0.status.status, lastDetail: $0.status.detail)
+                                  lastStatus: $0.status.status, lastDetail: $0.status.detail,
+                                  sessionID: $0.sessionID)
                 }
             )
         }
@@ -108,7 +111,8 @@ public extension WorkspaceList {
                     name: agent.name, launch: agent.launch,
                     status: StatusInfo(status: .exited,
                                        detail: "not running since the app restarted",
-                                       since: now, updated: now, needsAttention: false)
+                                       since: now, updated: now, needsAttention: false),
+                    sessionID: agent.sessionID
                 )
             }
             let id = appendRestored(name: saved.name, tree: tree, focused: focused,

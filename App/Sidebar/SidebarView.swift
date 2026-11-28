@@ -41,6 +41,7 @@ final class SidebarModel {
         var needsAttention: Bool
         var branch: String?
         var focused: Bool
+        var resumes: Bool
     }
 
     enum AgentAction { case reveal, copyBranch, restart, close }
@@ -128,7 +129,9 @@ struct SidebarView: View {
                 model.onAgentAction?(agent.pane, .copyBranch)
             }
         }
-        Button("Restart Agent", systemImage: "arrow.clockwise") { model.onAgentAction?(agent.pane, .restart) }
+        Button(agent.resumes ? "Resume Agent" : "Restart Agent", systemImage: "arrow.clockwise") {
+            model.onAgentAction?(agent.pane, .restart)
+        }
         Button("Close Agent…", systemImage: "xmark.square") { model.onAgentAction?(agent.pane, .close) }
     }
 }

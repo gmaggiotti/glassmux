@@ -90,12 +90,41 @@ public enum AgentWorkspace {
         return prepared
     }
 
+    /// Whether a command line runs Claude Code ("claude", "claude --model x").
+    public static func isClaude(_ agent: String) -> Bool {
+        agent.split(separator: " ").first == "claude"
+    }
+
+    /// How to start or resume a Claude Code conversation.
+    public enum Conversation: Equatable, Sendable {
+        /// Start a new conversation with this id (`--session-id`), so it can
+        /// be resumed exactly later.
+        case new(id: String)
+        /// Resume this conversation (`--resume`).
+        case resume(id: String)
+        /// Resume the latest conversation in this folder (`--continue`):
+        /// for agents started before glassmux tracked session ids. Each
+        /// agent has its own worktree, so "latest here" is its own.
+        case continueLatest
+    }
+
     /// Command line for an agent's terminal. When the agent exits, glassmux
     /// records it and leaves a shell open so you can look around.
-    public static func agentCommand(agent: String, prompt: String?, cli: String) -> String {
+    /// `conversation` only applies to Claude Code.
+    public static func agentCommand(
+        agent: String, prompt: String?, cli: String, conversation: Conversation? = nil
+    ) -> String {
         let base = agent == "shell" ? "\"${SHELL:-sh}\"" : agent
         var agentCmd = base
-        if let prompt, agent != "shell" {
+        var sendPrompt = true
+        if isClaude(agent), let conversation {
+            switch conversation {
+            case let .new(id): agentCmd += " --session-id \(shellQuote(id))"
+            case let .resume(id): agentCmd += " --resume \(shellQuote(id))"; sendPrompt = false
+            case .continueLatest: agentCmd += " --continue"; sendPrompt = false
+            }
+        }
+        if let prompt, agent != "shell", sendPrompt {
             agentCmd += " " + shellQuote(prompt)
         }
         return "\(agentCmd); \(shellQuote(cli)) report exited 'agent exited' >/dev/null 2>&1; exec \"${SHELL:-sh}\" -l"

@@ -6,6 +6,9 @@ public struct HookUpdate: Equatable, Sendable {
     public var status: AgentStatus?
     public var kind: String
     public var detail: String
+    /// Claude Code's conversation id, present on every hook event. It
+    /// changes on /clear, so it's tracked to resume the right conversation.
+    public var sessionID: String? = nil
 }
 
 /// Turning Claude Code hook events into glassmux status, and wiring the
@@ -69,7 +72,8 @@ public enum Hooks {
         default:
             (status, detail) = (nil, "")
         }
-        return HookUpdate(status: status, kind: kind, detail: oneLine(detail, max: 160))
+        return HookUpdate(status: status, kind: kind, detail: oneLine(detail, max: 160),
+                          sessionID: (payload["session_id"] as? String).flatMap { $0.isEmpty ? nil : $0 })
     }
 
     /// "Bash: cargo test", "Edit: src/main.rs", or just the tool name.

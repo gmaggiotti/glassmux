@@ -31,6 +31,7 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `SocketProtocol.swift` | Versioned newline-delimited JSON: `Request`/`Command`, `Response`, `JSONValue`, `LineCodec`. | `protocol.rs` (new format) |
 | `UnixSocket.swift` | `SocketServer` (thread per connection, 0600, stale-socket recovery) and `SocketClient`. | `client.rs`/`server.rs` |
 | `EventStore.swift` | SQLite event log, same schema as Rust. | `store.rs` |
+| `InheritedEnvironment.swift` | Which inherited variables (a parent Claude Code session's markers) terminals must not get. | — |
 | `Session.swift` | `SessionSnapshot` (versioned JSON) and `WorkspaceList.restore`, which renumbers pane ids. | — |
 | `RelativeAge.swift` | "now", "42s", "5m"… for the sidebar. | — |
 | `AgentWorkspace.swift` | Name validation, `prepare` (worktree + hooks + exclude), the agent's command line, safe `cleanup` (refuse when dirty unless forced; keep the branch unless asked). | `workspace.rs` |
@@ -164,11 +165,25 @@ glassmux report ─────────────────────�
   Agents come back as **exited**, because processes don't survive, and their
   panes reopen as login shells in the worktree. If that folder is gone, the
   pane opens in the repository (or home), with a note in the header.
-- **Restart Agent** (header ⋯ menu, sidebar): runs `AgentWorkspace.prepare`
-  again, which resumes the worktree and branch and reinstalls hooks with the
-  current helper path. Then it replaces the pane's terminal and starts the
-  agent **without** its original prompt, so finished work isn't redone. If
-  the agent is still running, it asks first.
+- **Resume / Restart Agent** (header ⋯ menu, sidebar): runs
+  `AgentWorkspace.prepare` again, which resumes the worktree and branch and
+  reinstalls hooks with the current helper path. Then it replaces the pane's
+  terminal. It never re-sends the original prompt, and asks first if the
+  agent is still running.
+- **Claude Code conversations:** a new Claude agent starts with
+  `--session-id <uuid>` that glassmux chooses. Every hook payload carries
+  `session_id`, so `/clear` or a new session updates it (`setSessionID`).
+  The ID is saved in the session. Resume runs `claude --resume <id>`, or
+  `--continue` for agents from before IDs were tracked (latest conversation
+  in their own worktree). Other agents just restart.
+- **Inherited environment:** launched from inside a Claude Code session
+  (e.g. `make run` typed in Claude Code), glassmux would pass that session's
+  markers (`CLAUDECODE`, `CLAUDE_CODE_CHILD_SESSION`, its session ID and
+  messaging token…) to every terminal. Claude Code then treats agents as
+  child sessions and **doesn't save their transcripts**, so they can't be
+  resumed. `main.swift` unsets them at startup
+  (`InheritedEnvironment.namesToRemove`); user configuration such as
+  `ANTHROPIC_*` is kept.
 - **Packaging:** `make app` builds Release into `build/release/Glassmux.app`
   (ad-hoc signed, hook helper in `Contents/MacOS`, icon from
   `App/Assets.xcassets`). `make dmg` wraps it with an Applications link using

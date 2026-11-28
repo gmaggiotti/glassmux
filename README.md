@@ -50,8 +50,9 @@ your existing Ghostty config. MIT-licensed.
   agents and scripts report status and drive the app.
 - **Picks up where you left off.** Quit and relaunch: workspaces, split
   layouts, working folders and agents come back. Agents reopen as shells in
-  their worktrees, never restarted behind your back, and *Restart Agent* is
-  one click away.
+  their worktrees, never restarted behind your back. **Resume Agent** reopens
+  a Claude Code agent's exact conversation (`claude --resume`); other agents
+  get *Restart Agent*.
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
 

@@ -86,3 +86,67 @@ struct SessionTests {
         #expect(list.agent(named: "a")?.agent.status.status == .starting)
     }
 }
+
+struct ConversationResumeTests {
+    let id = "0f3c1a2e-7b4d-4c1e-9a55-2b6f1d0e8c41"
+
+    @Test func newClaudeAgentsGetASessionIDAndTheirPrompt() {
+        let c = AgentWorkspace.agentCommand(agent: "claude", prompt: "fix it", cli: "g", conversation: .new(id: id))
+        #expect(c.hasPrefix("claude --session-id \(id) 'fix it';"))
+    }
+
+    @Test func resumeUsesTheIDAndDoesNotResendThePrompt() {
+        let c = AgentWorkspace.agentCommand(agent: "claude --model opus", prompt: "fix it", cli: "g",
+                                            conversation: .resume(id: id))
+        #expect(c.hasPrefix("claude --model opus --resume \(id);"))
+        #expect(!c.contains("fix it"))
+        let latest = AgentWorkspace.agentCommand(agent: "claude", prompt: "x", cli: "g", conversation: .continueLatest)
+        #expect(latest.hasPrefix("claude --continue;"))
+    }
+
+    @Test func otherAgentsIgnoreConversations() {
+        let c = AgentWorkspace.agentCommand(agent: "codex", prompt: "p", cli: "g", conversation: .resume(id: id))
+        #expect(c.hasPrefix("codex p;"))
+    }
+
+    @Test func hooksReportTheSessionIDAndItIsTracked() {
+        let u = Hooks.interpret(["hook_event_name": "SessionStart", "session_id": "abc"])
+        #expect(u.sessionID == "abc")
+        var list = WorkspaceList()
+        let launch = AgentLaunch(agent: "claude", prompt: nil, workdir: .init(dir: URL(fileURLWithPath: "/w")))
+        list.add(name: "a", agent: launch, sessionID: id)
+        #expect(list.agent(named: "a")?.agent.resumeConversation == .resume(id: id))
+        list.setSessionID("after-clear", forAgent: "a")
+        #expect(list.agent(named: "a")?.agent.resumeConversation == .resume(id: "after-clear"))
+    }
+
+    @Test func agentsWithoutAnIDContinueTheLatestConversation() {
+        var list = WorkspaceList()
+        let launch = AgentLaunch(agent: "claude", prompt: nil, workdir: .init(dir: URL(fileURLWithPath: "/w")))
+        list.add(name: "old", agent: launch)
+        #expect(list.agent(named: "old")?.agent.resumeConversation == .continueLatest)
+    }
+
+    @Test func theSessionIDSurvivesARestart() {
+        var list = WorkspaceList()
+        let launch = AgentLaunch(agent: "claude", prompt: nil, workdir: .init(dir: URL(fileURLWithPath: "/w")))
+        list.add(name: "a", agent: launch, sessionID: id)
+        var fresh = WorkspaceList()
+        _ = fresh.restore(SessionSnapshot(list: list, directory: { _ in nil }))
+        #expect(fresh.agent(named: "a")?.agent.sessionID == id)
+    }
+}
+
+struct InheritedEnvironmentTests {
+    @Test func removesParentClaudeSessionMarkersButKeepsConfiguration() {
+        let env = [
+            "CLAUDECODE": "1", "CLAUDE_CODE_CHILD_SESSION": "1", "CLAUDE_CODE_SESSION_ID": "x",
+            "CLAUDE_CODE_MESSAGING_TOKEN": "secret", "CLAUDE_PID": "42", "CLAUDE_CODE_ENTRYPOINT": "cli",
+            "CLAUDE_CODE_USE_BEDROCK": "1", "ANTHROPIC_API_KEY": "k", "PATH": "/bin", "HOME": "/Users/me",
+        ]
+        #expect(InheritedEnvironment.namesToRemove(from: env) == [
+            "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT",
+            "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID",
+        ])
+    }
+}

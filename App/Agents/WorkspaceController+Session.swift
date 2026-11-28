@@ -28,7 +28,7 @@ extension WorkspaceController {
             makePane(item.pane, in: item.workspace, cwd: dir, agent: item.agent?.name)
             if let agent = item.agent {
                 list.report(target: agent.name, status: nil,
-                            detail: note ?? "not running since the app restarted · Restart Agent from the ⋯ menu")
+                            detail: note ?? "not running since the app restarted · \(agent.resumeConversation == nil ? "Restart" : "Resume") Agent from the ⋯ menu")
             }
         }
         lastSavedSession = snapshot.workspaces
@@ -60,9 +60,9 @@ extension WorkspaceController {
         guard let window = view.window, let agent = list.agent(in: pane) else { return }
         guard agent.status.status == .exited else {
             let alert = NSAlert()
-            alert.messageText = "Restart “\(agent.name)”?"
+            alert.messageText = "\(agent.resumeConversation == nil ? "Restart" : "Resume") “\(agent.name)”?"
             alert.informativeText = "It's still \(agent.status.status.rawValue). Restarting ends what's running in its pane."
-            alert.addButton(withTitle: "Restart")
+            alert.addButton(withTitle: agent.resumeConversation == nil ? "Restart" : "Resume")
             alert.addButton(withTitle: "Cancel")
             alert.beginSheetModal(for: window) { [weak self] response in
                 if response == .alertFirstButtonReturn { self?.relaunch(pane, agent) }
@@ -90,7 +90,9 @@ extension WorkspaceController {
                     guard let ws = self.list.workspace(containing: pane) else { return }
                     self.panes.removeValue(forKey: pane)?.close()
                     self.containers[ws.id]?.removePane(pane)
-                    let script = AgentWorkspace.agentCommand(agent: launch.agent, prompt: nil, cli: cli)
+                    // Claude Code resumes its conversation; others start again.
+                    let script = AgentWorkspace.agentCommand(agent: launch.agent, prompt: nil, cli: cli,
+                                                             conversation: agent.resumeConversation)
                     self.makePane(pane, in: ws.id, cwd: prepared.dir.path,
                                   command: Self.inLoginShell(script), agent: agent.name)
                     self.list.markAgentStarting(pane)

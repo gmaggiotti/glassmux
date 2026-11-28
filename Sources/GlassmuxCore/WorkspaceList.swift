@@ -46,6 +46,15 @@ public struct PaneAgent: Equatable, Codable, Sendable {
     public var name: String
     public var launch: AgentLaunch
     public var status: StatusInfo
+    /// Claude Code conversation to resume (assigned at launch, then
+    /// whatever the hooks report).
+    public var sessionID: String?
+
+    /// How Resume Agent should restart it.
+    public var resumeConversation: AgentWorkspace.Conversation? {
+        guard AgentWorkspace.isClaude(launch.agent) else { return nil }
+        return sessionID.map { .resume(id: $0) } ?? .continueLatest
+    }
 }
 
 /// How an agent was started; enough to clean it up and, later, to restore it.
@@ -164,7 +173,8 @@ public struct WorkspaceList: Equatable, Sendable {
     /// Add a workspace with one pane and select it. With `agent`, that pane
     /// runs the agent, and the workspace takes the agent's name.
     @discardableResult
-    public mutating func add(name: String? = nil, agent: AgentLaunch? = nil, now: Date = Date())
+    public mutating func add(name: String? = nil, agent: AgentLaunch? = nil, sessionID: String? = nil,
+                             now: Date = Date())
         -> (workspace: WorkspaceID, pane: PaneID)
     {
         lastWorkspace += 1
@@ -173,6 +183,7 @@ public struct WorkspaceList: Equatable, Sendable {
         var workspace = Workspace(id: lastWorkspace, name: wsName, tree: .leaf(pane), focused: pane)
         if let agent {
             workspace.agents[pane] = Self.newAgent(wsName, agent, now)
+            workspace.agents[pane]?.sessionID = sessionID
         }
         workspaces.append(workspace)
         selectedID = workspace.id
@@ -310,7 +321,8 @@ public struct WorkspaceList: Equatable, Sendable {
     /// With `agent`, the new pane runs that agent under `agentName`.
     @discardableResult
     public mutating func splitFocused(
-        _ axis: SplitAxis, agent: AgentLaunch? = nil, agentName: String? = nil, now: Date = Date()
+        _ axis: SplitAxis, agent: AgentLaunch? = nil, agentName: String? = nil, sessionID: String? = nil,
+        now: Date = Date()
     ) -> PaneID? {
         guard let ws = selected else { return nil }
         let pane = newPaneID()
@@ -320,6 +332,7 @@ public struct WorkspaceList: Equatable, Sendable {
             $0.zoomed = false
             if let agent, let agentName {
                 $0.agents[pane] = Self.newAgent(agentName, agent, now)
+                $0.agents[pane]?.sessionID = sessionID
             }
         }
         return pane
@@ -426,6 +439,12 @@ public struct WorkspaceList: Equatable, Sendable {
 
     public mutating func setRatio(_ ratio: Double, at path: [Bool], in id: WorkspaceID) {
         update(id) { $0.tree.setRatio(ratio, at: path) }
+    }
+
+    /// Remember the Claude Code conversation an agent is in.
+    public mutating func setSessionID(_ id: String, forAgent name: String) {
+        guard let (ws, pane, agent) = agent(named: name), agent.sessionID != id else { return }
+        update(ws.id) { $0.agents[pane]?.sessionID = id }
     }
 
     /// An agent in `pane` is starting again (Restart Agent).
