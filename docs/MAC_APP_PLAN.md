@@ -206,7 +206,8 @@ but **write everything from scratch: cmux is AGPL**.
   it; change frames, as with terminals.
   > **Progress (2026-11-28):** the core model is done: `Workspace.browsers`
   > (beside `agents`), `openBrowser`/`setBrowserURL`/`resolveBrowser`,
-  > session save and restore, and pane kind and URL in `ls`.
+  > session save and restore, and pane kind and URL in `ls`. The browser
+  > pane (WKWebView, header, ⇧⌘B, ⌘L, isolated data store) is done too.
 - **Shortcuts.** ⇧⌘B opens a browser split beside the focused pane, and ⌘L
   focuses its URL field. Add both to `GhosttyUserConfig.reservedKeys`.
 - **Isolation.** Each browser pane gets its own non-persistent

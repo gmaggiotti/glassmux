@@ -25,6 +25,10 @@ extension WorkspaceController {
         var toResume: [(PaneID, PaneAgent)] = []
         for item in restored {
             if containers[item.workspace] == nil { makeContainer(for: item.workspace) }
+            if let browser = item.browser {
+                makeBrowser(item.pane, in: item.workspace, url: browser.url)
+                continue
+            }
             let (dir, note) = Self.directoryToReopen(item)
             makePane(item.pane, in: item.workspace, cwd: dir, agent: item.agent?.name)
             guard let agent = item.agent else { continue }

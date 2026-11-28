@@ -84,7 +84,7 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | --- | --- |
 | `project.yml` | XcodeGen spec for the app. Edit this, never the generated `.xcodeproj`. |
 | `Package.swift` | SwiftPM: `GlassmuxCore` (+ the CLI from M4). |
-| `Sources/GlassmuxCore/` | Everything that doesn't need AppKit: split tree and workspace/focus rules, paths, git worktrees, Claude Code hooks, agent workspaces, Ghostty config parsing, transcript traces and pricing. |
+| `Sources/GlassmuxCore/` | Everything that doesn't need AppKit: split tree and workspace/focus rules, paths, git worktrees, Claude Code hooks, agent workspaces, browser pane kinds and addresses, Ghostty config parsing, transcript traces and pricing. |
 | `App/AppDelegate.swift`, `App/MainMenu.swift` | App lifecycle and menu bar. |
 | `App/AppearanceController.swift` | Light/dark/system appearance, persisted. |
 | `App/MainWindowController.swift` | The window: native sidebar split, toolbar. |
@@ -95,6 +95,7 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/Agents/WorkspaceController+Agents.swift` | Socket handling, agent launch, status → UI, notifications, safe close. |
 | `App/Agents/AgentNotifier.swift` | macOS notifications and click-to-focus. |
 | `App/Agents/WorkspaceController+Session.swift` | Save and restore the session; Restart Agent. |
+| `App/Browser/WebPane.swift` | A browser pane: URL header plus a `WKWebView` with its own non-persistent data store. |
 | `App/Traces/TraceStore.swift` | One incremental `TraceReader` per Claude Code agent, refreshed on hooks and the 15 s timer, off the main thread. |
 | `App/Traces/TraceInspectorView.swift` | The trace inspector (⌥⌘I): totals, token breakdown, per-turn timeline. |
 | `Scripts/make-icon.swift` | Draws the placeholder app icon. |

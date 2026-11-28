@@ -248,6 +248,34 @@ API key, and nothing leaves the machine.
 - **Other agents.** Codex and others write transcripts in other formats.
   A reader per format would plug in at `TraceStore.scope(for:)`.
 
+## Browser panes (M7)
+
+- **Model:** `Workspace.browsers[pane]` (a `BrowserPane` holding the URL);
+  every other pane is a terminal. Split, focus, zoom, swap and close are
+  shared code, so both kinds behave the same. `WorkspaceList.openBrowser`
+  can open a pane beside any pane without moving focus or selection, so
+  agents never take focus away from the user.
+- **View:** `App/Browser/WebPane.swift`. A `WebPaneView` (header with back,
+  forward, reload and URL field, above a `WKWebView`) is added to the
+  `PaneContainerView` like a terminal and only ever gets new frames.
+  `WorkspaceController.browsers` sits beside `panes`.
+- **Isolation:** each pane gets its own `WKWebsiteDataStore.nonPersistent()`.
+  Cookies and storage die with the pane and are never shared with Safari or
+  with other panes.
+- **Addresses:** `BrowserAddress.normalize` turns typed text into a URL:
+  local hosts get http, other hosts get https, and other schemes are
+  refused. Navigation allows http(s), file, about, data and blob. Other
+  schemes open in their own app, and only when a link was clicked.
+  `target=_blank` loads in the same pane.
+- **ATS:** `NSAllowsArbitraryLoadsInWebContent` and `NSAllowsLocalNetworking`
+  (in `project.yml`), because dev servers are plain http.
+- **Session:** `WorkspaceSnapshot.browsers` (optional, so older files still
+  load) stores each pane's URL. KVO on `WKWebView.url` keeps the model
+  current after every navigation.
+- **Focus:** `GlassmuxWebView.becomeFirstResponder` and the URL field's
+  begin-editing tell the controller, which updates the model. `focus()`
+  never pulls the user out of the URL field.
+
 ## libghostty integration
 
 Source read: [`Lakr233/libghostty-spm`](https://github.com/Lakr233/libghostty-spm)

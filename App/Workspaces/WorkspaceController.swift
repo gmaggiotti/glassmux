@@ -3,7 +3,8 @@ import GhosttyTerminal
 import GlassmuxCore
 
 /// Owns the window's workspaces: the pure `WorkspaceList` model, a
-/// `TerminalPane` per pane id, and a `PaneContainerView` per workspace.
+/// `TerminalPane` or `WebPane` per pane id, and a `PaneContainerView` per
+/// workspace.
 /// Every action mutates the model first, then `render()` mirrors it into
 /// views, so the model is always the truth.
 @MainActor
@@ -20,6 +21,7 @@ final class WorkspaceController: NSViewController {
     private let runtime: GhosttyRuntime
     var list = WorkspaceList()
     var panes: [PaneID: TerminalPane] = [:]
+    var browsers: [PaneID: WebPane] = [:]
     var containers: [WorkspaceID: PaneContainerView] = [:]
 
     let paths = Paths()
@@ -96,9 +98,11 @@ final class WorkspaceController: NSViewController {
         }
         if let ws = list.selected, let container = containers[ws.id] {
             container.apply(ws, dimColor: dimColor, headers: headers(for: ws))
+            // Let a click on the sidebar finish before taking focus.
             if let pane = panes[ws.focused] {
-                // Let a click on the sidebar finish before taking focus.
                 DispatchQueue.main.async { pane.focus() }
+            } else if let browser = browsers[ws.focused] {
+                DispatchQueue.main.async { browser.focus() }
             }
             for pane in ws.agentPanes where ws.isVisible(pane) {
                 notifier.clear(agent: ws.agents[pane]!.name)
@@ -147,7 +151,7 @@ final class WorkspaceController: NSViewController {
             }
             return SidebarModel.Row(
                 id: ws.id, name: ws.name,
-                detail: abbreviate(panes[ws.focused]?.workingDirectory ?? "~"),
+                detail: sidebarDetail(ws),
                 paneCount: ws.panes.count, position: index,
                 status: ws.summaryStatus,
                 statusDetail: ws.status?.detail ?? "",
@@ -180,6 +184,21 @@ final class WorkspaceController: NSViewController {
         for ws in list.workspaces {
             for agent in ws.agents.values { traces.refresh(agent) }
         }
+    }
+
+    /// Under a workspace's name: the focused terminal's folder, or the
+    /// focused browser's page.
+    private func sidebarDetail(_ ws: Workspace) -> String {
+        if let browser = browsers[ws.focused] {
+            return browser.currentURL.isEmpty ? "blank page" : browser.currentURL
+        }
+        return abbreviate(directory(in: ws) ?? "~")
+    }
+
+    /// The focused terminal's directory, else the first terminal's in the
+    /// workspace (when a browser is focused).
+    private func directory(in ws: Workspace) -> String? {
+        panes[ws.focused]?.workingDirectory ?? ws.panes.lazy.compactMap { self.panes[$0]?.workingDirectory }.first
     }
 
     /// Estimated cost for an agent's sidebar row (tokens go in the tooltip).
@@ -222,7 +241,7 @@ final class WorkspaceController: NSViewController {
     private func updateWindowTitle() {
         guard let window = view.window else { return }
         let ws = list.selected
-        let title = ws.flatMap { panes[$0.focused]?.title } ?? ""
+        let title = ws.flatMap { panes[$0.focused]?.title ?? browsers[$0.focused]?.title } ?? ""
         window.title = title.isEmpty ? (ws?.name ?? "Glassmux") : title
         var subtitle = ws?.name ?? ""
         if let ws, let agent = ws.agents[ws.focused] { subtitle += " · \(agent.name) \(agent.status.status.rawValue)" }
@@ -266,6 +285,20 @@ final class WorkspaceController: NSViewController {
         containers[workspace]?.addPane(id, view: pane.view)
     }
 
+    func makeBrowser(_ id: PaneID, in workspace: WorkspaceID, url: String) {
+        let browser = WebPane(id: id, url: url)
+        browser.onFocus = { [weak self] in self?.paneGotFocus(id) }
+        browser.onTitleChange = { [weak self] in
+            if self?.list.focusedPane == id { self?.updateWindowTitle() }
+        }
+        browser.onURLChange = { [weak self] url in
+            self?.list.setBrowserURL(url, pane: id)
+            self?.renderSidebar()
+        }
+        browsers[id] = browser
+        containers[workspace]?.addPane(id, view: browser.view)
+    }
+
     func makeContainer(for workspace: WorkspaceID) {
         let container = PaneContainerView(frame: view.bounds)
         container.autoresizingMask = [.width, .height]
@@ -295,9 +328,10 @@ final class WorkspaceController: NSViewController {
         render()
     }
 
-    /// Directory for a new pane: wherever the focused pane's shell is.
+    /// Directory for a new pane: wherever the focused pane's shell is (or,
+    /// from a browser, a terminal's beside it).
     var currentDirectory: String {
-        list.focusedPane.flatMap { panes[$0]?.workingDirectory } ?? NSHomeDirectory()
+        list.selected.flatMap { directory(in: $0) } ?? NSHomeDirectory()
     }
 
     func closePane(_ id: PaneID) {
@@ -305,6 +339,7 @@ final class WorkspaceController: NSViewController {
         let result = list.close(pane: id)
         guard result != .notFound else { return }
         panes.removeValue(forKey: id)?.close()
+        browsers.removeValue(forKey: id)?.close()
         for container in containers.values { container.removePane(id) }
         if case let .workspaceClosed(ws) = result {
             containers.removeValue(forKey: ws)?.removeFromSuperview()
@@ -335,6 +370,20 @@ final class WorkspaceController: NSViewController {
         guard let ws = list.selectedID, let pane = list.splitFocused(axis) else { return }
         makePane(pane, in: ws, cwd: cwd)
         render()
+    }
+
+    /// ⇧⌘B: a blank browser beside the focused pane, typing in its URL field.
+    @objc func openBrowser(_: Any?) {
+        guard let ws = list.selectedID, let pane = list.openBrowser(.right) else { return }
+        makeBrowser(pane, in: ws, url: "")
+        render()
+        DispatchQueue.main.async { [weak self] in self?.browsers[pane]?.focusAddressBar() }
+    }
+
+    /// ⌘L: the focused browser's URL field.
+    @objc func focusAddressBar(_: Any?) {
+        guard let pane = list.focusedPane, let browser = browsers[pane] else { return NSSound.beep() }
+        browser.focusAddressBar()
     }
 
     @objc func closeFocusedPane(_: Any?) {
@@ -492,6 +541,8 @@ extension WorkspaceController: NSMenuItemValidation {
             return list.workspaces.count > 1
         case #selector(jumpToWaitingAgent(_:)):
             return list.nextNeedingAttention() != nil
+        case #selector(focusAddressBar(_:)):
+            return list.focusedPane.map { browsers[$0] != nil } ?? false
         case #selector(revealAgentWorktree(_:)):
             return ws.flatMap { $0.agents[$0.focused] } != nil
         default:
