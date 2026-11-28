@@ -21,8 +21,9 @@ moment one needs you.
 
 Free and open source (MIT).
 
-**[Build from source](#install)** (macOS 14+, Apple Silicon). Signed,
-notarized downloads are coming. · [website](https://gmaggiotti.github.io/glassmux/)
+**[Download the preview build](https://github.com/gmaggiotti/glassmux/releases/latest)** (unsigned, macOS 14+, Apple Silicon)
+or **[build from source](#build-from-source)** · [install notes](#install) ·
+[website](https://gmaggiotti.github.io/glassmux/)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey)
@@ -111,12 +112,37 @@ notarized downloads are coming. · [website](https://gmaggiotti.github.io/glassm
 
 ## Install
 
-Prebuilt downloads will be published once builds are signed with a
-Developer ID and notarized by Apple. Until then, build it yourself.
+### Preview build (unsigned)
 
-### Build the DMG yourself
+**[Download the latest DMG from GitHub Releases](https://github.com/gmaggiotti/glassmux/releases/latest)** (macOS 14+ on Apple
+Silicon).
 
-Build it from source (about 30 seconds):
+The preview isn't signed with an Apple Developer ID or notarized yet, so macOS
+blocks it the first time and says it can't verify the app. To open it:
+
+1. Open the DMG and drag **Glassmux** to **Applications**.
+2. Open Glassmux once. When macOS warns that it can't verify it, click
+   **Done**.
+3. Go to **System Settings → Privacy & Security**, scroll to the message
+   about Glassmux, and click **Open Anyway**, then confirm. After that it
+   opens normally.
+
+Or, from Terminal: `xattr -dr com.apple.quarantine /Applications/Glassmux.app`.
+
+**Verify before you open it.** Each release has a SHA-256 checksum, and the
+DMG is built from the tagged source ([v0.1.0](https://github.com/gmaggiotti/glassmux/tree/v0.1.0)), so you can check it or
+rebuild it yourself:
+
+```bash
+shasum -a 256 -c Glassmux-0.1.0.dmg.sha256
+```
+
+Signed, notarized builds will replace the preview once there's a Developer ID;
+then it opens with a normal double-click.
+
+### Build from source
+
+Building it yourself needs no Gatekeeper steps (about 30 seconds):
 
 ```bash
 git clone https://github.com/gmaggiotti/glassmux.git
@@ -125,14 +151,11 @@ make bootstrap   # checks Xcode 26+ and xcodegen
 make dmg         # writes build/Glassmux-<version>.dmg
 ```
 
-Then:
+Open `build/Glassmux-<version>.dmg` and drag **Glassmux** to
+**Applications**. Apps you build locally aren't quarantined, so it opens
+directly.
 
-1. Open `build/Glassmux-<version>.dmg` and drag **Glassmux** to
-   **Applications**.
-2. The first time, **right-click Glassmux → Open → Open**. The app isn't
-   notarized yet, so macOS asks once; after that it opens normally.
-
-### From source
+### Developing
 
 ```bash
 git clone https://github.com/gmaggiotti/glassmux.git

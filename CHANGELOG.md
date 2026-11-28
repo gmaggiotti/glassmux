@@ -1,5 +1,7 @@
 # Changelog
 
+Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/releases).
+
 ## 0.1.0 (2026-11-27): first preview
 
 - Native macOS terminal on libghostty, with your Ghostty config and themes.
@@ -13,9 +15,15 @@
 
 **Requirements:** macOS 14 or later, Apple Silicon.
 
-**Install:** open the DMG and drag Glassmux to Applications. This build is
-ad-hoc signed, not notarized, so the first time **right-click Glassmux → Open
-→ Open**.
+**Unsigned preview.** This build isn't signed with a Developer ID or
+notarized yet, so macOS blocks it the first time. To install:
+
+1. Open the DMG and drag Glassmux to Applications.
+2. Open Glassmux once; when macOS says it can't verify it, click **Done**.
+3. **System Settings → Privacy & Security → Open Anyway**, then confirm.
+
+Or: `xattr -dr com.apple.quarantine /Applications/Glassmux.app`. Prefer to
+build it yourself? See [Build from source](https://github.com/gmaggiotti/glassmux#build-from-source).
 
 **Verify the download** (the `.sha256` file is attached to the release):
 
