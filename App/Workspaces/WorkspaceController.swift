@@ -16,13 +16,40 @@ final class WorkspaceController: NSViewController {
     var onEmpty: (() -> Void)?
 
     private let runtime: GhosttyRuntime
-    private(set) var list = WorkspaceList()
-    private var panes: [PaneID: TerminalPane] = [:]
-    private var containers: [WorkspaceID: PaneContainerView] = [:]
+    var list = WorkspaceList()
+    var panes: [PaneID: TerminalPane] = [:]
+    var containers: [WorkspaceID: PaneContainerView] = [:]
+
+    let paths = Paths()
+    let store: EventStore?
+    let notifier = AgentNotifier()
+    /// The pane each agent runs in (the attention ring goes around it).
+    var agentPanes: [WorkspaceID: PaneID] = [:]
+    /// How to clean up an agent workspace once its last pane is gone. A
+    /// workspace that closes without an entry (its shell exited) keeps its
+    /// worktree: never discard an agent's work without asking.
+    var cleanupOnClose: [WorkspaceID: AgentWorkspace.CleanupOptions] = [:]
+    private var ageTimer: Timer?
+    var agentSheet: NSWindow?
+    var socketServer: SocketServer?
+
+    /// The bundled CLI that hooks and agents call (Contents/MacOS/glassmux-cli).
+    let cliPath = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/glassmux-cli").path
 
     init(runtime: GhosttyRuntime) {
         self.runtime = runtime
+        do {
+            store = try EventStore(path: paths.database)
+        } catch {
+            NSLog("glassmux: event log disabled: %@", error.localizedDescription)
+            store = nil
+        }
         super.init(nibName: nil, bundle: nil)
+        notifier.onOpen = { [weak self] name in self?.showWorkspace(named: name) }
+        // Ages in the sidebar ("working · 3m") need to tick.
+        ageTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.renderSidebar() }
+        }
         sidebar.onSelect = { [weak self] id in self?.selectWorkspace(id) }
         sidebar.onRename = { [weak self] id in self?.rename(id) }
         sidebar.onClose = { [weak self] id in self?.closeWorkspace(id) }
@@ -48,19 +75,37 @@ final class WorkspaceController: NSViewController {
             container.setShown(id == selectedID)
         }
         if let ws = list.selected, let container = containers[ws.id] {
-            container.apply(ws, dimColor: dimColor)
+            let ring = ws.status?.status == .waiting ? (agentPanes[ws.id] ?? ws.focused) : nil
+            container.apply(ws, dimColor: dimColor, attentionPane: ring)
             if let pane = panes[ws.focused] {
                 // Let a click on the sidebar finish before taking focus.
                 DispatchQueue.main.async { pane.focus() }
             }
+            notifier.clear(workspace: ws.name)
         }
-        sidebar.rows = list.workspaces.enumerated().map { index, ws in
-            SidebarModel.Row(id: ws.id, name: ws.name,
-                             detail: abbreviate(panes[ws.focused]?.workingDirectory ?? "~"),
-                             paneCount: ws.panes.count, position: index)
-        }
-        sidebar.selection = selectedID
+        renderSidebar()
         updateWindowTitle()
+    }
+
+    /// Sidebar rows and the Dock badge (cheap; the age timer calls this).
+    func renderSidebar() {
+        let now = Date()
+        sidebar.rows = list.workspaces.enumerated().map { index, ws in
+            SidebarModel.Row(
+                id: ws.id, name: ws.name,
+                detail: abbreviate(panes[ws.focused]?.workingDirectory ?? "~"),
+                paneCount: ws.panes.count, position: index,
+                status: ws.status?.status,
+                statusDetail: ws.status?.detail ?? "",
+                age: ws.status.map { RelativeAge.format(since: $0.since, now: now) } ?? "",
+                needsAttention: ws.needsAttention,
+                branch: ws.agent?.workdir.branch,
+                agent: ws.agent?.agent
+            )
+        }
+        sidebar.selection = list.selectedID
+        let waiting = list.workspaces.filter { $0.status?.status == .waiting }.count
+        NSApp.dockTile.badgeLabel = waiting > 0 ? "\(waiting)" : nil
     }
 
     private var dimColor: NSColor {
@@ -79,7 +124,7 @@ final class WorkspaceController: NSViewController {
         window.subtitle = ws.map { $0.zoomed ? "\($0.name) · zoomed" : $0.name } ?? ""
     }
 
-    private func abbreviate(_ path: String) -> String {
+    func abbreviate(_ path: String) -> String {
         let home = NSHomeDirectory()
         if path == home { return "~" }
         return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
@@ -87,8 +132,17 @@ final class WorkspaceController: NSViewController {
 
     // MARK: - Panes
 
-    private func makePane(_ id: PaneID, in workspace: WorkspaceID, cwd: String) {
-        let pane = TerminalPane(id: id, controller: runtime.controller, workingDirectory: cwd)
+    /// Every terminal knows which workspace it's in and how to reach the
+    /// app, so `glassmux report` and hooks work from inside it.
+    private func environment(for workspace: WorkspaceID) -> [String: String] {
+        ["GLASSMUX": "1",
+         "GLASSMUX_WORKSPACE": list.workspaces.first { $0.id == workspace }?.name ?? "",
+         "GLASSMUX_SOCKET": paths.socket.path]
+    }
+
+    func makePane(_ id: PaneID, in workspace: WorkspaceID, cwd: String, command: String? = nil) {
+        let pane = TerminalPane(id: id, controller: runtime.controller, workingDirectory: cwd,
+                                command: command, environment: environment(for: workspace))
         pane.onFocus = { [weak self] in self?.paneGotFocus(id) }
         pane.onExit = { [weak self] in self?.closePane(id) }
         pane.onTitleChange = { [weak self] in
@@ -99,7 +153,7 @@ final class WorkspaceController: NSViewController {
         containers[workspace]?.addPane(id, view: pane.view)
     }
 
-    private func makeContainer(for workspace: WorkspaceID) {
+    func makeContainer(for workspace: WorkspaceID) {
         let container = PaneContainerView(frame: view.bounds)
         container.autoresizingMask = [.width, .height]
         container.onRatioChange = { [weak self] path, ratio in
@@ -122,17 +176,20 @@ final class WorkspaceController: NSViewController {
     }
 
     /// Directory for a new pane: wherever the focused pane's shell is.
-    private var currentDirectory: String {
+    var currentDirectory: String {
         list.focusedPane.flatMap { panes[$0]?.workingDirectory } ?? NSHomeDirectory()
     }
 
-    private func closePane(_ id: PaneID) {
+    func closePane(_ id: PaneID) {
+        let closing = list.workspace(containing: id)
         let result = list.close(pane: id)
         guard result != .notFound else { return }
         panes.removeValue(forKey: id)?.close()
         for container in containers.values { container.removePane(id) }
         if case let .workspaceClosed(ws) = result {
             containers.removeValue(forKey: ws)?.removeFromSuperview()
+            agentPanes.removeValue(forKey: ws)
+            if let closing { finishAgentWorkspace(closing) }
         }
         if list.workspaces.isEmpty {
             onEmpty?()
@@ -162,7 +219,13 @@ final class WorkspaceController: NSViewController {
     }
 
     @objc func closeFocusedPane(_: Any?) {
-        if let pane = list.focusedPane { closePane(pane) }
+        guard let ws = list.selected else { return }
+        // Closing an agent's last pane closes the agent: ask first.
+        if ws.agent != nil, ws.panes.count == 1 {
+            closeWorkspace(ws.id)
+        } else {
+            closePane(ws.focused)
+        }
     }
 
     @objc func closeSelectedWorkspace(_: Any?) {
@@ -171,6 +234,13 @@ final class WorkspaceController: NSViewController {
 
     private func closeWorkspace(_ id: WorkspaceID) {
         guard let ws = list.workspaces.first(where: { $0.id == id }) else { return }
+        if let agent = ws.agent, agent.workdir.repo != nil {
+            confirmAgentClose(ws, agent) { [weak self] options in
+                self?.cleanupOnClose[id] = options
+                for pane in ws.panes { self?.closePane(pane) }
+            }
+            return
+        }
         for pane in ws.panes { closePane(pane) }
     }
 
@@ -242,6 +312,12 @@ final class WorkspaceController: NSViewController {
 
     private func rename(_ id: WorkspaceID) {
         guard let window = view.window, let ws = list.workspaces.first(where: { $0.id == id }) else { return }
+        if ws.agent != nil {
+            NSAlert(error: GlassmuxError(
+                "Agent workspaces can't be renamed: \(ws.name) is also their branch and worktree."
+            )).beginSheetModal(for: window)
+            return
+        }
         let alert = NSAlert()
         alert.messageText = "Rename Workspace"
         alert.informativeText = "Letters, digits, '-' and '_' (scripts and agents address workspaces by name)."
@@ -255,11 +331,7 @@ final class WorkspaceController: NSViewController {
             guard let self, response == .alertFirstButtonReturn else { return }
             let name = field.stringValue.trimmingCharacters(in: .whitespaces)
             do {
-                try AgentWorkspace.validateName(name)
-                guard !self.list.workspaces.contains(where: { $0.name == name && $0.id != id }) else {
-                    throw GlassmuxError("a workspace named \(name) already exists")
-                }
-                self.list.rename(id, to: name)
+                try self.list.rename(id, to: name)
                 self.render()
             } catch {
                 let failure = NSAlert(error: error)
@@ -298,6 +370,10 @@ extension WorkspaceController: NSMenuItemValidation {
             return multiPane
         case #selector(selectNextWorkspace(_:)), #selector(selectPreviousWorkspace(_:)):
             return list.workspaces.count > 1
+        case #selector(jumpToWaitingAgent(_:)):
+            return list.nextNeedingAttention() != nil
+        case #selector(renameSelectedWorkspace(_:)):
+            return ws?.agent == nil
         default:
             return true
         }

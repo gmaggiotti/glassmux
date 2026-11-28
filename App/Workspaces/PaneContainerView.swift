@@ -15,6 +15,8 @@ final class PaneContainerView: NSView {
     private var terminals: [PaneID: NSView] = [:]
     private var dims: [PaneID: DimView] = [:]
     private var dividers: [DividerView] = []
+    private let ring = AttentionRingView()
+    private var attentionPane: PaneID?
     private var workspace: Workspace?
     private var dimColor: NSColor = .clear
     private var isShown = true
@@ -42,9 +44,11 @@ final class PaneContainerView: NSView {
         relayout()
     }
 
-    func apply(_ workspace: Workspace, dimColor: NSColor) {
+    /// - Parameter attentionPane: pane to ring (its agent is waiting for you).
+    func apply(_ workspace: Workspace, dimColor: NSColor, attentionPane: PaneID? = nil) {
         self.workspace = workspace
         self.dimColor = dimColor
+        self.attentionPane = attentionPane
         rebuildDividers()
         relayout()
     }
@@ -76,6 +80,16 @@ final class PaneContainerView: NSView {
                 dim.layer?.backgroundColor = dimColor.cgColor
             }
         }
+        if let pane = attentionPane, let view = terminals[pane], !view.isHidden {
+            if ring.superview == nil { addSubview(ring) }
+            addSubview(ring, positioned: .above, relativeTo: nil)
+            ring.frame = view.frame
+            ring.isHidden = false
+            ring.startPulsing()
+        } else {
+            ring.isHidden = true
+            ring.stopPulsing()
+        }
         let entries = workspace.tree.dividers(in: bounds, gap: Self.gap)
         for (divider, entry) in zip(dividers, entries) {
             divider.isHidden = workspace.zoomed
@@ -95,6 +109,38 @@ final class PaneContainerView: NSView {
             dividers.append(divider)
             addSubview(divider) // above every terminal and dim view
         }
+    }
+}
+
+/// An orange ring around a pane whose agent is waiting for you. It gently
+/// pulses so it catches the eye without being noisy. Never takes clicks.
+private final class AttentionRingView: NSView {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.borderWidth = 3
+        layer?.borderColor = NSColor.systemOrange.cgColor
+        layer?.cornerRadius = 4
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) { fatalError("not used") }
+
+    override func hitTest(_: NSPoint) -> NSView? { nil }
+
+    func startPulsing() {
+        guard layer?.animation(forKey: "pulse") == nil else { return }
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = 1
+        pulse.toValue = 0.35
+        pulse.duration = 0.9
+        pulse.autoreverses = true
+        pulse.repeatCount = .infinity
+        layer?.add(pulse, forKey: "pulse")
+    }
+
+    func stopPulsing() {
+        layer?.removeAnimation(forKey: "pulse")
     }
 }
 

@@ -49,8 +49,19 @@ shows **zero warnings**. Never leave the build red.
   `-appearance light`) so the user's saved preferences aren't touched.
 - **Visual changes:** describe them, and ask the human to check. Give exact
   steps ("press Cmd-D, then Cmd-Opt-→").
-- From M4, the `glassmux` CLI against a test instance (`GLASSMUX_SOCKET`
-  pointing at a temp socket) will be the main headless path.
+- **Agents and status, headlessly:** run the app with an isolated state
+  dir and socket, then drive it with the bundled CLI:
+  ```bash
+  export GLASSMUX_HOME=$(mktemp -d) GLASSMUX_SOCKET=$TMPDIR/gmx.sock   # socket paths max ~104 bytes
+  APP=build/DerivedData/Build/Products/Debug/Glassmux.app/Contents/MacOS
+  $APP/Glassmux &
+  echo '{"hook_event_name":"Notification","message":"needs you"}' | $APP/glassmux-cli hook --workspace NAME
+  $APP/glassmux-cli report working "msg" --workspace NAME
+  sqlite3 $GLASSMUX_HOME/state.db 'select * from events'
+  ```
+  Then screenshot to check the sidebar and ring. Starting an agent needs the
+  sheet (or M4's `glassmux new`). For a one-off check, a temporary,
+  never-committed launch hook in `AppDelegate` works.
 
 Never touch the user's real `~/.glassmux` while testing. Use
 `GLASSMUX_HOME` set to a temp directory (`Paths(environment:)` in tests).
@@ -67,7 +78,11 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/MainWindowController.swift` | The window: native sidebar split, toolbar. |
 | `App/Workspaces/WorkspaceController.swift` | Owns `WorkspaceList`, panes and containers; every workspace/pane action; `render()`. |
 | `App/Workspaces/PaneContainerView.swift` | Lays out one workspace's panes, dividers (drag), dim overlays. |
-| `App/Sidebar/SidebarView.swift` | SwiftUI sidebar and its `SidebarModel`. |
+| `App/Sidebar/SidebarView.swift` | SwiftUI sidebar (status icons, ages, badges) and its `SidebarModel`. |
+| `App/Agents/NewAgentSheet.swift` | The New Agent sheet (⇧⌘A) and its model. |
+| `App/Agents/WorkspaceController+Agents.swift` | Socket handling, agent launch, status → UI, notifications, safe close. |
+| `App/Agents/AgentNotifier.swift` | macOS notifications and click-to-focus. |
+| `Sources/glassmux/main.swift` | The CLI (`report`, `hook`, `ping`). |
 | `App/Terminal/GhosttyRuntime.swift` | The one `TerminalController`: user config, theme, rejected-line fallback. |
 | `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |
 | `App/Terminal/GlassmuxTerminalView.swift` | Subclass of the package's view, with input fixes (dictation). |

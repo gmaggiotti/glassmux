@@ -8,7 +8,8 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 
 | Path | What it is |
 | --- | --- |
-| `Package.swift` | SwiftPM manifest for `GlassmuxCore` (and, from M4, the `glassmux` CLI). |
+| `Package.swift` | SwiftPM manifest: `GlassmuxCore` and the `glassmux` CLI. |
+| `Sources/glassmux/` | The CLI (bundled in the app as `Contents/MacOS/glassmux-cli`). |
 | `Sources/GlassmuxCore/` | Pure Swift, no AppKit. Tested with `make test`. |
 | `Tests/GlassmuxCoreTests/` | Swift Testing unit tests. Git tests use real repos in temp dirs. |
 | `project.yml` | XcodeGen spec for the `Glassmux` app target (`make project` → `glassmux.xcodeproj`, gitignored). |
@@ -27,6 +28,10 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `SplitTree.swift` | `SplitNode`: split, remove (with the focus target), layout with gaps, dividers by path, ratios, keyboard nudge, equalize, swap, `neighbor(of:_:in:)`. | `layout.rs` |
 | `WorkspaceList.swift` | Workspaces, selection, focus rules for every action (split, close, move, swap, zoom). | `server.rs` (tab logic) |
 | `AppearanceMode.swift` | System / light / dark (default dark). | — |
+| `SocketProtocol.swift` | Versioned newline-delimited JSON: `Request`/`Command`, `Response`, `JSONValue`, `LineCodec`. | `protocol.rs` (new format) |
+| `UnixSocket.swift` | `SocketServer` (thread per connection, 0600, stale-socket recovery) and `SocketClient`. | `client.rs`/`server.rs` |
+| `EventStore.swift` | SQLite event log, same schema as Rust. | `store.rs` |
+| `RelativeAge.swift` | "now", "42s", "5m"… for the sidebar. | — |
 | `AgentWorkspace.swift` | Name validation, `prepare` (worktree + hooks + exclude), the agent's command line, safe `cleanup` (refuse when dirty unless forced; keep the branch unless asked). | `workspace.rs` |
 
 Differences from the Rust code, all deliberate:
@@ -68,6 +73,63 @@ MainWindowController (NSWindow, full-size content, unified toolbar)
 - **Menu targets:** workspace actions target the `WorkspaceController`
   directly (not the responder chain), so they work whether focus is in a
   terminal or the sidebar.
+
+## Agents and status (M3)
+
+```
+New Agent sheet ─▶ AgentWorkspace.prepare (background: git worktree, hooks, exclude)
+                └▶ workspace + pane running:  $SHELL -l -i -c '<agent> <prompt>; glassmux-cli report exited; exec $SHELL -l'
+
+claude ─hook JSON─▶ glassmux-cli hook ─┐
+glassmux report ───────────────────────┼─▶ SocketServer (thread) ─main.sync─▶ WorkspaceController.handle
+                                       │      → WorkspaceList.report → render (sidebar, ring, Dock badge)
+                                       │      → AgentNotifier (on waiting / finished turn / exited)
+                                       │      → EventStore.record
+```
+
+- **Socket:** `Paths.socket` (`~/.glassmux/glassmux.sock`, or
+  `GLASSMUX_SOCKET`). The server refuses to start if another instance
+  answers a ping there, and replaces a stale socket file. Each connection gets
+  a thread; the handler hops to the main thread with `DispatchQueue.main.sync`,
+  because all state lives there.
+- **Protocol:** one JSON object per line, `{"v":1,"cmd":...}`. Unknown
+  versions, commands and statuses get an error that says what to do.
+  Commands today: `hook`, `report`, `ping`. M4 adds the rest.
+- **CLI bundling:** `project.yml` builds the `glassmux-cli` tool target and
+  copies it into the app's `Contents/MacOS` (Copy Files → Executables).
+  Hooks reference that absolute path.
+- **Launching:** agents run through the user's login shell (from
+  `getpwuid`, not `$SHELL`, which a Finder-launched app may lack) with
+  `-l -i`, so `PATH` from `.zprofile`/`.zshrc` (nvm, Homebrew, ~/.local/bin)
+  applies. `TerminalSurfaceOptions.command` takes the whole line, and Ghostty
+  runs it through its login wrapper (verified with `ps`). When the agent
+  exits, the wrapper reports `exited` and leaves a login shell open.
+- **Environment:** every pane gets `GLASSMUX=1`, `GLASSMUX_WORKSPACE`,
+  `GLASSMUX_SOCKET` (`TerminalSurfaceOptions.envVars`, verified from inside
+  the agent with `env`; `ps eww` truncates long environments, so don't
+  rely on it).
+- **Status model:** `Workspace.status` (`StatusInfo`: status, detail,
+  since, updated, needsAttention). `WorkspaceList.report` returns a
+  `StatusTransition` only when the status changes. Attention is set on
+  becoming *waiting* while not selected, and cleared by selecting the
+  workspace. `nextNeedingAttention()` drives ⇧⌘U.
+- **Agent names are addresses:** hooks report to `--workspace <name>`, and
+  the name is also the branch and worktree folder, so agent workspaces
+  can't be renamed.
+- **Closing:** ⌘W on an agent's last pane or ⇧⌘W shows a sheet. With
+  uncommitted changes, the choices are *Keep Worktree* (the default) or
+  *Discard Changes* (destructive). When clean, they're *Close* or *Keep
+  Worktree*. "Also delete branch" is an explicit checkbox. If the shell
+  simply exits, the worktree is kept. Cleanup runs
+  `AgentWorkspace.cleanup` and is logged.
+- **Notifications:** `UNUserNotificationCenter`. Permission is requested
+  when the first agent starts, not at launch. There's one notification per
+  workspace (newer replaces older), it's cleared when you view the workspace,
+  and clicking it focuses the workspace. Banners show even while the app is
+  frontmost, unless you're already looking at that workspace.
+- **Claude Code trust prompt:** each new worktree is a new folder, so
+  Claude asks to trust it once and mentions our hooks. glassmux doesn't
+  bypass that prompt.
 
 ## libghostty integration
 
@@ -256,6 +318,3 @@ So `glassmux send-keys <ws> <text> -e` = `paste(text:)` then `sendKey(.enter)`.
 - `terminalDidClose(processAlive:)` fires when the shell exits; for now that
   closes the window.
 
-### Still to verify
-
-- The exec backend's handling of child exit with `waitAfterCommand` (M3).

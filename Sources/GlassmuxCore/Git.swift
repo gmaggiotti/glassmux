@@ -80,6 +80,19 @@ public enum Git {
         try run(repo, ["branch", "-D", branch])
     }
 
+    /// Branch checked out in `dir`, or nil (detached HEAD, not a repo).
+    public static func currentBranch(_ dir: URL) -> String? {
+        guard let name = try? run(dir, ["symbolic-ref", "--short", "-q", "HEAD"]), !name.isEmpty else { return nil }
+        return name
+    }
+
+    /// The repository's shared git directory (the same for all its worktrees).
+    public static func commonDir(_ dir: URL) -> URL? {
+        guard let rel = try? run(dir, ["rev-parse", "--git-common-dir"]) else { return nil }
+        let url = rel.hasPrefix("/") ? URL(fileURLWithPath: rel) : dir.appendingPathComponent(rel)
+        return url.standardizedFileURL.resolvingSymlinksInPath()
+    }
+
     /// Add `pattern` to the repository's local exclude file (shared by all
     /// worktrees), so files glassmux writes don't show up as changes.
     public static func exclude(_ dir: URL, pattern: String) throws {

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 public typealias WorkspaceID = Int
 
@@ -11,8 +12,51 @@ public struct Workspace: Identifiable, Equatable, Codable, Sendable {
     public var focused: PaneID
     /// When true, only `focused` is shown, filling the workspace.
     public var zoomed = false
+    /// Set for agent workspaces (started from the New Agent sheet).
+    public var agent: AgentLaunch?
+    /// Last status an agent (or `glassmux report`) reported, if any.
+    public var status: StatusInfo?
 
     public var panes: [PaneID] { tree.panes }
+
+    /// Waiting and not yet looked at.
+    public var needsAttention: Bool { status?.needsAttention ?? false }
+}
+
+/// How an agent workspace was started; enough to clean it up and, later,
+/// to restore it.
+public struct AgentLaunch: Equatable, Codable, Sendable {
+    /// "claude", "codex", or a custom command line.
+    public var agent: String
+    public var prompt: String?
+    public var workdir: AgentWorkspace.Prepared
+
+    public init(agent: String, prompt: String?, workdir: AgentWorkspace.Prepared) {
+        self.agent = agent
+        self.prompt = prompt
+        self.workdir = workdir
+    }
+}
+
+public struct StatusInfo: Equatable, Codable, Sendable {
+    public var status: AgentStatus
+    /// Last thing the agent did, e.g. "Bash: npm test".
+    public var detail: String
+    /// When `status` last changed.
+    public var since: Date
+    /// When `detail` last changed (any event).
+    public var updated: Date
+    /// Became waiting and the user hasn't looked at it since.
+    public var needsAttention: Bool
+}
+
+/// A status change worth telling the user about.
+public struct StatusTransition: Equatable, Sendable {
+    public var workspace: WorkspaceID
+    public var name: String
+    public var from: AgentStatus?
+    public var to: AgentStatus
+    public var detail: String
 }
 
 /// What closing a pane did.
@@ -44,6 +88,14 @@ public struct WorkspaceList: Equatable, Sendable {
         workspaces.firstIndex { $0.id == selectedID }
     }
 
+    public func workspace(named name: String) -> Workspace? {
+        workspaces.first { $0.name == name }
+    }
+
+    public func isNameTaken(_ name: String) -> Bool {
+        workspaces.contains { $0.name == name }
+    }
+
     public func workspace(containing pane: PaneID) -> Workspace? {
         workspaces.first { $0.tree.contains(pane) }
     }
@@ -53,13 +105,21 @@ public struct WorkspaceList: Equatable, Sendable {
 
     // MARK: - Workspaces
 
-    /// Add a workspace with one pane and select it.
+    /// Add a workspace with one pane and select it. Agent workspaces start
+    /// in the `starting` state.
     @discardableResult
-    public mutating func add(name: String? = nil) -> (workspace: WorkspaceID, pane: PaneID) {
+    public mutating func add(name: String? = nil, agent: AgentLaunch? = nil, now: Date = Date())
+        -> (workspace: WorkspaceID, pane: PaneID)
+    {
         lastWorkspace += 1
         let pane = newPaneID()
-        let workspace = Workspace(id: lastWorkspace, name: name ?? uniqueName("shell"),
+        var workspace = Workspace(id: lastWorkspace, name: name ?? uniqueName("shell"),
                                   tree: .leaf(pane), focused: pane)
+        if let agent {
+            workspace.agent = agent
+            workspace.status = StatusInfo(status: .starting, detail: "starting \(agent.agent)",
+                                          since: now, updated: now, needsAttention: false)
+        }
         workspaces.append(workspace)
         selectedID = workspace.id
         return (workspace.id, pane)
@@ -70,6 +130,7 @@ public struct WorkspaceList: Equatable, Sendable {
     public mutating func select(index: Int) -> Bool {
         guard workspaces.indices.contains(index) else { return false }
         selectedID = workspaces[index].id
+        markSeen(selectedID)
         return true
     }
 
@@ -77,6 +138,7 @@ public struct WorkspaceList: Equatable, Sendable {
     public mutating func select(id: WorkspaceID) -> Bool {
         guard workspaces.contains(where: { $0.id == id }) else { return false }
         selectedID = id
+        markSeen(id)
         return true
     }
 
@@ -88,10 +150,64 @@ public struct WorkspaceList: Equatable, Sendable {
         guard let index = selectedIndex, !workspaces.isEmpty else { return }
         let count = workspaces.count
         selectedID = workspaces[((index + delta) % count + count) % count].id
+        markSeen(selectedID)
     }
 
-    public mutating func rename(_ id: WorkspaceID, to name: String) {
+    /// Agent workspaces keep their name: it's their branch, worktree folder
+    /// and the address their hooks report to.
+    public mutating func rename(_ id: WorkspaceID, to name: String) throws {
+        guard let ws = workspaces.first(where: { $0.id == id }) else { return }
+        guard ws.agent == nil else {
+            throw GlassmuxError("agent workspaces can't be renamed: the name is their branch and worktree")
+        }
+        try AgentWorkspace.validateName(name)
+        guard !workspaces.contains(where: { $0.name == name && $0.id != id }) else {
+            throw GlassmuxError("a workspace named \(name) already exists")
+        }
         update(id) { $0.name = name }
+    }
+
+    // MARK: - Status
+
+    /// Record what a workspace's agent reported. `status == nil` updates the
+    /// detail only (e.g. a PostToolUse event). Returns the transition when
+    /// the status actually changed.
+    @discardableResult
+    public mutating func report(
+        workspace name: String, status: AgentStatus?, detail: String, now: Date = Date()
+    ) -> StatusTransition? {
+        guard let ws = workspace(named: name) else { return nil }
+        let old = ws.status
+        guard let newStatus = status ?? old?.status else { return nil }
+        let changed = old?.status != newStatus
+        // Looking at the workspace right now counts as having seen it.
+        let seen = selectedID == ws.id
+        update(ws.id) {
+            $0.status = StatusInfo(
+                status: newStatus,
+                detail: detail.isEmpty ? (old?.detail ?? "") : detail,
+                since: changed ? now : (old?.since ?? now),
+                updated: now,
+                needsAttention: newStatus == .waiting && (changed ? !seen : (old?.needsAttention ?? false))
+            )
+        }
+        guard changed else { return nil }
+        return StatusTransition(workspace: ws.id, name: ws.name, from: old?.status, to: newStatus, detail: detail)
+    }
+
+    /// The next workspace that needs attention after the selected one
+    /// (wrapping), or any waiting one if none is unseen.
+    public func nextNeedingAttention() -> WorkspaceID? {
+        guard !workspaces.isEmpty else { return nil }
+        let start = (selectedIndex ?? -1) + 1
+        let order = (0 ..< workspaces.count).map { workspaces[(start + $0) % workspaces.count] }
+        return order.first(where: \.needsAttention)?.id
+            ?? order.first(where: { $0.status?.status == .waiting && $0.id != selectedID })?.id
+    }
+
+    private mutating func markSeen(_ id: WorkspaceID?) {
+        guard let id else { return }
+        update(id) { $0.status?.needsAttention = false }
     }
 
     // MARK: - Panes
@@ -113,6 +229,7 @@ public struct WorkspaceList: Equatable, Sendable {
     public mutating func focus(pane: PaneID) {
         guard let ws = workspace(containing: pane) else { return }
         selectedID = ws.id
+        markSeen(ws.id)
         update(ws.id) { $0.focused = pane }
     }
 

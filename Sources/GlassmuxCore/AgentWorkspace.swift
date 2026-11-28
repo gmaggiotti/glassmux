@@ -66,11 +66,15 @@ public enum AgentWorkspace {
             let dest = paths.worktrees
                 .appendingPathComponent(repo.lastPathComponent, isDirectory: true)
                 .appendingPathComponent(name, isDirectory: true)
-            if FileManager.default.fileExists(atPath: dest.path) {
-                throw GlassmuxError("\(dest.path) already exists; remove it or pick another name")
-            }
             let branch = branchName(for: name)
-            try Git.addWorktree(repo: repo, dest: dest, branch: branch)
+            if FileManager.default.fileExists(atPath: dest.path) {
+                // A worktree kept from an earlier session: resume it as is.
+                guard Git.currentBranch(dest) == branch, Git.commonDir(dest) == Git.commonDir(repo) else {
+                    throw GlassmuxError("\(dest.path) already exists and isn't this repo's \(branch) worktree; remove it or pick another name")
+                }
+            } else {
+                try Git.addWorktree(repo: repo, dest: dest, branch: branch)
+            }
             prepared = Prepared(dir: dest, repo: repo, branch: branch)
         }
 
@@ -92,7 +96,7 @@ public enum AgentWorkspace {
         if let prompt, agent != "shell" {
             agentCmd += " " + shellQuote(prompt)
         }
-        return "\(agentCmd); \(shellQuote(cli)) report exited 'agent exited' >/dev/null 2>&1; exec \"${SHELL:-sh}\""
+        return "\(agentCmd); \(shellQuote(cli)) report exited 'agent exited' >/dev/null 2>&1; exec \"${SHELL:-sh}\" -l"
     }
 
     /// Remove a workspace's worktree. The branch is kept unless asked.

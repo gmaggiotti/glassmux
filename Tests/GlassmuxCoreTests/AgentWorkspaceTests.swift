@@ -52,13 +52,26 @@ struct AgentWorkspaceTests {
         #expect(Git.dirtySummary(p.dir) == nil)
     }
 
-    @Test func prepareRefusesExistingDestination() throws {
+    @Test func prepareResumesAKeptWorktree() throws {
         let tmp = try TempDir()
         let repo = try makeRepo(in: tmp)
-        _ = try AgentWorkspace.prepare(name: "a", agent: "codex", from: repo, worktree: true,
-                                       paths: tmp.paths, cli: "g")
+        let first = try AgentWorkspace.prepare(name: "a", agent: "codex", from: repo, worktree: true,
+                                               paths: tmp.paths, cli: "g")
+        try "wip\n".write(to: first.dir.appendingPathComponent("wip.txt"), atomically: true, encoding: .utf8)
+        let again = try AgentWorkspace.prepare(name: "a", agent: "codex", from: repo, worktree: true,
+                                               paths: tmp.paths, cli: "g")
+        #expect(again == first)
+        #expect(FileManager.default.fileExists(atPath: again.dir.appendingPathComponent("wip.txt").path),
+                "uncommitted work is still there")
+    }
+
+    @Test func prepareRefusesAForeignDirectoryInTheWay() throws {
+        let tmp = try TempDir()
+        let repo = try makeRepo(in: tmp)
+        let dest = tmp.paths.worktrees.appendingPathComponent("repo/b")
+        try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
         #expect(throws: GlassmuxError.self) {
-            try AgentWorkspace.prepare(name: "a", agent: "codex", from: repo, worktree: true,
+            try AgentWorkspace.prepare(name: "b", agent: "codex", from: repo, worktree: true,
                                        paths: tmp.paths, cli: "g")
         }
     }

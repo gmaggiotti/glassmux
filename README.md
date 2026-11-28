@@ -1,41 +1,97 @@
 # glassmux
 
-**The see-through terminal for coding agents.**
+**A native macOS terminal for AI-first development.** Run Claude Code, Codex
+or any coding agent in parallel, each in its own git worktree, and see at a
+glance which one is working, which one finished, and which one is waiting
+for you.
 
-glassmux is a native macOS app for running Claude Code, Codex, or any agent
-in parallel. Terminals are rendered by [libghostty](https://ghostty.org)
-(GPU-accelerated, and they use your Ghostty config and theme). On top of
-that, glassmux adds a sidebar of workspaces with live agent status, splits,
-a git worktree per agent, and a CLI so agents can drive the app.
+Built on [libghostty](https://ghostty.org) for GPU-rendered terminals that use
+your existing Ghostty config. MIT-licensed. Scriptable from the command line.
 
-## What works today
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey)
+![Swift](https://img.shields.io/badge/Swift-6-orange)
 
-- **Workspaces** in a native sidebar (resizable, ⌘B to hide), each a tree
-  of **split panes**. New panes open in the focused pane's directory.
-  Unfocused panes are dimmed, dividers can be dragged (double-click one to
-  even it out), and a pane can be zoomed to fill the workspace.
-- Your login shell, rendered by libghostty.
-- Your Ghostty config: `~/.config/ghostty/config[.ghostty]` or
-  `~/Library/Application Support/com.mitchellh.ghostty/config[.ghostty]`,
-  including `theme = …` (single or `light:…,dark:…`). Lines the embedded
-  libghostty doesn't understand are skipped, and you get a warning listing
-  them.
-- Copy/paste, Select All, Cmd-click on links.
-- Dictation: Edit → Start Dictation, or the mic button in the toolbar.
-- Light/dark: View → Toggle Light/Dark (or the toolbar button), or pin it
-  with View → Appearance → System / Light / Dark. The terminal follows:
-  with no `theme` in your config, dark mode uses Ghostty's default colors and
-  light mode uses GitHub Light Default. With `theme = light:A,dark:B`, it
-  switches between A and B. A single `theme = X` stays X in both modes, as in
-  Ghostty.
-- Full screen: View → Enter Full Screen (Ctrl-Cmd-F).
-- vim, htop and other full-screen programs (`TERM=xterm-ghostty`, with the
-  terminfo bundled).
+---
 
-## Shortcuts
+## Features
+
+### Agents
+
+- **Agent workspaces.** Start an agent from a sheet (⇧⌘A): name, agent
+  (`claude`, `codex` or any command line), optional prompt. It runs in your
+  login shell, so it sees the same `PATH` as your terminal.
+- **One git worktree per agent.** Each agent gets its own checkout at
+  `~/.glassmux/worktrees/<repo>/<name>` on branch `glassmux/<name>`.
+  Parallel agents never touch each other's files or your own checkout.
+  Starting an agent with an existing name resumes its branch and worktree.
+- **Live status.** Claude Code hooks report every step: *starting*,
+  *working*, *waiting*, *idle* or *exited*. The sidebar shows the status, the
+  last action (`Bash: npm test`, `Edit: src/auth.ts`) and how long ago it
+  happened.
+- **Attention routing.** When an agent needs you, its pane gets a pulsing
+  ring, the sidebar and Dock show a badge, and macOS sends a notification.
+  Click the notification, or press ⇧⌘U, to jump straight to it.
+- **Safe by default.** Closing an agent never discards uncommitted work or
+  deletes its branch unless you choose to. glassmux shows what would be lost
+  ("3 files changed") and offers to keep the worktree.
+- **Scriptable.** A `glassmux` CLI and a Unix-socket JSON protocol let
+  agents and scripts report status and drive the app.
+- **History.** Every agent event goes to a local SQLite log
+  (`~/.glassmux/state.db`).
+
+### Terminal
+
+- **libghostty rendering.** GPU-accelerated terminals with your
+  `~/.config/ghostty/config` fonts and themes, including `light:…,dark:…`
+  theme pairs. Lines the embedded libghostty doesn't understand are skipped,
+  with a warning.
+- **Workspaces and splits.** A native sidebar of workspaces, each a tree of
+  split panes. Drag dividers or resize from the keyboard; equalize, zoom and
+  swap panes. Unfocused panes are dimmed. New panes open in the focused
+  pane's directory.
+- **Mac-native.** Cmd-based shortcuts (Ctrl combinations always go to the
+  program in the terminal), menus with icons, toolbar, light/dark/system
+  appearance, full screen, and dictation into the terminal.
+
+## Requirements
+
+- macOS 14 or later (Apple Silicon)
+- Xcode 26 or later, to build from source
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
+- Optional: [Claude Code](https://docs.anthropic.com/en/docs/claude-code) for live agent status
+
+## Install
+
+Prebuilt, signed releases are planned. For now, build from source:
+
+```bash
+git clone https://github.com/gmaggiotti/glassmux.git
+cd glassmux
+make bootstrap   # checks the toolchain
+make run         # generates the Xcode project, builds (Debug) and launches
+```
+
+## Quick start
+
+1. `make run`, then `cd` into a git repository in the first terminal.
+2. Press **⇧⌘A**, name the agent (for example `fix-login`), pick Claude
+   Code, add a prompt, and press **Start Agent**.
+3. glassmux creates the worktree and branch `glassmux/fix-login`, starts
+   `claude` there and follows its status in the sidebar.
+4. When it needs you, you get a notification. Press **⇧⌘U** to jump to it.
+5. When you're done, close the workspace (⇧⌘W). Review and merge the
+   branch as usual: `git log glassmux/fix-login`.
+
+Claude Code asks once whether to trust each new folder, and points out the
+hooks glassmux installed. Answer *Yes* to let the agent run and report status.
+
+## Keyboard shortcuts
 
 | Action | Keys |
 | --- | --- |
+| New agent | ⇧⌘A |
+| Jump to next waiting agent | ⇧⌘U |
 | New workspace | ⌘T |
 | Select workspace 1–9 | ⌘1 … ⌘9 |
 | Next / previous workspace | ⇧⌘] / ⇧⌘[ |
@@ -47,55 +103,100 @@ a git worktree per agent, and a CLI so agents can drive the app.
 | Move divider (hold to repeat) | ⌃⌘ ← → ↑ ↓ |
 | Equalize panes | ⌃⌘= |
 | Zoom pane | ⇧⌘↩ |
-| Close pane (the last one closes the workspace) | ⌘W |
-| Close workspace | ⇧⌘W |
+| Close pane / workspace | ⌘W / ⇧⌘W |
 | Full screen | ⌃⌘F |
 
-Ctrl combinations without ⌘ always go to the program in the terminal.
-Everything is also in the menus (File, Pane, Window, View), and the main
-actions are toolbar buttons too.
+## Command line
 
-## Build from source
-
-Requirements: macOS 14+, **Xcode 26 or later**, and
-[XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+The CLI ships inside the app at `Glassmux.app/Contents/MacOS/glassmux-cli`.
+Until the built-in installer lands, put it on your `PATH` yourself:
 
 ```bash
-make bootstrap   # checks the toolchain and says what's missing
-make run         # generates the Xcode project, builds (Debug) and opens the app
-make test        # unit tests for GlassmuxCore (no Xcode needed)
+ln -s "$PWD/build/DerivedData/Build/Products/Debug/Glassmux.app/Contents/MacOS/glassmux-cli" ~/.local/bin/glassmux
 ```
 
-The Xcode project is generated from `project.yml` and isn't committed. Run
-`make project` and open `glassmux.xcodeproj` if you want to use Xcode.
+Hooks don't need this: they call the bundled CLI by absolute path. Every terminal glassmux opens has `GLASSMUX=1`, `GLASSMUX_WORKSPACE` and
+`GLASSMUX_SOCKET` set, so commands run inside a pane know their workspace.
 
-A DMG and signed builds come later (milestone M5).
+```bash
+glassmux report working "running the test suite"   # set this workspace's status
+glassmux report waiting "need a decision on the API shape"
+glassmux hook --workspace fix-login < event.json   # Claude Code hook (silent, never fails)
+glassmux ping                                      # is the app running?
+```
+
+Any agent or script can report status this way, not just Claude Code.
+`new`, `ls`, `send-keys`, `capture`, `kill` and `focus` are coming next.
+
+### Protocol
+
+Newline-delimited JSON over a Unix socket (`~/.glassmux/glassmux.sock`,
+mode 0600), versioned per request:
+
+```json
+{"v":1,"cmd":"report","workspace":"fix-login","status":"waiting","message":"needs you"}
+{"v":1,"ok":true}
+```
+
+## How agent status works
+
+```
+claude ──hook event (JSON on stdin)──▶ glassmux-cli hook ──socket──▶ Glassmux.app
+                                                                  ├─ sidebar status + age
+                                                                  ├─ attention ring, badges
+                                                                  ├─ macOS notification
+                                                                  └─ SQLite event log
+```
+
+On agent start, glassmux merges its hooks into
+`<worktree>/.claude/settings.local.json` without touching hooks you already
+have, and adds that file to the repository's `info/exclude` so it never
+shows up as a change.
+
+| Claude Code event | Status |
+| --- | --- |
+| `SessionStart`, `Stop` | idle |
+| `UserPromptSubmit`, `PreToolUse` | working |
+| `Notification` (permission prompt, question) | waiting |
+| `SessionEnd`, or the agent process exits | exited |
+
+## Configuration
+
+| What | Where |
+| --- | --- |
+| Terminal fonts, theme, keybindings | Ghostty config: `$XDG_CONFIG_HOME/ghostty/config[.ghostty]`, `~/.config/ghostty/…`, or `~/Library/Application Support/com.mitchellh.ghostty/…` |
+| glassmux state (worktrees, event log, socket) | `~/.glassmux`, or set `GLASSMUX_HOME` |
+| Socket path | `GLASSMUX_SOCKET` |
+| Appearance | View → Appearance (System / Light / Dark; default Dark) |
+
+## Architecture
+
+A Swift package, `GlassmuxCore`, holds everything that doesn't need AppKit:
+the split-tree and focus model, git worktrees, Claude Code hooks, the socket
+protocol and server, and the event log. It's unit-tested with `make test`.
+The AppKit app renders that model and embeds libghostty through
+[libghostty-spm](https://github.com/Lakr233/libghostty-spm), pinned to an
+exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Roadmap
 
-From [docs/MAC_APP_PLAN.md](docs/MAC_APP_PLAN.md):
-
-1. ✅ **M0** Toolchain, and core worktree/hook logic ported from Rust.
-2. ✅ **M1** A window with one real terminal.
-3. ✅ **M2** Sidebar of workspaces and split panes with Cmd shortcuts.
-4. **M3** Agent workspaces: a git worktree per agent on `glassmux/<name>`,
-   Claude Code hooks, a working/waiting/idle status in the sidebar, and
-   notifications when an agent needs you.
-5. **M4** Socket API and the `glassmux` CLI (`new`, `ls`, `send-keys`,
-   `report`, `hook`, `kill`, `focus`).
-6. **M5** Session restore, Release `.app` and DMG.
-7. **M6** CI, and a polished repo for contributors' agents.
-
-Later: LLM traces per workspace, an in-app browser that agents drive,
-and voice.
+- [x] Native app with libghostty terminals, workspaces and splits
+- [x] Agent workspaces: worktrees, Claude Code status, attention routing
+- [ ] Full CLI and socket API: `new`, `ls`, `send-keys`, `capture`, `kill`, `focus`
+- [ ] Session restore, signed `.app` and DMG
+- [ ] CI
+- [ ] Per-workspace LLM traces (prompts, tool calls, tokens, cost)
+- [ ] In-app browser that agents can drive
+- [ ] Voice control
 
 ## Contributing
 
-glassmux is built to be worked on with coding agents. Point yours at
-[AGENTS.md](AGENTS.md). Architecture notes, including what the libghostty
-API offers, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+glassmux is built to be developed with coding agents. Point yours at
+[AGENTS.md](AGENTS.md) for the commands, code map, conventions and how to
+verify changes headlessly. Run `make test` and `make build` (zero warnings)
+before opening a PR.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). glassmux is written from scratch and contains
-no code from other terminal multiplexers.
+[MIT](LICENSE). glassmux is written from scratch and contains no code from
+other terminal multiplexers.

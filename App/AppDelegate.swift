@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = MainMenu.make(workspaces: controller.workspaces)
         controller.showWindow(nil)
         windowController = controller
+        controller.workspaces.startSocketServer()
         NSApp.activate()
         if let issue = runtime.configIssue {
             NSLog("glassmux: config issue: %@", issue)
@@ -26,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_: Notification) {
+        windowController?.workspaces.socketServer?.stop()
         TerminalFileStaging.removeAllFiles()
     }
 

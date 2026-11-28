@@ -16,14 +16,20 @@ final class TerminalPane: NSObject {
     var onFocus: (() -> Void)?
     var onExit: (() -> Void)?
 
-    init(id: PaneID, controller: TerminalController, workingDirectory: String) {
+    /// - Parameters:
+    ///   - command: run this instead of the login shell (agents).
+    ///   - environment: extra variables for the shell and everything it runs.
+    init(id: PaneID, controller: TerminalController, workingDirectory: String,
+         command: String? = nil, environment: [String: String] = [:])
+    {
         self.id = id
         view = GlassmuxTerminalView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         self.workingDirectory = workingDirectory
         super.init()
         view.delegate = self
         view.controller = controller
-        view.configuration = TerminalSurfaceOptions(backend: .exec, workingDirectory: workingDirectory)
+        view.configuration = TerminalSurfaceOptions(backend: .exec, workingDirectory: workingDirectory,
+                                                    envVars: environment, command: command)
     }
 
     func focus() {

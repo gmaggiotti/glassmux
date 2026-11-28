@@ -23,6 +23,8 @@ enum MainMenu {
         let fileMenu = NSMenu(title: "File")
         fileMenu.add("New Workspace", #selector(WorkspaceController.newWorkspace(_:)), key: "t",
                      icon: "plus.square.on.square", target: ws)
+        fileMenu.add("New Agent…", #selector(WorkspaceController.newAgent(_:)), key: "a",
+                     modifiers: [.command, .shift], icon: "sparkles", target: ws)
         fileMenu.add("Rename Workspace…", #selector(WorkspaceController.renameSelectedWorkspace(_:)),
                      icon: "pencil", target: ws)
         fileMenu.addItem(.separator())
@@ -105,6 +107,8 @@ enum MainMenu {
                        icon: "chevron.right.square", target: ws)
         windowMenu.add("Previous Workspace", #selector(WorkspaceController.selectPreviousWorkspace(_:)), key: "{",
                        icon: "chevron.left.square", target: ws)
+        windowMenu.add("Jump to Waiting Agent", #selector(WorkspaceController.jumpToWaitingAgent(_:)), key: "u",
+                       modifiers: [.command, .shift], icon: "exclamationmark.bubble", target: ws)
         windowMenu.addItem(.separator())
         for n in 1 ... 9 {
             windowMenu.add("Workspace \(n)", #selector(WorkspaceController.selectWorkspaceByTag(_:)), key: "\(n)",

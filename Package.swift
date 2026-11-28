@@ -9,9 +9,13 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "GlassmuxCore", targets: ["GlassmuxCore"]),
+        .executable(name: "glassmux", targets: ["glassmux"]),
     ],
     targets: [
         .target(name: "GlassmuxCore"),
+        // The CLI agents and hooks use to talk to the app. Bundled inside the
+        // app as Contents/MacOS/glassmux-cli.
+        .executableTarget(name: "glassmux", dependencies: ["GlassmuxCore"]),
         .testTarget(name: "GlassmuxCoreTests", dependencies: ["GlassmuxCore"]),
     ],
     swiftLanguageModes: [.v6]

@@ -34,6 +34,12 @@ targets:
         product: GhosttyTheme
       - package: glassmux
         product: GlassmuxCore
+      # The CLI ships inside the app; hooks call it by absolute path.
+      - target: glassmux-cli
+        embed: true
+        codeSign: false
+        copy:
+          destination: executables
     info:
       path: App/Info.plist
       properties:
@@ -50,3 +56,14 @@ targets:
         # Not sandboxed: the app spawns shells and agents in the user's repos.
         ENABLE_APP_SANDBOX: NO
         ENABLE_HARDENED_RUNTIME: NO
+  glassmux-cli:
+    type: tool
+    platform: macOS
+    sources:
+      - Sources/glassmux
+    dependencies:
+      - package: glassmux
+        product: GlassmuxCore
+    settings:
+      base:
+        PRODUCT_NAME: glassmux-cli
