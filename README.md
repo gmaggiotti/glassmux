@@ -97,12 +97,22 @@ your existing Ghostty config. MIT-licensed.
 
 ### From a DMG
 
-1. Build it (prebuilt downloads come with signed releases): `make dmg`, which
-   writes `build/Glassmux-<version>.dmg`.
-2. Open the DMG and drag **Glassmux** to **Applications**.
-3. The app isn't notarized yet, so on first launch macOS refuses to open it
-   directly. **Right-click Glassmux → Open → Open** once; after that it
-   opens normally.
+Prebuilt downloads will come with signed releases. Until then, build the DMG
+yourself (about 30 seconds):
+
+```bash
+git clone https://github.com/gmaggiotti/glassmux.git
+cd glassmux
+make bootstrap   # checks Xcode 26+ and xcodegen
+make dmg         # writes build/Glassmux-<version>.dmg
+```
+
+Then:
+
+1. Open `build/Glassmux-<version>.dmg` and drag **Glassmux** to
+   **Applications**.
+2. The first time, **right-click Glassmux → Open → Open**. The app isn't
+   notarized yet, so macOS asks once; after that it opens normally.
 
 ### From source
 
