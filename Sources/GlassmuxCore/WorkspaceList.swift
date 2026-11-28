@@ -3,7 +3,8 @@ import Foundation
 
 public typealias WorkspaceID = Int
 
-/// A named split tree of terminal panes. Any pane can run an agent.
+/// A named split tree of panes. A pane is a terminal (which can run an
+/// agent) or a browser.
 public struct Workspace: Identifiable, Equatable, Codable, Sendable {
     public let id: WorkspaceID
     public var name: String
@@ -14,6 +15,8 @@ public struct Workspace: Identifiable, Equatable, Codable, Sendable {
     public var zoomed = false
     /// Agents, keyed by the pane they run in.
     public var agents: [PaneID: PaneAgent] = [:]
+    /// Browser panes; every other pane is a terminal.
+    public var browsers: [PaneID: BrowserPane] = [:]
     /// Status reported for the workspace itself (`glassmux report` from a
     /// plain shell pane), as opposed to one of its agents.
     public var status: StatusInfo?
@@ -22,6 +25,13 @@ public struct Workspace: Identifiable, Equatable, Codable, Sendable {
 
     /// Agent panes in reading order.
     public var agentPanes: [PaneID] { panes.filter { agents[$0] != nil } }
+
+    /// Browser panes in reading order.
+    public var browserPanes: [PaneID] { panes.filter { browsers[$0] != nil } }
+
+    public func kind(of pane: PaneID) -> PaneKind {
+        browsers[pane] == nil ? .terminal : .browser
+    }
 
     /// Whether `pane` can be seen right now (not hidden behind a zoom).
     public func isVisible(_ pane: PaneID) -> Bool {
@@ -344,6 +354,70 @@ public struct WorkspaceList: Equatable, Sendable {
         return pane
     }
 
+    /// Open a browser pane by splitting `pane` (default: the selected
+    /// workspace's focused pane). With `focus: false` nothing about focus or
+    /// selection changes, so an agent can open one while you keep typing.
+    @discardableResult
+    public mutating func openBrowser(
+        _ axis: SplitAxis, url: String = "", beside pane: PaneID? = nil, focus: Bool = true
+    ) -> PaneID? {
+        guard let ws = pane.flatMap({ workspace(containing: $0) }) ?? selected else { return nil }
+        let target = pane ?? ws.focused
+        let new = newPaneID()
+        update(ws.id) {
+            $0.tree.split(target, axis: axis, new: new)
+            $0.browsers[new] = BrowserPane(url: url)
+            if focus {
+                $0.focused = new
+                $0.zoomed = false
+            }
+        }
+        if focus { selectedID = ws.id }
+        return new
+    }
+
+    /// Remember the page a browser pane shows (after any navigation), so
+    /// the session restores it.
+    public mutating func setBrowserURL(_ url: String, pane: PaneID) {
+        guard let ws = workspace(containing: pane), ws.browsers[pane] != nil, ws.browsers[pane]?.url != url
+        else { return }
+        update(ws.id) { $0.browsers[pane]?.url = url }
+    }
+
+    /// Which browser a `glassmux browser` command acts on: the pane it names,
+    /// or else the only browser in the caller's workspace (`caller` is the
+    /// caller's workspace or agent name). Never guesses from focus, because
+    /// the user may be looking at something else.
+    public func resolveBrowser(pane: PaneID?, caller: String?) -> Result<PaneID, GlassmuxError> {
+        if let pane {
+            guard let ws = workspace(containing: pane) else {
+                return .failure(GlassmuxError("no pane \(pane); run glassmux ls to see the panes"))
+            }
+            guard ws.browsers[pane] != nil else {
+                return .failure(GlassmuxError("pane \(pane) is a terminal, not a browser"))
+            }
+            return .success(pane)
+        }
+        guard let caller, !caller.isEmpty else {
+            return .failure(
+                GlassmuxError("which browser? run this inside a glassmux terminal or pass --pane ID (see glassmux ls)"))
+        }
+        guard let ws = agent(named: caller)?.workspace ?? workspace(named: caller) else {
+            return .failure(GlassmuxError("no agent or workspace named \(caller)"))
+        }
+        switch ws.browserPanes.count {
+        case 0:
+            return .failure(
+                GlassmuxError("no browser in workspace \(ws.name); open one with glassmux browser open URL"))
+        case 1:
+            return .success(ws.browserPanes[0])
+        default:
+            let ids = ws.browserPanes.map(String.init).joined(separator: ", ")
+            return .failure(
+                GlassmuxError("workspace \(ws.name) has several browsers (panes \(ids)); pass --pane ID"))
+        }
+    }
+
     /// Focus a pane (e.g. it was clicked), selecting its workspace.
     public mutating func focus(pane: PaneID) {
         guard let ws = workspace(containing: pane) else { return }
@@ -438,6 +512,7 @@ public struct WorkspaceList: Equatable, Sendable {
             $0.tree = tree
             $0.focused = focus
             $0.agents[pane] = nil
+            $0.browsers[pane] = nil
             if $0.panes.count < 2 { $0.zoomed = false }
             if ws.focused == pane { $0.zoomed = false }
         }
@@ -469,12 +544,14 @@ public struct WorkspaceList: Equatable, Sendable {
     mutating func allocatePaneID() -> PaneID { newPaneID() }
 
     mutating func appendRestored(
-        name: String, tree: SplitNode, focused: PaneID, zoomed: Bool, agents: [PaneID: PaneAgent]
+        name: String, tree: SplitNode, focused: PaneID, zoomed: Bool, agents: [PaneID: PaneAgent],
+        browsers: [PaneID: BrowserPane]
     ) -> WorkspaceID {
         lastWorkspace += 1
         var ws = Workspace(id: lastWorkspace, name: name, tree: tree, focused: focused)
         ws.zoomed = zoomed
         ws.agents = agents
+        ws.browsers = browsers
         workspaces.append(ws)
         return ws.id
     }

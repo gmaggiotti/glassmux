@@ -20,6 +20,9 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
         /// Working directory per pane (last one the shell reported).
         public var directories: [PaneID: String]
         public var agents: [PaneID: AgentSnapshot]
+        /// URL per browser pane. Optional so sessions saved before browsers
+        /// existed still load.
+        public var browsers: [PaneID: String]?
     }
 
     public struct AgentSnapshot: Codable, Equatable, Sendable {
@@ -50,7 +53,8 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
                         name: $0.name, launch: $0.launch,
                         lastStatus: $0.status.status, lastDetail: $0.status.detail,
                         sessionID: $0.sessionID)
-                }
+                },
+                browsers: ws.browsers.isEmpty ? nil : ws.browsers.mapValues(\.url)
             )
         }
     }
@@ -88,6 +92,10 @@ public struct RestoredPane: Equatable, Sendable {
     public var directory: String?
     /// Set for panes that ran an agent (it isn't restarted automatically).
     public var agent: PaneAgent?
+    /// Set for browser panes: the page to load again.
+    public var browser: BrowserPane?
+
+    public var kind: PaneKind { browser == nil ? .terminal : .browser }
 }
 
 extension WorkspaceList {
@@ -117,15 +125,19 @@ extension WorkspaceList {
                     sessionID: agent.sessionID
                 )
             }
+            var browsers: [PaneID: BrowserPane] = [:]
+            for (old, url) in saved.browsers ?? [:] {
+                if let new = mapping[old], agents[new] == nil { browsers[new] = BrowserPane(url: url) }
+            }
             let id = appendRestored(
                 name: saved.name, tree: tree, focused: focused,
-                zoomed: saved.zoomed && tree.panes.count > 1, agents: agents)
+                zoomed: saved.zoomed && tree.panes.count > 1, agents: agents, browsers: browsers)
             for old in saved.tree.panes {
                 let new = mapping[old]!
                 restored.append(
                     RestoredPane(
                         workspace: id, pane: new,
-                        directory: saved.directories[old], agent: agents[new]))
+                        directory: saved.directories[old], agent: agents[new], browser: browsers[new]))
             }
         }
         if let index = snapshot.selectedIndex, workspaces.indices.contains(index) {
