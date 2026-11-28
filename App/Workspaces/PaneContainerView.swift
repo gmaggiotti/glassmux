@@ -10,6 +10,9 @@ struct PaneHeaderInfo: Equatable {
     var detail: String
     var age: String
     var branch: String?
+    /// Where the agent works, and the checkout it was branched from.
+    var worktree: String
+    var checkout: String?
     var focused: Bool
     /// Claude Code agents resume their conversation; others restart.
     var resumes: Bool
@@ -217,6 +220,7 @@ struct PaneHeaderBar: View {
                 Label(branch, systemImage: "arrow.triangle.branch")
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
+                    .help(workingCopyHelp)
             }
             Menu {
                 actions
@@ -238,7 +242,13 @@ struct PaneHeaderBar: View {
         .contextMenu { actions }
     }
 
+    private var workingCopyHelp: String {
+        let separate = info.checkout.map { ", separate from your checkout \($0)" } ?? ""
+        return "Worktree \(info.worktree)\(separate)"
+    }
+
     @ViewBuilder private var actions: some View {
+        Text(workingCopyHelp)
         Button("Reveal Worktree in Finder", systemImage: "folder") { onAction(.reveal) }
         if let branch = info.branch {
             Button("Copy Branch Name (\(branch))", systemImage: "doc.on.doc") { onAction(.copyBranch) }

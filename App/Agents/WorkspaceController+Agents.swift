@@ -260,28 +260,34 @@ extension WorkspaceController {
     func confirmAgentClose(_ agent: PaneAgent, then proceed: @escaping (AgentWorkspace.CleanupOptions) -> Void) {
         guard let window = view.window else { return }
         let dir = agent.launch.workdir.dir
-        let branch = agent.launch.workdir.branch ?? "its branch"
         let dirty = FileManager.default.fileExists(atPath: dir.path) ? Git.dirtySummary(dir) : nil
 
+        let commits = agent.launch.workdir.branch.flatMap { branch in
+            agent.launch.workdir.repo.flatMap { Git.commitsOnlyOn(branch, in: $0) }
+        }
+        let text = CloseAgentText(agent: agent.name, worktree: abbreviate(dir.path),
+                                  checkout: agent.launch.workdir.repo.map { abbreviate($0.path) },
+                                  branch: agent.launch.workdir.branch, dirty: dirty, commits: commits)
+
         let alert = NSAlert()
-        alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Also delete branch \(branch) (its commits will be lost)"
-        alert.suppressionButton?.state = .off
-        if let dirty {
+        alert.messageText = text.title
+        alert.informativeText = text.message
+        if let label = text.deleteBranchLabel {
+            alert.showsSuppressionButton = true
+            alert.suppressionButton?.title = label
+            alert.suppressionButton?.state = .off
+        }
+        if dirty != nil {
             alert.alertStyle = .critical
-            alert.messageText = "Agent “\(agent.name)” has uncommitted changes"
-            alert.informativeText = "\(dirty) in \(abbreviate(dir.path)). Keep the worktree to come back to them, or discard them. Commits on \(branch) are kept either way, unless you delete the branch."
             alert.addButton(withTitle: "Keep Worktree")
             alert.addButton(withTitle: "Discard Changes").hasDestructiveAction = true
         } else {
-            alert.messageText = "Close agent “\(agent.name)”?"
-            alert.informativeText = "Its worktree \(abbreviate(dir.path)) is removed. The branch \(branch) and its commits are kept, so you can resume or merge it later."
             alert.addButton(withTitle: "Close")
             alert.addButton(withTitle: "Keep Worktree")
         }
         alert.addButton(withTitle: "Cancel")
         alert.beginSheetModal(for: window) { response in
-            let deleteBranch = alert.suppressionButton?.state == .on
+            let deleteBranch = alert.showsSuppressionButton && alert.suppressionButton?.state == .on
             switch (dirty != nil, response) {
             case (true, .alertFirstButtonReturn), (false, .alertSecondButtonReturn):
                 proceed(.init(keepWorktree: true))

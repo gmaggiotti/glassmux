@@ -132,4 +132,14 @@ public enum Git {
         guard count > 0 else { return nil }
         return "\(count) file\(count == 1 ? "" : "s") changed"
     }
+
+    /// Commits reachable from `branch` and from no other local branch:
+    /// exactly what deleting the branch would lose. Nil if git fails.
+    public static func commitsOnlyOn(_ branch: String, in repo: URL) -> Int? {
+        let ref = "refs/heads/\(branch)"
+        guard let out = try? run(repo, ["rev-list", "--count", ref, "--not", "--exclude=\(branch)", "--branches"]) else {
+            return nil
+        }
+        return Int(out.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
 }

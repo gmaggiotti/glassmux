@@ -111,6 +111,8 @@ final class WorkspaceController: NSViewController {
                                        detail: agent.status.detail,
                                        age: RelativeAge.format(since: agent.status.since, now: now),
                                        branch: agent.launch.workdir.branch,
+                                       worktree: abbreviate(agent.launch.workdir.dir.path),
+                                       checkout: agent.launch.workdir.repo.map { abbreviate($0.path) },
                                        focused: pane == ws.focused,
                                        resumes: agent.resumeConversation != nil)
         }

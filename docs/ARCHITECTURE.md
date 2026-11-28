@@ -22,7 +22,7 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | --- | --- | --- |
 | `Paths.swift` | `~/.glassmux` layout; `GLASSMUX_HOME` / `GLASSMUX_SOCKET` overrides; `GlassmuxError`. | `paths.rs` |
 | `AgentStatus.swift` | starting / working / waiting / idle / exited. | `protocol.rs` `Status` |
-| `Git.swift` | Worktree add (resume an existing branch, prune first), remove, delete branch, `info/exclude` in the common dir, dirty summary. | `git.rs` |
+| `Git.swift` | Worktree add (resume an existing branch, prune first), remove, delete branch, `info/exclude` in the common dir, dirty summary, commits only on a branch. | `git.rs` |
 | `Hooks.swift` | Claude Code hook payload → `HookUpdate`; merge glassmux hooks into `.claude/settings.local.json` without clobbering the user's hooks. | `hooks.rs` |
 | `GhosttyUserConfig.swift` | Find the user's Ghostty config files, pull out `theme`, pin relative includes, map libghostty diagnostics back to file:line. | — |
 | `SplitTree.swift` | `SplitNode`: split, remove (with the focus target), layout with gaps, dividers by path, ratios, keyboard nudge, equalize, swap, `neighbor(of:_:in:)`. | `layout.rs` |
@@ -34,7 +34,7 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `InheritedEnvironment.swift` | Which inherited variables (a parent Claude Code session's markers) terminals must not get. | — |
 | `Session.swift` | `SessionSnapshot` (versioned JSON) and `WorkspaceList.restore`, which renumbers pane ids. | — |
 | `RelativeAge.swift` | "now", "42s", "5m"… for the sidebar. | — |
-| `AgentWorkspace.swift` | Name validation, `prepare` (worktree + hooks + exclude), the agent's command line, safe `cleanup` (refuse when dirty unless forced; keep the branch unless asked). | `workspace.rs` |
+| `AgentWorkspace.swift` | Name validation, `prepare` (worktree + hooks + exclude), the agent's command line, safe `cleanup` (refuse when dirty unless forced; keep the branch unless asked). `CloseAgentText.swift` words the close dialog. | `workspace.rs` |
 
 Differences from the Rust code, all deliberate:
 - The path of the CLI the hooks call is a parameter (`cli:`), because in the
@@ -139,7 +139,12 @@ glassmux report ─────────────────────�
   agent by agent, and Cancel stops) shows a sheet. With uncommitted changes,
   the choices are *Keep Worktree* (the default) or *Discard Changes*
   (destructive). When clean, they're *Close* or *Keep Worktree*. "Also
-  delete branch" is an explicit checkbox. If the agent's shell simply exits,
+  delete branch" is an explicit checkbox. The wording (`CloseAgentText`)
+  says whether the agent changed anything, counts the commits that exist
+  only on its branch (`Git.commitsOnlyOn`, which is what deleting the branch
+  would lose), and states that the user's own checkout isn't affected. The
+  pane header's branch label and ⋯ menu show the worktree path next to the
+  checkout it came from. If the agent's shell simply exits,
   its worktree is kept. Cleanup runs `AgentWorkspace.cleanup` per agent and
   is logged.
 - **Notifications:** `UNUserNotificationCenter`. Permission is requested
