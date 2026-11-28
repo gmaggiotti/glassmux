@@ -1,7 +1,5 @@
 # Changelog
 
-Downloads are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/releases).
-
 ## 0.1.0 (2026-11-27): first preview
 
 - Native macOS terminal on libghostty, with your Ghostty config and themes.

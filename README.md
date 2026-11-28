@@ -21,11 +21,9 @@ moment one needs you.
 
 Free and open source (MIT).
 
-**[⬇ Download Glassmux for macOS](https://github.com/gmaggiotti/glassmux/releases/latest)**
-(DMG, macOS 14+ on Apple Silicon) · [install notes](#install) ·
-[website](https://gmaggiotti.github.io/glassmux/)
+**[Build from source](#install)** (macOS 14+, Apple Silicon). Signed,
+notarized downloads are coming. · [website](https://gmaggiotti.github.io/glassmux/)
 
-[![Latest release](https://img.shields.io/github/v/release/gmaggiotti/glassmux?label=download)](https://github.com/gmaggiotti/glassmux/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
@@ -113,13 +111,8 @@ Free and open source (MIT).
 
 ## Install
 
-### Download
-
-**[Download Glassmux from GitHub Releases](https://github.com/gmaggiotti/glassmux/releases/latest)**
-(DMG, macOS 14+ on Apple Silicon). Release notes are in [CHANGELOG.md](CHANGELOG.md).
-
-The build isn't notarized yet: after dragging Glassmux to Applications,
-**right-click → Open → Open** the first time.
+Prebuilt downloads will be published once builds are signed with a
+Developer ID and notarized by Apple. Until then, build it yourself.
 
 ### Build the DMG yourself
 
