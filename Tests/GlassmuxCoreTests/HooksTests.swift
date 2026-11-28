@@ -31,6 +31,32 @@ struct HooksTests {
         #expect(u.detail == "done: Edit: src/a.rs")
     }
 
+    @Test func onlyBlockingNotificationsMeanWaiting() {
+        func notification(_ type: String?, _ message: String = "Claude needs your permission to use Bash")
+            -> HookUpdate
+        {
+            var payload: [String: Any] = ["hook_event_name": "Notification", "message": message]
+            if let type { payload["notification_type"] = type }
+            return Hooks.interpret(payload)
+        }
+        for type in ["permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"] {
+            let u = notification(type)
+            #expect(u.status == .waiting, "\(type)")
+            #expect(!u.logOnly)
+        }
+        // A finished agent left alone for a minute: still idle, not blocked.
+        let idle = notification("idle_prompt", "Claude is waiting for your input")
+        #expect(idle.status == nil)
+        #expect(idle.logOnly)
+        #expect(idle.detail == "Claude is waiting for your input")
+        #expect(notification("auth_success", "Login successful").logOnly)
+        // A type glassmux doesn't know yet might be a block: say so.
+        #expect(notification("something_new").status == .waiting)
+        // Older Claude Code sends no type; recognize the idle reminder by text.
+        #expect(notification(nil).status == .waiting)
+        #expect(notification(nil, "Claude is waiting for your input").logOnly)
+    }
+
     @Test func garbageInputNeverFails() {
         let u = Hooks.interpret(json: Data("not json".utf8))
         #expect(u == HookUpdate(status: nil, kind: "unknown", detail: ""))

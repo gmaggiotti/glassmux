@@ -337,6 +337,7 @@ shows up as a change.
 | `SessionStart`, `Stop` | idle |
 | `UserPromptSubmit`, `PreToolUse` | working |
 | `Notification` (permission prompt, question) | waiting |
+| `Notification` reminder that a finished agent awaits its next prompt (`idle_prompt`) | unchanged (logged only) |
 | `SessionEnd`, or the agent process exits | exited |
 
 ## Worktrees

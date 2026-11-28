@@ -12,6 +12,10 @@ public struct HookUpdate: Equatable, Sendable {
     /// The conversation's transcript file, also on every hook event; it
     /// tells the trace reader exactly where to look.
     public var transcriptPath: String? = nil
+    /// Record the event, but leave the status and its detail alone (an
+    /// informational notification, like the reminder that a finished agent
+    /// is still waiting for its next prompt).
+    public var logOnly = false
 }
 
 /// Turning Claude Code hook events into glassmux status, and wiring the
@@ -65,7 +69,16 @@ public enum Hooks {
             // Noisy; log it but keep the status from PreToolUse.
             (status, detail) = (nil, "done: \(describeTool(payload))")
         case "Notification":
-            (status, detail) = (.waiting, payload["message"] as? String ?? "needs your attention")
+            let message = payload["message"] as? String ?? "needs your attention"
+            if notificationBlocks(type: payload["notification_type"] as? String, message: message) {
+                (status, detail) = (.waiting, message)
+            } else {
+                return HookUpdate(
+                    status: nil, kind: kind, detail: oneLine(message, max: 160),
+                    sessionID: (payload["session_id"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                    transcriptPath: (payload["transcript_path"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                    logOnly: true)
+            }
         case "Stop":
             (status, detail) = (.idle, "finished turn")
         case "SubagentStop":
@@ -79,6 +92,34 @@ public enum Hooks {
             status: status, kind: kind, detail: oneLine(detail, max: 160),
             sessionID: (payload["session_id"] as? String).flatMap { $0.isEmpty ? nil : $0 },
             transcriptPath: (payload["transcript_path"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+    }
+
+    /// Notification types where the agent can't go on until the user acts.
+    static let blockingNotifications: Set<String> = [
+        "permission_prompt", "worker_permission_prompt", "elicitation_dialog", "elicitation_url_dialog",
+        "agent_needs_input",
+    ]
+
+    /// Notification types that only inform. `idle_prompt` is the big one:
+    /// Claude Code sends it when a finished agent has sat untouched for a
+    /// minute, and treating it as blocked turned every finished agent orange.
+    static let informationalNotifications: Set<String> = [
+        "idle_prompt", "agent_completed", "auth_success", "push_notification", "plugin_notification",
+        "computer_use_enter", "computer_use_exit", "model_refusal_fallback",
+        "quota_auto_resume_fired", "quota_auto_resume_stale", "quota_auto_resume_disabled",
+    ]
+
+    /// Whether a Notification means the agent is blocked on the user. Types
+    /// glassmux doesn't know count as blocked: a false alarm costs less than
+    /// an agent stuck unnoticed. Without a type (older Claude Code), only
+    /// the idle reminder's text is recognized.
+    static func notificationBlocks(type: String?, message: String) -> Bool {
+        if let type, !type.isEmpty {
+            if blockingNotifications.contains(type) { return true }
+            if informationalNotifications.contains(type) { return false }
+            return true
+        }
+        return !message.localizedCaseInsensitiveContains("waiting for your input")
     }
 
     /// "Bash: cargo test", "Edit: src/main.rs", or just the tool name.
