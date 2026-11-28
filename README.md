@@ -8,12 +8,6 @@ in parallel. Terminals are rendered by [libghostty](https://ghostty.org)
 that, glassmux adds a sidebar of workspaces with live agent status, splits,
 a git worktree per agent, and a CLI so agents can drive the app.
 
-> **Status: early.** The app is being rebuilt from the original Rust TUI
-> (kept on the [`rust-tui`](../../tree/rust-tui) branch) following
-> [docs/MAC_APP_PLAN.md](docs/MAC_APP_PLAN.md). Today it opens one window
-> with a sidebar of workspaces, each a tree of split terminals. Agent
-> workspaces and the CLI come next (see Roadmap).
-
 ## What works today
 
 - **Workspaces** in a native sidebar (resizable, ⌘B to hide), each a tree
