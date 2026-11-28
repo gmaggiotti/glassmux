@@ -186,6 +186,7 @@
     <div class="links">
       <a href="#features">Features</a>
       <a href="#traces">Traces</a>
+      <a href="#browser">Browser</a>
       <a href="#how" class="hide-sm">How it works</a>
       <a href="#shortcuts" class="hide-sm">Shortcuts</a>
       <a href="#faq">FAQ</a>
@@ -199,7 +200,7 @@
   <div class="wrap">
     <span class="pill"><span class="dots"><i></i><i></i><i></i></span> Free and open source · <span class="version">v0.1.0</span> preview</span>
     <h1>Run a team of <span class="accent">coding agents</span> from one native macOS terminal</h1>
-    <p class="lede">Claude Code, Codex or any agent, side by side, each on its own git branch and worktree. glassmux shows what every agent is doing, traces every prompt, tool call and token with a live cost estimate, and taps you on the shoulder the moment one needs you.</p>
+    <p class="lede">Claude Code, Codex or any agent, side by side, each on its own git branch and worktree. glassmux shows what every agent is doing, traces every prompt, tool call and token with a live cost estimate, gives agents a browser they can drive while you watch, and taps you on the shoulder the moment one needs you.</p>
     <div class="ctas">
       <a class="btn primary" href="https://github.com/gmaggiotti/glassmux#build-from-source">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7l5 5-5 5"/><path d="M12 18h7"/></svg>
@@ -243,14 +244,14 @@
         <p>Every prompt, tool call, token and estimated dollar, per agent, in an inspector panel (⌥⌘I) and the sidebar. Read from Claude Code's own transcripts: no proxy, no API key.</p>
       </div>
       <div class="card">
-        <div class="icon g">↻</div>
-        <h3>Session restore</h3>
-        <p>Workspaces, split layouts and working directories persist across restarts. Claude Code agents reattach to their conversation via <code>claude --resume</code>.</p>
+        <div class="icon g">◎</div>
+        <h3>A browser agents can drive</h3>
+        <p>A browser pane (⇧⌘B) beside your terminals. Agents open their dev server, read the page and click through flows with <code>glassmux browser</code>, while you watch.</p>
       </div>
       <div class="card">
         <div class="icon g">✓</div>
-        <h3>Non-destructive by default</h3>
-        <p>Closing an agent never discards uncommitted changes or deletes its branch without an explicit choice. You see exactly what would be lost.</p>
+        <h3>Safe, and it remembers</h3>
+        <p>Closing an agent never discards uncommitted changes or deletes its branch without asking. Workspaces, splits, browsers and Claude Code conversations come back after a restart.</p>
       </div>
       <div class="card">
         <div class="icon o">⚡</div>
@@ -307,6 +308,40 @@
   </div>
 </section>
 
+<section id="browser">
+  <div class="wrap">
+    <div class="eyebrow">New · Browser</div>
+    <h2>Let agents check their own work in a real page.</h2>
+    <p class="sub">An agent opens its dev server in a browser pane next to its terminal, reads the page as text, fills in the form and submits it, and you see every step. You keep typing in your own pane the whole time.</p>
+<pre class="flow"><span class="t">$ glassmux browser open localhost:3000</span>
+3
+<span class="t">$ glassmux browser snapshot -i</span>
+- textbox "Email" [ref=e2]
+- combobox "Plan" [ref=e3]: Free
+- button "Sign up" [ref=e4]
+<span class="t">$ glassmux browser fill e2 me@example.com</span>
+<span class="t">$ glassmux browser click e4 --snapshot-after</span>
+- heading "Welcome aboard" [level=1]
+<span class="t">$ glassmux browser click e2</span>
+<span class="o">glassmux: ref e2 doesn't exist anymore (the page changed or was reloaded); take a new snapshot</span></pre>
+    <div class="steps" style="margin-top: 28px">
+      <div class="step">
+        <h3>Snapshot, act, snapshot</h3>
+        <p>Pages read as a compact tree with refs on everything clickable. Agents click, fill, type, press, scroll, wait and read the console. Refs expire when the page changes, so agents never act on stale elements.</p>
+      </div>
+      <div class="step">
+        <h3>Private, and never in your way</h3>
+        <p>Each pane is a throwaway session that never sees your Safari cookies or logins. Agents act on the browser in their own workspace and never take your keyboard focus.</p>
+      </div>
+      <div class="step">
+        <h3>Agents already know how</h3>
+        <p>Claude Code agents get a <code>glassmux-browser</code> skill in their worktree, kept out of git, that teaches the loop. Any other agent or script can use the same commands.</p>
+      </div>
+    </div>
+    <p class="caption">It's a WebKit view, not Chrome: there's no Playwright, network mocking or tracing, and those commands say so.</p>
+  </div>
+</section>
+
 <section id="how">
   <div class="wrap">
     <div class="eyebrow">How it works</div>
@@ -353,6 +388,7 @@
       <div class="key">Toggle sidebar <span><kbd>⌘B</kbd></span></div>
       <div class="key">Close pane / workspace <span><kbd>⌘W</kbd> / <kbd>⇧⌘W</kbd></span></div>
       <div class="key">Trace inspector <span><kbd>⌥⌘I</kbd></span></div>
+      <div class="key">Open browser / address bar <span><kbd>⇧⌘B</kbd> / <kbd>⌘L</kbd></span></div>
       <div class="key">Next / previous workspace <span><kbd>⇧⌘]</kbd> / <kbd>⇧⌘[</kbd></span></div>
     </div>
   </div>
@@ -380,7 +416,7 @@
     </details>
     <details>
       <summary>How is this different from tmux?</summary>
-      <p>tmux multiplexes terminals; glassmux supervises agents. It adds per-agent git isolation, live status from agent hooks, attention routing and safe cleanup, in a native Mac app with GPU rendering and Mac shortcuts.</p>
+      <p>tmux multiplexes terminals; glassmux supervises agents. It adds per-agent git isolation, live status from agent hooks, attention routing, a browser agents can drive and safe cleanup, in a native Mac app with GPU rendering and Mac shortcuts.</p>
     </details>
     <details>
       <summary>Why does macOS block it the first time?</summary>
@@ -393,6 +429,14 @@
     <details>
       <summary>Does it send any data anywhere?</summary>
       <p>No. glassmux has no telemetry and no cloud component. Status travels over a local Unix socket, history stays in a SQLite file in <code>~/.glassmux</code>, and traces are read from Claude Code's transcripts on your disk.</p>
+    </details>
+    <details>
+      <summary>Can agents use the browser with my logins?</summary>
+      <p>No, on purpose. Every browser pane has its own private session that starts empty and disappears when the pane closes. It never shares cookies with Safari or with other panes. Agents act through <code>glassmux browser</code> on the browser in their own workspace, and never take your keyboard focus.</p>
+    </details>
+    <details>
+      <summary>Can I use Playwright or Puppeteer with the browser?</summary>
+      <p>Not with this browser. Panes are WebKit views, which have no Chrome DevTools Protocol, so there's no network mocking, tracing or file uploads either. Those commands answer <code>not_supported</code>. Agents use snapshots, refs, click, fill and <code>eval</code> instead, and can still run Playwright themselves in a terminal.</p>
     </details>
     <details>
       <summary>How accurate is the cost?</summary>

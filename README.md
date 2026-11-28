@@ -3,8 +3,9 @@
 **Run a team of coding agents from one native macOS terminal.** Claude Code,
 Codex or any agent, side by side, each on its own git branch and worktree.
 glassmux shows what every agent is doing, **traces every prompt, tool call
-and token it spends, with a live cost estimate**, and taps you on the
-shoulder the moment one needs you.
+and token it spends, with a live cost estimate**, gives agents **a browser
+they can drive** while you watch, and taps you on the shoulder the moment
+one needs you.
 
 - **Parallel agents, isolated by git.** One worktree and branch per agent
   (`glassmux/<name>`), several per window in split panes. Agents never touch
@@ -14,6 +15,10 @@ shoulder the moment one needs you.
   estimated cost, live in an inspector panel (⌥⌘I) and in the sidebar. Read
   from Claude Code's own transcripts: no proxy, no API key, nothing leaves
   your Mac.
+- **A browser agents can drive.** A browser pane (⇧⌘B) beside your
+  terminals, where agents open their dev server, read the page, fill in forms
+  and click through flows with `glassmux browser`, in a private session that
+  never sees your logins and never takes your keyboard focus.
 - **Live status from Claude Code hooks.** Per-agent state (working, waiting,
   idle) with the current tool call, plus a pane ring, Dock badge and macOS
   notification on permission prompts.

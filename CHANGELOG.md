@@ -4,6 +4,19 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+- In-app browser (⇧⌘B, or the globe in the toolbar): a browser pane next to
+  your terminals, with back, forward, reload, an address bar (⌘L) and a close
+  button. Each pane uses its own private, throwaway session (no Safari
+  cookies or logins), and comes back with its page after a restart.
+- `glassmux browser …` lets agents drive it: `open`, `navigate`, `snapshot`
+  (the page as a text tree with refs like `e3`), `click`, `fill`, `type`,
+  `press`, `scroll`, `wait`, `get`, `screenshot`, `console` and `eval`.
+  Commands act on the browser in the caller's own workspace and never take
+  focus. Failures carry a code (`stale_ref`, `timeout`, `not_supported`, …).
+- Claude Code agents get a `glassmux-browser` skill in their worktree (kept
+  out of git) that teaches them the snapshot → act → snapshot loop.
+- `glassmux ls [--json]` lists workspaces, panes and agents, and
+  `glassmux focus NAME` brings one into view.
 - Trace inspector (⌥⌘I): the focused agent's prompts, tool calls (duration,
   failures, subagents), tokens and estimated cost per turn, with totals per
   model. The sidebar shows each agent's running cost. Read from Claude
