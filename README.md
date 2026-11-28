@@ -24,8 +24,11 @@ a git worktree per agent, and a CLI so agents can drive the app.
 - Copy/paste, Select All, Cmd-click on links.
 - Dictation: Edit → Start Dictation, or the mic button in the toolbar.
 - Light/dark: View → Toggle Light/Dark (or the toolbar button), or pin it
-  with View → Appearance → System / Light / Dark. With a
-  `theme = light:…,dark:…` config, the terminal colors follow.
+  with View → Appearance → System / Light / Dark. The terminal follows:
+  with no `theme` in your config, dark mode uses Ghostty's default colors and
+  light mode uses GitHub Light Default. With `theme = light:A,dark:B`, it
+  switches between A and B. A single `theme = X` stays X in both modes, as in
+  Ghostty.
 - Full screen: View → Enter Full Screen (Ctrl-Cmd-F).
 - vim, htop and other full-screen programs (`TERM=xterm-ghostty`, with the
   terminfo bundled).

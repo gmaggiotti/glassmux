@@ -42,6 +42,11 @@ shows **zero warnings**. Never leave the build red.
   Point `XDG_CONFIG_HOME` at a temp dir to try Ghostty configs without
   touching the user's own. Inspect the shell the app started with `ps` and
   `lsof` (cwd, environment).
+- **Screenshots:** you can see the app's window. Launch the binary in the
+  background, find its window number with `CGWindowListCopyWindowInfo` (by
+  PID), then run `screencapture -x -o -l<number> shot.png` and read the
+  image. Pass settings as launch arguments (for example
+  `-appearance light`) so the user's saved preferences aren't touched.
 - **Visual changes:** describe them, and ask the human to check. Give exact
   steps ("press Cmd-D, then Cmd-Opt-→").
 - From M4, the `glassmux` CLI against a test instance (`GLASSMUX_SOCKET`

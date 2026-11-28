@@ -204,7 +204,12 @@ So `glassmux send-keys <ws> <text> -e` = `paste(text:)` then `sendKey(.enter)`.
 - **Light/dark:** `AppearanceController` sets `NSApp.appearance` (System,
   Light or Dark, saved in UserDefaults). `AppTerminalView` reacts to the
   effective-appearance change and calls `controller.setColorScheme`, which
-  selects the light or dark half of the theme.
+  selects the light or dark half of the theme. With no `theme` configured,
+  both halves would be empty (Ghostty's defaults are dark-only), so the
+  terminal would ignore light mode. `GhosttyRuntime` then uses Ghostty's
+  defaults for dark and `GitHub Light Default` from the catalog for light.
+  This is verified with window screenshots (`screencapture -l <windowid>`)
+  before and after a live toggle.
 - **Dictation workaround** (`GlassmuxTerminalView`, a subclass of the open
   `AppTerminalView`): the package's `insertText` drops text when
   `NSApp.currentEvent == nil`, which is how dictation delivers it. The

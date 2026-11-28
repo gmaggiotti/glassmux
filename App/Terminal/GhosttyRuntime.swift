@@ -34,6 +34,9 @@ struct GhosttyRuntime {
         return GhosttyRuntime(controller: controller, configIssue: issues.isEmpty ? nil : issues.joined(separator: "\n\n"))
     }
 
+    /// Light half used when the user's config sets no theme.
+    static let defaultLightTheme = "GitHub Light Default"
+
     /// Ghostty themes come from the same iTerm2-Color-Schemes set as the
     /// package's catalog, so names resolve there.
     static func resolveTheme(_ setting: GhosttyUserConfig.ThemeSetting?, issues: inout [String]) -> TerminalTheme {
@@ -46,7 +49,11 @@ struct GhosttyRuntime {
         }
         switch setting {
         case nil:
-            return TerminalTheme()
+            // No theme configured: Ghostty's default colors are dark-only, so
+            // the terminal would ignore light mode. Keep them for dark and
+            // supply a light theme, so the terminal follows the window.
+            return TerminalTheme(light: lookup(defaultLightTheme) ?? TerminalConfiguration(),
+                                 dark: TerminalConfiguration())
         case let .single(name):
             let config = lookup(name) ?? TerminalConfiguration()
             return TerminalTheme(light: config, dark: config)
