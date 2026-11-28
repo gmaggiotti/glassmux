@@ -29,7 +29,11 @@ final class PaneContainerView: NSView {
 
     private var terminals: [PaneID: NSView] = [:]
     private var dims: [PaneID: DimView] = [:]
+    /// One long-lived header per agent pane. Updates change its model only:
+    /// replacing the SwiftUI view would also replace an open ⋯ menu, and
+    /// the click on a menu item would then go nowhere.
     private var headerViews: [PaneID: NSHostingView<PaneHeaderBar>] = [:]
+    private var headerModels: [PaneID: PaneHeaderModel] = [:]
     private var rings: [PaneID: AttentionRingView] = [:]
     private var dividers: [DividerView] = []
     private var headers: [PaneID: PaneHeaderInfo] = [:]
@@ -51,6 +55,7 @@ final class PaneContainerView: NSView {
         terminals.removeValue(forKey: id)?.removeFromSuperview()
         dims.removeValue(forKey: id)?.removeFromSuperview()
         headerViews.removeValue(forKey: id)?.removeFromSuperview()
+        headerModels.removeValue(forKey: id)
         rings.removeValue(forKey: id)?.removeFromSuperview()
     }
 
@@ -75,8 +80,8 @@ final class PaneContainerView: NSView {
     func updateHeaders(_ headers: [PaneID: PaneHeaderInfo]) {
         guard headers != self.headers else { return }
         self.headers = headers
-        for (id, view) in headerViews {
-            if let info = headers[id] { view.rootView = makeBar(id, info) }
+        for (id, model) in headerModels {
+            if let info = headers[id], model.info != info { model.info = info }
         }
     }
 
@@ -85,10 +90,12 @@ final class PaneContainerView: NSView {
         relayout()
     }
 
-    private func makeBar(_ id: PaneID, _ info: PaneHeaderInfo) -> PaneHeaderBar {
-        PaneHeaderBar(info: info,
-                      onClick: { [weak self] in self?.onHeaderClick?(id) },
-                      onAction: { [weak self] action in self?.onHeaderAction?(id, action) })
+    private func makeHeader(_ id: PaneID, _ info: PaneHeaderInfo) -> NSHostingView<PaneHeaderBar> {
+        let model = PaneHeaderModel(info: info)
+        model.onClick = { [weak self] in self?.onHeaderClick?(id) }
+        model.onAction = { [weak self] action in self?.onHeaderAction?(id, action) }
+        headerModels[id] = model
+        return NSHostingView(rootView: PaneHeaderBar(model: model))
     }
 
     private func relayout() {
@@ -106,18 +113,19 @@ final class PaneContainerView: NSView {
             // Agent panes: a header bar on top, the terminal below it.
             if let info = headers[id] {
                 let header = headerViews[id] ?? {
-                    let v = NSHostingView(rootView: makeBar(id, info))
+                    let v = makeHeader(id, info)
                     headerViews[id] = v
                     addSubview(v, positioned: .above, relativeTo: dims[id])
                     return v
                 }()
-                header.rootView = makeBar(id, info)
+                if let model = headerModels[id], model.info != info { model.info = info }
                 let (top, rest) = paneFrame.divided(atDistance: Self.headerHeight, from: .minYEdge)
                 header.frame = top
                 header.isHidden = !visible
                 terminalFrame = rest
             } else {
                 headerViews.removeValue(forKey: id)?.removeFromSuperview()
+                headerModels.removeValue(forKey: id)
             }
 
             view.isHidden = !visible
@@ -170,12 +178,24 @@ final class PaneContainerView: NSView {
     }
 }
 
+/// What a header shows, plus where its clicks go. Lives as long as the pane.
+@MainActor
+@Observable
+final class PaneHeaderModel {
+    var info: PaneHeaderInfo
+    @ObservationIgnored var onClick: () -> Void = {}
+    @ObservationIgnored var onAction: (SidebarModel.AgentAction) -> Void = { _ in }
+
+    init(info: PaneHeaderInfo) { self.info = info }
+}
+
 /// The bar on top of an agent pane: who it is, what it's doing, its branch.
 /// Click to focus; right-click (or the ⋯ menu) for worktree actions.
 struct PaneHeaderBar: View {
-    let info: PaneHeaderInfo
-    let onClick: () -> Void
-    let onAction: (SidebarModel.AgentAction) -> Void
+    let model: PaneHeaderModel
+    private var info: PaneHeaderInfo { model.info }
+    private func onClick() { model.onClick() }
+    private func onAction(_ action: SidebarModel.AgentAction) { model.onAction(action) }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -212,7 +232,7 @@ struct PaneHeaderBar: View {
         .background(info.focused ? AnyShapeStyle(.bar) : AnyShapeStyle(.background.secondary))
         .overlay(alignment: .bottom) { Divider() }
         .contentShape(Rectangle())
-        .onTapGesture(perform: onClick)
+        .onTapGesture { onClick() }
         .contextMenu { actions }
     }
 
