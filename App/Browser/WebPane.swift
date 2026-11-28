@@ -89,6 +89,7 @@ final class WebPane: NSObject {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
+        webView.allowsMagnification = true  // pinch to zoom
         // Right-click → Inspect Element, for whoever is debugging the page.
         webView.isInspectable = true
         webView.onFocus = { [weak self] in self?.onFocus?() }
@@ -403,6 +404,37 @@ final class GlassmuxWebView: WKWebView {
         let took = super.becomeFirstResponder()
         if took { onFocus?() }
         return took
+    }
+
+    /// WebKit's tracking area covers the whole view, so it also hears moves
+    /// over a split divider lying on top of the page's edge, and resets the
+    /// cursor there: the resize cursor never shows and the split looks fixed.
+    /// Moves over anything above the page aren't the page's.
+    override func mouseMoved(with event: NSEvent) {
+        if let root = window?.contentView?.superview,
+            let hit = root.hitTest(root.convert(event.locationInWindow, from: nil)), !hit.isDescendant(of: self)
+        {
+            return
+        }
+        super.mouseMoved(with: event)
+    }
+
+    /// ⌘+ / ⌘- / ⌘0 zoom the page. They aren't menu items because in a
+    /// terminal the same keys change Ghostty's font size, and the terminal
+    /// view takes them before the menu bar would.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard let responder = window?.firstResponder as? NSView, responder.isDescendant(of: self) else {
+            return super.performKeyEquivalent(with: event)
+        }
+        let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        guard mods == .command || mods == [.command, .shift] else { return super.performKeyEquivalent(with: event) }
+        switch event.charactersIgnoringModifiers {
+        case "=", "+": pageZoom = BrowserZoom.zoomIn(from: pageZoom)
+        case "-", "_": pageZoom = BrowserZoom.zoomOut(from: pageZoom)
+        case "0" where mods == .command: pageZoom = 1
+        default: return super.performKeyEquivalent(with: event)
+        }
+        return true
     }
 }
 

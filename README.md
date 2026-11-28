@@ -245,6 +245,7 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 | Toggle trace inspector | ⌥⌘I |
 | Split right / down | ⌘D / ⇧⌘D |
 | Open a browser pane / focus its address bar | ⇧⌘B / ⌘L |
+| Zoom a browser page in / out / back to 100% | ⌘+ / ⌘− / ⌘0 (or pinch) |
 | Move focus | ⌥⌘ ← → ↑ ↓ |
 | Focus pane 1–9 | ⌃⌘1 … ⌃⌘9 |
 | Swap with neighbor | ⌥⇧⌘ ← → ↑ ↓ |

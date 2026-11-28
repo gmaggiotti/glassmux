@@ -8,6 +8,8 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
   your terminals, with back, forward, reload, an address bar (⌘L) and a close
   button. Each pane uses its own private, throwaway session (no Safari
   cookies or logins), and comes back with its page after a restart.
+  Zoom the page with ⌘+, ⌘− and ⌘0, or pinch. The divider next to a
+  browser pane shows its resize cursor and drags like any other.
 - `glassmux browser …` lets agents drive it: `open`, `navigate`, `snapshot`
   (the page as a text tree with refs like `e3`), `click`, `fill`, `type`,
   `press`, `scroll`, `wait`, `get`, `screenshot`, `console` and `eval`.

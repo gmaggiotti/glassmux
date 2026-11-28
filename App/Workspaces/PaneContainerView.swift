@@ -348,17 +348,39 @@ private final class DividerView: NSView {
         line.fill()
     }
 
+    private var cursor: NSCursor { axis == .right ? .resizeLeftRight : .resizeUpDown }
+
     override func resetCursorRects() {
-        addCursorRect(bounds, cursor: axis == .right ? .resizeLeftRight : .resizeUpDown)
+        addCursorRect(bounds, cursor: cursor)
     }
 
+    /// Cursor rects alone lose to a browser pane next to the divider: WebKit
+    /// sets the cursor on every mouse move inside its tracking area, which
+    /// overlaps the grab area. Set it on moves here too (the web view skips
+    /// moves that land on the divider; see `GlassmuxWebView.mouseMoved`).
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas { removeTrackingArea(area) }
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero, options: [.mouseMoved, .cursorUpdate, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func cursorUpdate(with _: NSEvent) { cursor.set() }
+    override func mouseMoved(with _: NSEvent) { cursor.set() }
+
+    /// Drag a divider in a background window without clicking it twice.
+    override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
+
     override func mouseDown(with event: NSEvent) {
+        cursor.set()
         if event.clickCount == 2 {
             onReset?(path)
         }
     }
 
     override func mouseDragged(with event: NSEvent) {
+        cursor.set()
         guard let container = superview else { return }
         let point = container.convert(event.locationInWindow, from: nil)
         let gap = PaneContainerView.gap

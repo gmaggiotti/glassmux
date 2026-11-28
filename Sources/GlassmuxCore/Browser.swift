@@ -55,3 +55,20 @@ public enum BrowserAddress {
         return octets.count == 4 && octets.allSatisfy { UInt8($0) != nil }
     }
 }
+
+/// Page zoom steps for ⌘+ / ⌘- / ⌘0 in a browser pane. WebKit doesn't
+/// handle those keys itself; browsers implement zoom in the app.
+public enum BrowserZoom {
+    /// Safari's steps, so zooming feels the same.
+    public static let levels: [Double] = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+
+    /// The next level above `current`, or the largest.
+    public static func zoomIn(from current: Double) -> Double {
+        levels.first { $0 > current + 0.001 } ?? levels.last!
+    }
+
+    /// The next level below `current`, or the smallest.
+    public static func zoomOut(from current: Double) -> Double {
+        levels.last { $0 < current - 0.001 } ?? levels.first!
+    }
+}
