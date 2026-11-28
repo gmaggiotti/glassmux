@@ -1,12 +1,12 @@
 # glassmux
 
-**A native macOS terminal for AI-first development.** Run Claude Code, Codex
-or any coding agent in parallel, each in its own git worktree, and see at a
-glance which one is working, which one finished, and which one is waiting
-for you.
+**Run a team of coding agents from one native macOS terminal.** Claude Code,
+Codex or any agent, side by side, each on its own git branch and worktree.
+glassmux shows what every agent is doing and taps you on the shoulder the
+moment one needs you.
 
 Built on [libghostty](https://ghostty.org) for GPU-rendered terminals that use
-your existing Ghostty config. MIT-licensed. Scriptable from the command line.
+your existing Ghostty config. MIT-licensed.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey)
