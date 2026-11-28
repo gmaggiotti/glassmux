@@ -8,6 +8,10 @@ moment one needs you.
 Built on [libghostty](https://ghostty.org) for GPU-rendered terminals that use
 your existing Ghostty config. MIT-licensed.
 
+**[⬇ Download Glassmux for macOS](https://github.com/gmaggiotti/glassmux/releases/latest)**
+(DMG, macOS 14+ on Apple Silicon) · [install notes](#install)
+
+[![Latest release](https://img.shields.io/github/v/release/gmaggiotti/glassmux?label=download)](https://github.com/gmaggiotti/glassmux/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
