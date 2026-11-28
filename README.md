@@ -229,8 +229,14 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Roadmap
 
-- [x] Native app with libghostty terminals, workspaces and splits
-- [x] Agent workspaces: worktrees, Claude Code status, attention routing
+- [x] Native app with libghostty terminals using your Ghostty config and themes
+- [x] Workspaces sidebar and split panes (drag, keyboard resize, equalize, zoom, swap, dimming)
+- [x] Mac-native shortcuts, menus with icons, toolbar, light/dark/system appearance, full screen, dictation
+- [x] Agent workspaces: one git worktree and branch per agent, resumable
+- [x] Live agent status from Claude Code hooks, with SQLite event history
+- [x] Attention routing: pulsing ring, sidebar and Dock badges, macOS notifications, jump to the waiting agent
+- [x] Several agents side by side in one workspace, with per-pane headers
+- [x] Safe close: never discards uncommitted work or deletes a branch without asking
 - [ ] Full CLI and socket API: `new`, `ls`, `send-keys`, `capture`, `kill`, `focus`
 - [ ] Session restore, signed `.app` and DMG
 - [ ] CI
