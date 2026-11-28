@@ -71,11 +71,12 @@ final class MainWindowController: NSWindowController {
 
 extension NSToolbarItem.Identifier {
     static let dictation = NSToolbarItem.Identifier("dictation")
+    static let appearance = NSToolbarItem.Identifier("appearance")
 }
 
 extension MainWindowController: NSToolbarDelegate {
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, .dictation]
+        [.flexibleSpace, .appearance, .dictation]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -95,6 +96,14 @@ extension MainWindowController: NSToolbarDelegate {
             item.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Start Dictation")
             item.target = self
             item.action = #selector(dictate(_:))
+            return item
+        case .appearance:
+            let item = NSToolbarItem(itemIdentifier: identifier)
+            item.label = "Light/Dark"
+            item.toolTip = "Switch between light and dark"
+            item.image = NSImage(systemSymbolName: "circle.lefthalf.filled", accessibilityDescription: "Toggle Light/Dark")
+            item.target = AppearanceController.shared
+            item.action = #selector(AppearanceController.toggleAppearance(_:))
             return item
         default:
             return nil

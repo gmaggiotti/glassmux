@@ -5,6 +5,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowController: MainWindowController?
 
     func applicationDidFinishLaunching(_: Notification) {
+        // We add our own Enter Full Screen item to the View menu; don't let
+        // AppKit insert a second one.
+        UserDefaults.standard.set(false, forKey: "NSFullScreenMenuItemEverywhere")
+        AppearanceController.shared.apply()
         NSApp.mainMenu = MainMenu.make()
         let runtime = GhosttyRuntime.make()
         let controller = MainWindowController(runtime: runtime)

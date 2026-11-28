@@ -1,4 +1,5 @@
 import AppKit
+import GlassmuxCore
 
 /// The menu bar. Edit's Copy/Paste/Select All go through the responder
 /// chain to the focused terminal view, which implements those actions.
@@ -21,13 +22,29 @@ enum MainMenu {
         editMenu.add("Paste", #selector(NSText.paste(_:)), key: "v", icon: "doc.on.clipboard")
         editMenu.add("Select All", #selector(NSText.selectAll(_:)), key: "a", icon: "selection.pin.in.out")
 
+        let viewMenu = NSMenu(title: "View")
+        let appearance = AppearanceController.shared
+        viewMenu.add("Toggle Light/Dark", #selector(AppearanceController.toggleAppearance(_:)),
+                     icon: "circle.lefthalf.filled").target = appearance
+        let appearanceMenu = NSMenu(title: "Appearance")
+        for mode in AppearanceMode.allCases {
+            let item = appearanceMenu.add(mode.title, #selector(AppearanceController.chooseAppearance(_:)),
+                                          icon: mode.symbolName)
+            item.target = appearance
+            item.representedObject = mode.rawValue
+        }
+        viewMenu.addItem(withTitle: "Appearance", action: nil, keyEquivalent: "").submenu = appearanceMenu
+        viewMenu.addItem(.separator())
+        viewMenu.add("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), key: "f",
+                     modifiers: [.command, .control], icon: "arrow.up.backward.and.arrow.down.forward.rectangle")
+
         let windowMenu = NSMenu(title: "Window")
         windowMenu.add("Minimize", #selector(NSWindow.performMiniaturize(_:)), key: "m", icon: "minus.rectangle")
         windowMenu.add("Zoom", #selector(NSWindow.performZoom(_:)), icon: "arrow.up.left.and.arrow.down.right")
         windowMenu.add("Close", #selector(NSWindow.performClose(_:)), key: "w", icon: "xmark.rectangle")
 
         let mainMenu = NSMenu()
-        for menu in [appMenu, editMenu, windowMenu] {
+        for menu in [appMenu, editMenu, viewMenu, windowMenu] {
             mainMenu.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
         }
         NSApp.windowsMenu = windowMenu

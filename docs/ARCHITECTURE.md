@@ -190,6 +190,21 @@ So `glassmux send-keys <ws> <text> -e` = `paste(text:)` then `sendKey(.enter)`.
 - Copy/Paste/Select All: the view implements `copy(_:)`, `paste(_:)` and
   `selectAll(_:)`, so standard Edit menu items reach it via the responder
   chain.
+- **Reserved shortcuts.** `AppTerminalView.performKeyEquivalent` sends any
+  key that matches a Ghostty binding to libghostty *before* the menu bar
+  sees it. libghostty-spm's action callback handles only about 20 actions
+  (title, pwd, bell, open URL, search, notifications, …). Everything else
+  Ghostty binds by default is **silently dropped**: `toggle_fullscreen`
+  (Ctrl-Cmd-F), `quit` (Cmd-Q), `close_surface` (Cmd-W), and also
+  `new_tab`, `new_split`, `goto_split`, `goto_tab`, `toggle_split_zoom`,
+  which are M2's shortcuts. `GhosttyUserConfig.reservedKeys` appends
+  `keybind = <key>=unbind` after the user's config, so those keys fall
+  through to our menu items. **Every shortcut glassmux adds must be listed
+  there.**
+- **Light/dark:** `AppearanceController` sets `NSApp.appearance` (System,
+  Light or Dark, saved in UserDefaults). `AppTerminalView` reacts to the
+  effective-appearance change and calls `controller.setColorScheme`, which
+  selects the light or dark half of the theme.
 - **Dictation workaround** (`GlassmuxTerminalView`, a subclass of the open
   `AppTerminalView`): the package's `insertText` drops text when
   `NSApp.currentEvent == nil`, which is how dictation delivers it. The

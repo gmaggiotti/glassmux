@@ -58,6 +58,7 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `Package.swift` | SwiftPM: `GlassmuxCore` (+ the CLI from M4). |
 | `Sources/GlassmuxCore/` | Everything that doesn't need AppKit: paths, git worktrees, Claude Code hooks, agent workspaces, Ghostty config parsing. |
 | `App/AppDelegate.swift`, `App/MainMenu.swift` | App lifecycle and menu bar. |
+| `App/AppearanceController.swift` | Light/dark/system appearance, persisted. |
 | `App/MainWindowController.swift` | The window, its toolbar, and its content. |
 | `App/Terminal/GhosttyRuntime.swift` | The one `TerminalController`: user config, theme, rejected-line fallback. |
 | `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |
@@ -76,6 +77,8 @@ Never touch the user's real `~/.glassmux` while testing. Use
   and prints nothing.
 - **License hygiene:** MIT. Never copy code from cmux (AGPL) or from
   Ghostty's GPL shell-integration scripts.
+- **New shortcut? Add it to `GhosttyUserConfig.reservedKeys`,** or the
+  terminal view may swallow it (see ARCHITECTURE.md → Reserved shortcuts).
 - Pin dependencies exactly. libghostty's API is unstable.
 - Errors (`GlassmuxError`) tell the user what to do next.
 - Comments explain *why*, not *what*.

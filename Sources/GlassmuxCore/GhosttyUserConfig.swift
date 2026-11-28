@@ -24,7 +24,7 @@ public struct GhosttyUserConfig: Equatable, Sendable {
         public var number: Int
 
         public var location: String {
-            file.map { "\($0.path):\(number)" } ?? "line \(number)"
+            file.map { "\($0.path):\(number)" } ?? "glassmux built-in settings"
         }
     }
 
@@ -111,8 +111,24 @@ public struct GhosttyUserConfig: Equatable, Sendable {
                 out.append(Line(text: kept, file: url, number: index + 1))
             }
         }
+        out.append(Line(text: "# glassmux: keys the app handles itself", file: nil, number: 0))
+        for trigger in reservedKeys {
+            out.append(Line(text: "keybind = \(trigger)=unbind", file: nil, number: 0))
+        }
         return GhosttyUserConfig(files: files.map(\.url), lines: out, theme: theme)
     }
+
+    /// Shortcuts glassmux owns. Ghostty binds them by default to actions
+    /// libghostty-spm doesn't implement (`toggle_fullscreen`, `quit`,
+    /// `close_surface` …), and the terminal view swallows any bound key
+    /// before the menu bar sees it. Unbinding hands them back to AppKit.
+    /// These lines come after the user's, so they win. Add M2's shortcuts
+    /// here as they land.
+    public static let reservedKeys = [
+        "super+ctrl+f", // View → Enter Full Screen
+        "super+q", // Quit
+        "super+w", // Close
+    ]
 
     /// A problem libghostty reported, mapped back to the user's file.
     public struct Diagnostic: Equatable, Sendable {

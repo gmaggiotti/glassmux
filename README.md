@@ -23,6 +23,10 @@ a git worktree per agent, and a CLI so agents can drive the app.
   them.
 - Copy/paste, Select All, Cmd-click on links.
 - Dictation: Edit → Start Dictation, or the mic button in the toolbar.
+- Light/dark: View → Toggle Light/Dark (or the toolbar button), or pin it
+  with View → Appearance → System / Light / Dark. With a
+  `theme = light:…,dark:…` config, the terminal colors follow.
+- Full screen: View → Enter Full Screen (Ctrl-Cmd-F).
 - vim, htop and other full-screen programs (`TERM=xterm-ghostty`, with the
   terminfo bundled).
 

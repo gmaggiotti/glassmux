@@ -76,3 +76,23 @@ struct GhosttyDiagnosticsTests {
         #expect(cfg.diagnostics(from: "boom") == [.init(lineIndex: nil, message: "boom")])
     }
 }
+
+struct ReservedKeysAndAppearanceTests {
+    @Test func reservedKeysAreUnboundAfterUserConfig() throws {
+        let cfg = GhosttyUserConfig.compose([(URL(fileURLWithPath: "/c"), "keybind = super+ctrl+f=toggle_fullscreen")])
+        let text = cfg.contents
+        let user = try #require(text.range(of: "keybind = super+ctrl+f=toggle_fullscreen"))
+        let ours = try #require(text.range(of: "keybind = super+ctrl+f=unbind"))
+        #expect(user.lowerBound < ours.lowerBound, "glassmux's unbind must come last to win")
+        for key in GhosttyUserConfig.reservedKeys {
+            #expect(text.contains("keybind = \(key)=unbind"))
+        }
+    }
+
+    @Test func appearanceToggleFlipsWhatIsShowing() {
+        #expect(AppearanceMode.system.toggled(currentlyDark: true) == .light)
+        #expect(AppearanceMode.system.toggled(currentlyDark: false) == .dark)
+        #expect(AppearanceMode.dark.toggled(currentlyDark: true) == .light)
+        #expect(AppearanceMode(rawValue: "dark") == .dark)
+    }
+}
