@@ -13,6 +13,8 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 - Fixed: a custom Claude command that picks its own conversation
   (`claude --continue`, `--resume <id>`) failed to start, because glassmux
   also passed `--session-id`.
+- CI: every PR runs `make check` (tests, `swift-format` lint, and a build
+  with zero warnings) on GitHub Actions.
 - The close-agent dialog says whether the agent changed anything, counts the
   commits only on its branch, and confirms your own checkout isn't affected.
 

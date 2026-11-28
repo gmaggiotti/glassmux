@@ -15,7 +15,8 @@ for the terminals: GPU rendering, and it reads the user's
 - agent workspaces (git worktree per agent plus Claude Code hooks);
 - a socket API and a `glassmux` CLI, so agents can drive the app.
 
-Later milestones (not in this plan): LLM traces, an in-app browser, voice.
+Later milestones (not in this plan): voice. LLM traces shipped; the in-app
+browser is M7.
 
 ## Decisions (already made — don't revisit without asking)
 
@@ -180,7 +181,71 @@ tests cover the protocol encoding.
 - `make check` = `swift test` + `xcodebuild build` + `swiftformat --lint`
   (or `swift-format lint`) with zero warnings.
 - CI: GitHub Actions on `macos-latest` running `make check`.
+
+> **Done (2026-11-28):** `make check` runs tests, `swift-format` lint
+> (config in `.swift-format`) and a Debug build that fails on any warning.
+> CI uses `macos-26` rather than `macos-latest`, because it needs Xcode 26+.
 - README: install (DMG and build from source), shortcuts, CLI, roadmap.
+
+### M7: In-app browser that agents can drive
+
+> **Decision (user, 2026-11-28):** add an in-app browser. Build it after
+> M6. It needs M4's versioned protocol, so build that protocol (and
+> `ls`/`focus`, which browser discovery uses) first. The other M4 commands
+> can still wait.
+
+A browser pane lives in the split tree next to terminals, so an agent can
+open its dev server, check the page and click through a flow while you
+watch. cmux ships something similar. Its design informed this milestone,
+but **write everything from scratch: cmux is AGPL**.
+
+- **Pane kinds.** `SplitTree`/`WorkspaceList` panes get a kind: terminal or
+  browser. Session restore saves each browser pane's URL. Focus, zoom,
+  swap, resize and close all work the same for both kinds. The pane is a
+  `WKWebView` with a slim header (URL field, back, reload). Don't re-parent
+  it; change frames, as with terminals.
+- **Shortcuts.** ⇧⌘B opens a browser split beside the focused pane, and ⌘L
+  focuses its URL field. Add both to `GhosttyUserConfig.reservedKeys`.
+- **Isolation.** Each browser pane gets its own non-persistent
+  `WKWebsiteDataStore`. Agents never see the user's Safari cookies or
+  logins.
+- **Socket commands and CLI** (`glassmux browser …`). Borrow the command
+  vocabulary from Vercel's agent-browser, which agents already know. Check
+  its license before reusing anything beyond the command names. Define the
+  requests and responses in GlassmuxCore with round-trip tests.
+  - Creating: `open <url> [--split right|down] [--focus false]` returns
+    the pane's ref.
+  - Targeting: every other command takes `--pane <ref>`. Without one, it
+    uses the browser in the caller's own workspace (`GLASSMUX_WORKSPACE`).
+    If that's missing or ambiguous, fail with a clear error. **Never pick a
+    target from focus, and never steal focus.**
+  - Navigation: `navigate <url>`, `back`, `forward`, `reload`.
+  - Reading: `snapshot [--interactive]` returns a compact text tree of the
+    page, with refs (`e1`, `e2`, …) on interactive elements. Refs are only
+    valid until the next snapshot or navigation. A stale ref fails with
+    "take a new snapshot". Also `get url|title|text <sel>|html <sel>`,
+    `screenshot [path]` (from `takeSnapshot`) and `console` (logs and errors
+    collected by an injected user script).
+  - Acting: `click <ref>`, `fill <ref> <text>`, `type <text>`,
+    `press <key>`, `scroll <dir> [px]`, `eval <js>`. Each acting command
+    takes `--snapshot-after`.
+  - Waiting: `wait --selector|--text|--url-contains|--load-state`, with
+    `--timeout-ms`.
+- **Teaching agents.** Write a `glassmux-browser` skill (`SKILL.md`)
+  covering the snapshot → act → snapshot loop and the fallbacks. Install it
+  into each agent worktree's `.claude/skills/` the way the hooks are
+  installed, excluded from git. An MCP server (`glassmux mcp`) is a possible
+  later step on top of the same socket commands.
+- **Known limits (WKWebView has no Chrome DevTools Protocol).** No
+  Playwright or Puppeteer, network mocking, tracing or raw input
+  injection. Return `not_supported` for those. Snapshot JavaScript can fail
+  on complex pages. Return a clear error that points to `get text body`.
+  Document all this in ARCHITECTURE.md.
+
+**Done when** ⇧⌘B opens a working browser pane that survives a restart,
+and a real Claude Code agent, using only the skill, can open its dev server
+and fill in and submit a form while the user keeps typing in another pane.
+GlassmuxCore tests cover pane kinds and the browser protocol encoding.
 
 ## Working rules for the agent
 

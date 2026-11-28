@@ -9,8 +9,10 @@ public struct CloseAgentText: Equatable, Sendable {
     /// Label of the "also delete branch" checkbox; nil when there's no branch.
     public var deleteBranchLabel: String?
 
-    public init(agent: String, worktree: String, checkout: String?, branch: String?,
-                dirty: String?, commits: Int?) {
+    public init(
+        agent: String, worktree: String, checkout: String?, branch: String?,
+        dirty: String?, commits: Int?
+    ) {
         let yourCheckout = checkout.map { " Your checkout \($0) isn't affected." } ?? ""
         let commitsPhrase: String? = {
             guard let commits, commits > 0, let branch else { return nil }
@@ -20,10 +22,12 @@ public struct CloseAgentText: Equatable, Sendable {
         if let dirty {
             title = "Agent “\(agent)” has uncommitted changes"
             let alsoCommits = commitsPhrase.map { ", plus \($0)" } ?? ""
-            message = "\(dirty) in its worktree \(worktree)\(alsoCommits). Keep the worktree to come back to them, or discard them.\(yourCheckout)"
+            message =
+                "\(dirty) in its worktree \(worktree)\(alsoCommits). Keep the worktree to come back to them, or discard them.\(yourCheckout)"
         } else if let commitsPhrase, let branch {
             title = "Close agent “\(agent)”?"
-            message = "It made \(commitsPhrase). Its worktree \(worktree) is removed; the branch is kept so you can resume it or merge it (git merge \(branch)).\(yourCheckout)"
+            message =
+                "It made \(commitsPhrase). Its worktree \(worktree) is removed; the branch is kept so you can resume it or merge it (git merge \(branch)).\(yourCheckout)"
         } else {
             title = "Close agent “\(agent)”?"
             let changes = commits == 0 ? "\(agent) made no changes. " : ""

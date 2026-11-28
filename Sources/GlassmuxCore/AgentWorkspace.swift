@@ -72,7 +72,9 @@ public enum AgentWorkspace {
             if FileManager.default.fileExists(atPath: dest.path) {
                 // A worktree kept from an earlier session: resume it as is.
                 guard Git.currentBranch(dest) == branch, Git.commonDir(dest) == Git.commonDir(repo) else {
-                    throw GlassmuxError("\(dest.path) already exists and isn't this repo's \(branch) worktree; remove it or pick another name")
+                    throw GlassmuxError(
+                        "\(dest.path) already exists and isn't this repo's \(branch) worktree; remove it or pick another name"
+                    )
                 }
             } else {
                 try Git.addWorktree(repo: repo, dest: dest, branch: branch)
@@ -130,8 +132,12 @@ public enum AgentWorkspace {
         if isClaude(agent), !choosesOwnConversation(agent), let conversation {
             switch conversation {
             case let .new(id): agentCmd += " --session-id \(shellQuote(id))"
-            case let .resume(id): agentCmd += " --resume \(shellQuote(id))"; sendPrompt = false
-            case .continueLatest: agentCmd += " --continue"; sendPrompt = false
+            case let .resume(id):
+                agentCmd += " --resume \(shellQuote(id))"
+                sendPrompt = false
+            case .continueLatest:
+                agentCmd += " --continue"
+                sendPrompt = false
             }
         }
         if let prompt, agent != "shell", sendPrompt {

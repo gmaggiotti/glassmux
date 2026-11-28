@@ -115,14 +115,15 @@ final class WorkspaceController: NSViewController {
         var out: [PaneID: PaneHeaderInfo] = [:]
         for pane in ws.agentPanes {
             let agent = ws.agents[pane]!
-            out[pane] = PaneHeaderInfo(name: agent.name, status: agent.status.status,
-                                       detail: agent.status.detail,
-                                       age: RelativeAge.format(since: agent.status.since, now: now),
-                                       branch: agent.launch.workdir.branch,
-                                       worktree: abbreviate(agent.launch.workdir.dir.path),
-                                       checkout: agent.launch.workdir.repo.map { abbreviate($0.path) },
-                                       focused: pane == ws.focused,
-                                       resumes: agent.resumeConversation != nil)
+            out[pane] = PaneHeaderInfo(
+                name: agent.name, status: agent.status.status,
+                detail: agent.status.detail,
+                age: RelativeAge.format(since: agent.status.since, now: now),
+                branch: agent.launch.workdir.branch,
+                worktree: abbreviate(agent.launch.workdir.dir.path),
+                checkout: agent.launch.workdir.repo.map { abbreviate($0.path) },
+                focused: pane == ws.focused,
+                resumes: agent.resumeConversation != nil)
         }
         return out
     }
@@ -135,13 +136,14 @@ final class WorkspaceController: NSViewController {
         sidebar.rows = list.workspaces.enumerated().map { index, ws in
             let agents = ws.agentPanes.map { pane -> SidebarModel.AgentRow in
                 let a = ws.agents[pane]!
-                return SidebarModel.AgentRow(workspace: ws.id, pane: pane, name: a.name,
-                                             status: a.status.status, detail: a.status.detail,
-                                             age: age(a.status), needsAttention: a.status.needsAttention,
-                                             branch: a.launch.workdir.branch,
-                                             focused: list.selectedID == ws.id && ws.focused == pane,
-                                             resumes: a.resumeConversation != nil,
-                                             usage: usageText(a.name).map { SidebarModel.Usage(cost: $0.cost, tokens: $0.tokens) })
+                return SidebarModel.AgentRow(
+                    workspace: ws.id, pane: pane, name: a.name,
+                    status: a.status.status, detail: a.status.detail,
+                    age: age(a.status), needsAttention: a.status.needsAttention,
+                    branch: a.launch.workdir.branch,
+                    focused: list.selectedID == ws.id && ws.focused == pane,
+                    resumes: a.resumeConversation != nil,
+                    usage: usageText(a.name).map { SidebarModel.Usage(cost: $0.cost, tokens: $0.tokens) })
             }
             return SidebarModel.Row(
                 id: ws.id, name: ws.name,
@@ -195,7 +197,8 @@ final class WorkspaceController: NSViewController {
     private func updateInspector() {
         let content: TraceInspectorModel.Content
         if let ws = list.selected,
-           let agent = ws.agents[ws.focused] ?? ws.agentPanes.first.flatMap({ ws.agents[$0] }) {
+            let agent = ws.agents[ws.focused] ?? ws.agentPanes.first.flatMap({ ws.agents[$0] })
+        {
             if AgentWorkspace.isClaude(agent.launch.agent) {
                 content = .agent(name: agent.name, trace: traces.traces[agent.name])
             } else {
@@ -211,8 +214,9 @@ final class WorkspaceController: NSViewController {
         // Like Ghostty's unfocused-split-opacity: veil unfocused panes with
         // the terminal background so they recede without changing hue.
         let bg = runtime.controller.backgroundColor
-        return NSColor(srgbRed: CGFloat(bg.red) / 255, green: CGFloat(bg.green) / 255,
-                       blue: CGFloat(bg.blue) / 255, alpha: 0.4)
+        return NSColor(
+            srgbRed: CGFloat(bg.red) / 255, green: CGFloat(bg.green) / 255,
+            blue: CGFloat(bg.blue) / 255, alpha: 0.4)
     }
 
     private func updateWindowTitle() {
@@ -239,16 +243,19 @@ final class WorkspaceController: NSViewController {
     /// An agent's pane also gets `GLASSMUX_AGENT`, so `glassmux report`
     /// run there reports for that agent.
     private func environment(for workspace: WorkspaceID, agent: String?) -> [String: String] {
-        var env = ["GLASSMUX": "1",
-                   "GLASSMUX_WORKSPACE": list.workspaces.first { $0.id == workspace }?.name ?? "",
-                   "GLASSMUX_SOCKET": paths.socket.path]
+        var env = [
+            "GLASSMUX": "1",
+            "GLASSMUX_WORKSPACE": list.workspaces.first { $0.id == workspace }?.name ?? "",
+            "GLASSMUX_SOCKET": paths.socket.path,
+        ]
         if let agent { env["GLASSMUX_AGENT"] = agent }
         return env
     }
 
     func makePane(_ id: PaneID, in workspace: WorkspaceID, cwd: String, command: String? = nil, agent: String? = nil) {
-        let pane = TerminalPane(id: id, controller: runtime.controller, workingDirectory: cwd,
-                                command: command, environment: environment(for: workspace, agent: agent))
+        let pane = TerminalPane(
+            id: id, controller: runtime.controller, workingDirectory: cwd,
+            command: command, environment: environment(for: workspace, agent: agent))
         pane.onFocus = { [weak self] in self?.paneGotFocus(id) }
         pane.onExit = { [weak self] in self?.closePane(id) }
         pane.onTitleChange = { [weak self] in
@@ -474,12 +481,12 @@ extension WorkspaceController: NSMenuItemValidation {
             item.state = ws?.zoomed == true ? .on : .off
             return multiPane
         case #selector(equalizePanes(_:)),
-             #selector(focusPaneLeft(_:)), #selector(focusPaneRight(_:)),
-             #selector(focusPaneUp(_:)), #selector(focusPaneDown(_:)),
-             #selector(swapPaneLeft(_:)), #selector(swapPaneRight(_:)),
-             #selector(swapPaneUp(_:)), #selector(swapPaneDown(_:)),
-             #selector(resizePaneLeft(_:)), #selector(resizePaneRight(_:)),
-             #selector(resizePaneUp(_:)), #selector(resizePaneDown(_:)):
+            #selector(focusPaneLeft(_:)), #selector(focusPaneRight(_:)),
+            #selector(focusPaneUp(_:)), #selector(focusPaneDown(_:)),
+            #selector(swapPaneLeft(_:)), #selector(swapPaneRight(_:)),
+            #selector(swapPaneUp(_:)), #selector(swapPaneDown(_:)),
+            #selector(resizePaneLeft(_:)), #selector(resizePaneRight(_:)),
+            #selector(resizePaneUp(_:)), #selector(resizePaneDown(_:)):
             return multiPane
         case #selector(selectNextWorkspace(_:)), #selector(selectPreviousWorkspace(_:)):
             return list.workspaces.count > 1

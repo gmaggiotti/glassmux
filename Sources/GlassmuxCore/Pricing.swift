@@ -24,9 +24,10 @@ public struct TokenUsage: Equatable, Sendable, Codable {
     public var isZero: Bool { total == 0 }
 
     public static func + (a: TokenUsage, b: TokenUsage) -> TokenUsage {
-        TokenUsage(input: a.input + b.input, output: a.output + b.output,
-                   cacheWrite5m: a.cacheWrite5m + b.cacheWrite5m, cacheWrite1h: a.cacheWrite1h + b.cacheWrite1h,
-                   cacheRead: a.cacheRead + b.cacheRead)
+        TokenUsage(
+            input: a.input + b.input, output: a.output + b.output,
+            cacheWrite5m: a.cacheWrite5m + b.cacheWrite5m, cacheWrite1h: a.cacheWrite1h + b.cacheWrite1h,
+            cacheRead: a.cacheRead + b.cacheRead)
     }
 
     public static func += (a: inout TokenUsage, b: TokenUsage) { a = a + b }
@@ -64,8 +65,10 @@ public struct ModelPrice: Equatable, Sendable, Codable {
     public var longContextAbove: Int?
     public var longContextMultiplier: Double?
 
-    public init(input: Double, output: Double, cacheRead: Double, cacheWrite5m: Double? = nil,
-                cacheWrite1h: Double? = nil, longContextAbove: Int? = nil, longContextMultiplier: Double? = nil) {
+    public init(
+        input: Double, output: Double, cacheRead: Double, cacheWrite5m: Double? = nil,
+        cacheWrite1h: Double? = nil, longContextAbove: Int? = nil, longContextMultiplier: Double? = nil
+    ) {
         self.input = input
         self.output = output
         self.cacheRead = cacheRead
@@ -109,8 +112,9 @@ public struct Pricing: Equatable, Sendable {
         "claude-sonnet-5-5": ModelPrice(input: 2, output: 10, cacheRead: 0.10),
         "claude-sonnet-5": ModelPrice(input: 2, output: 10, cacheRead: 0.20),
         "claude-sonnet-4-6": ModelPrice(input: 3, output: 15, cacheRead: 0.30),
-        "claude-haiku-5-5": ModelPrice(input: 0.10, output: 0.50, cacheRead: 0.01,
-                                       longContextAbove: 100_000, longContextMultiplier: 5),
+        "claude-haiku-5-5": ModelPrice(
+            input: 0.10, output: 0.50, cacheRead: 0.01,
+            longContextAbove: 100_000, longContextMultiplier: 5),
         "claude-haiku-4-5": ModelPrice(input: 1, output: 5, cacheRead: 0.10),
     ])
 
@@ -129,7 +133,8 @@ public struct Pricing: Equatable, Sendable {
         guard let p = price(for: model) else { return nil }
         var multiplier = fast ? Self.fastMultiplier : 1
         if let above = p.longContextAbove, usage.prompt > above { multiplier *= p.longContextMultiplier ?? 1 }
-        let dollars = Double(usage.input) * p.input
+        let dollars =
+            Double(usage.input) * p.input
             + Double(usage.output) * p.output
             + Double(usage.cacheRead) * p.cacheRead
             + Double(usage.cacheWrite5m) * (p.cacheWrite5m ?? p.input * 1.25)

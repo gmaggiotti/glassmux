@@ -25,16 +25,17 @@ public final class EventStore: @unchecked Sendable {
         }
         sqlite3_busy_timeout(db, 5000)
         try exec("PRAGMA journal_mode=WAL")
-        try exec("""
-        CREATE TABLE IF NOT EXISTS events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            workspace TEXT NOT NULL,
-            ts INTEGER NOT NULL,
-            kind TEXT NOT NULL,
-            detail TEXT NOT NULL DEFAULT ''
-        );
-        CREATE INDEX IF NOT EXISTS events_ws ON events(workspace, id);
-        """)
+        try exec(
+            """
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace TEXT NOT NULL,
+                ts INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                detail TEXT NOT NULL DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS events_ws ON events(workspace, id);
+            """)
     }
 
     deinit {
@@ -65,9 +66,11 @@ public final class EventStore: @unchecked Sendable {
         sqlite3_bind_int64(stmt, 2, Int64(limit))
         var out: [Event] = []
         while sqlite3_step(stmt) == SQLITE_ROW {
-            out.append(Event(timestamp: sqlite3_column_int64(stmt, 0),
-                             kind: String(cString: sqlite3_column_text(stmt, 1)),
-                             detail: String(cString: sqlite3_column_text(stmt, 2))))
+            out.append(
+                Event(
+                    timestamp: sqlite3_column_int64(stmt, 0),
+                    kind: String(cString: sqlite3_column_text(stmt, 1)),
+                    detail: String(cString: sqlite3_column_text(stmt, 2))))
         }
         return out
     }

@@ -82,7 +82,11 @@ public struct AgentTrace: Equatable, Sendable {
         trace.sessions = main.filter { !$0.turns.isEmpty }.count
         for sub in subagents where !sub.turns.isEmpty {
             let start = sub.turns.compactMap(\.start).min()
-            let tools = sub.turns.flatMap(\.tools).map { var t = $0; t.subagent = true; return t }
+            let tools = sub.turns.flatMap(\.tools).map {
+                var t = $0
+                t.subagent = true
+                return t
+            }
             let index = trace.turns.lastIndex { ($0.start ?? .distantPast) <= (start ?? .distantFuture) }
             if let index {
                 trace.turns[index].usage += sub.turns.reduce(TokenUsage()) { $0 + $1.usage }
@@ -105,14 +109,16 @@ public struct AgentTrace: Equatable, Sendable {
         var unpriced = Set<String>()
         for builder in main + subagents {
             for (model, total) in builder.byModel {
-                models[model, default: ModelTotal(model: model, usage: TokenUsage(), cost: 0, responses: 0)].usage += total.usage
+                models[model, default: ModelTotal(model: model, usage: TokenUsage(), cost: 0, responses: 0)].usage +=
+                    total.usage
                 models[model]!.cost += total.cost
                 models[model]!.responses += total.responses
             }
             unpriced.formUnion(builder.unpricedModels)
         }
         for builder in main {
-            let estimate = builder.byModel.values.reduce(0) { $0 + $1.cost }
+            let estimate =
+                builder.byModel.values.reduce(0) { $0 + $1.cost }
                 + builder.subagentCost(in: subagents)
             let reported = builder.reportedCost
             if reported > estimate {
@@ -194,7 +200,9 @@ public struct TraceBuilder: Sendable {
             var sawResult = false
             for block in blocks where block["type"] as? String == "tool_result" {
                 sawResult = true
-                guard let id = block["tool_use_id"] as? String, let at = openTools.removeValue(forKey: id) else { continue }
+                guard let id = block["tool_use_id"] as? String, let at = openTools.removeValue(forKey: id) else {
+                    continue
+                }
                 turns[at.turn].tools[at.tool].end = time
                 turns[at.turn].tools[at.tool].failed = (block["is_error"] as? Bool) ?? false
                 turns[at.turn].end = time
@@ -202,8 +210,10 @@ public struct TraceBuilder: Sendable {
             if sawResult { return }
         }
         guard record["isMeta"] as? Bool != true, let prompt = Self.promptText(message["content"]) else { return }
-        turns.append(Turn(id: (record["uuid"] as? String) ?? "\(session ?? "")-\(turns.count)",
-                          prompt: prompt, start: time, end: time, sessionID: session))
+        turns.append(
+            Turn(
+                id: (record["uuid"] as? String) ?? "\(session ?? "")-\(turns.count)",
+                prompt: prompt, start: time, end: time, sessionID: session))
     }
 
     private mutating func consumeAssistant(_ record: [String: Any], time: Date?, session: String?, cwd: String?) {
@@ -225,7 +235,8 @@ public struct TraceBuilder: Sendable {
                 turns[index].cost += cost ?? 0
                 turns[index].responses += 1
                 if !turns[index].models.contains(model) { turns[index].models.append(model) }
-                byModel[model, default: ModelTotal(model: model, usage: TokenUsage(), cost: 0, responses: 0)].usage += usage
+                byModel[model, default: ModelTotal(model: model, usage: TokenUsage(), cost: 0, responses: 0)].usage +=
+                    usage
                 byModel[model]!.cost += cost ?? 0
                 byModel[model]!.responses += 1
             }
@@ -269,8 +280,10 @@ public struct TraceBuilder: Sendable {
         } else {
             return nil
         }
-        if let range = text.range(of: "<command-name>"), let end = text.range(of: "</command-name>", range: range.upperBound ..< text.endIndex) {
-            text = String(text[range.upperBound ..< end.lowerBound])
+        if let range = text.range(of: "<command-name>"),
+            let end = text.range(of: "</command-name>", range: range.upperBound..<text.endIndex)
+        {
+            text = String(text[range.upperBound..<end.lowerBound])
             let args = Self.between(text: content as? String ?? "", "<command-args>", "</command-args>")
             if let args, !args.isEmpty { text += " " + args }
         } else if text.hasPrefix("<") {
@@ -281,15 +294,22 @@ public struct TraceBuilder: Sendable {
     }
 
     private static func between(text: String, _ open: String, _ close: String) -> String? {
-        guard let a = text.range(of: open), let b = text.range(of: close, range: a.upperBound ..< text.endIndex) else { return nil }
-        return String(text[a.upperBound ..< b.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let a = text.range(of: open), let b = text.range(of: close, range: a.upperBound..<text.endIndex) else {
+            return nil
+        }
+        return String(text[a.upperBound..<b.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func toolSummary(name: String, input: [String: Any], cwd: String? = nil,
-                            home: String = NSHomeDirectory()) -> String {
-        let keys = ["command", "file_path", "notebook_path", "path", "pattern", "url", "query", "description", "prompt"]
+    static func toolSummary(
+        name: String, input: [String: Any], cwd: String? = nil,
+        home: String = NSHomeDirectory()
+    ) -> String {
+        let keys = [
+            "command", "file_path", "notebook_path", "path", "pattern", "url", "query", "description", "prompt",
+        ]
         guard let key = keys.first(where: { !((input[$0] as? String) ?? "").isEmpty }),
-              let arg = input[key] as? String else { return "" }
+            let arg = input[key] as? String
+        else { return "" }
         let isPath = key.hasSuffix("path")
         return Hooks.oneLine(isPath ? shortPath(arg, cwd: cwd, home: home) : arg, max: 300)
     }

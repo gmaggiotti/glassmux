@@ -68,7 +68,8 @@ public struct GhosttyUserConfig: Equatable, Sendable {
         environment: [String: String] = ProcessInfo.processInfo.environment,
         home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> [URL] {
-        let xdg = environment["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+        let xdg =
+            environment["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
             ?? home.appendingPathComponent(".config")
         let appSupport = home.appendingPathComponent("Library/Application Support/com.mitchellh.ghostty")
         return [xdg.appendingPathComponent("ghostty"), appSupport].flatMap { dir in
@@ -126,30 +127,30 @@ public struct GhosttyUserConfig: Equatable, Sendable {
     /// must be listed here.
     public static let reservedKeys: [String] = {
         let arrows = ["arrow_left", "arrow_right", "arrow_up", "arrow_down"]
-        let digits = (1 ... 9).map { "digit_\($0)" }
+        let digits = (1...9).map { "digit_\($0)" }
         return [
-            "super+ctrl+f", // Enter Full Screen
-            "super+q", // Quit
-            "super+w", // Close Pane
-            "super+shift+w", // Close Workspace
-            "super+ctrl+w", // Close Window
-            "super+t", // New Workspace
-            "super+shift+a", // New Agent
-            "super+shift+u", // Jump to Waiting Agent
-            "super+b", // Toggle Sidebar
-            "super+alt+i", // Toggle Trace Inspector
-            "super+d", // Split Right
-            "super+shift+d", // Split Down
-            "super+shift+enter", // Zoom Pane
-            "super+ctrl+equal", // Equalize Panes
-            "super+shift+bracket_left", // Previous Workspace
-            "super+shift+bracket_right", // Next Workspace
+            "super+ctrl+f",  // Enter Full Screen
+            "super+q",  // Quit
+            "super+w",  // Close Pane
+            "super+shift+w",  // Close Workspace
+            "super+ctrl+w",  // Close Window
+            "super+t",  // New Workspace
+            "super+shift+a",  // New Agent
+            "super+shift+u",  // Jump to Waiting Agent
+            "super+b",  // Toggle Sidebar
+            "super+alt+i",  // Toggle Trace Inspector
+            "super+d",  // Split Right
+            "super+shift+d",  // Split Down
+            "super+shift+enter",  // Zoom Pane
+            "super+ctrl+equal",  // Equalize Panes
+            "super+shift+bracket_left",  // Previous Workspace
+            "super+shift+bracket_right",  // Next Workspace
         ]
-            + digits.map { "super+\($0)" } // Select Workspace N
-            + digits.map { "super+ctrl+\($0)" } // Focus Pane N
-            + arrows.map { "super+alt+\($0)" } // Focus Pane <dir>
-            + arrows.map { "super+alt+shift+\($0)" } // Swap Pane <dir>
-            + arrows.map { "super+ctrl+\($0)" } // Resize Pane <dir>
+            + digits.map { "super+\($0)" }  // Select Workspace N
+            + digits.map { "super+ctrl+\($0)" }  // Focus Pane N
+            + arrows.map { "super+alt+\($0)" }  // Focus Pane <dir>
+            + arrows.map { "super+alt+shift+\($0)" }  // Swap Pane <dir>
+            + arrows.map { "super+ctrl+\($0)" }  // Resize Pane <dir>
     }()
 
     /// A problem libghostty reported, mapped back to the user's file.

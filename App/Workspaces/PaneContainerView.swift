@@ -117,12 +117,14 @@ final class PaneContainerView: NSView {
 
             // Agent panes: a header bar on top, the terminal below it.
             if let info = headers[id] {
-                let header = headerViews[id] ?? {
-                    let v = makeHeader(id, info)
-                    headerViews[id] = v
-                    addSubview(v, positioned: .above, relativeTo: dims[id])
-                    return v
-                }()
+                let header =
+                    headerViews[id]
+                    ?? {
+                        let v = makeHeader(id, info)
+                        headerViews[id] = v
+                        addSubview(v, positioned: .above, relativeTo: dims[id])
+                        return v
+                    }()
                 if let model = headerModels[id], model.info != info { model.info = info }
                 let (top, rest) = paneFrame.divided(atDistance: Self.headerHeight, from: .minYEdge)
                 header.frame = top
@@ -147,11 +149,13 @@ final class PaneContainerView: NSView {
 
             // A pulsing ring around every visible agent pane that's waiting.
             if visible, headers[id]?.status == .waiting {
-                let ring = rings[id] ?? {
-                    let r = AttentionRingView()
-                    rings[id] = r
-                    return r
-                }()
+                let ring =
+                    rings[id]
+                    ?? {
+                        let r = AttentionRingView()
+                        rings[id] = r
+                        return r
+                    }()
                 addSubview(ring, positioned: .above, relativeTo: nil)
                 ring.frame = paneFrame
                 ring.isHidden = false
@@ -164,7 +168,7 @@ final class PaneContainerView: NSView {
         for (divider, entry) in zip(dividers, entries) {
             divider.isHidden = workspace.zoomed
             divider.configure(path: entry.path, axis: entry.axis, line: entry.frame, parent: entry.parent)
-            addSubview(divider, positioned: .above, relativeTo: nil) // dividers stay grabbable
+            addSubview(divider, positioned: .above, relativeTo: nil)  // dividers stay grabbable
         }
     }
 
@@ -323,7 +327,8 @@ private final class DividerView: NSView {
         self.parent = parent
         let pad = (Self.grabWidth - line.width) / 2
         let padV = (Self.grabWidth - line.height) / 2
-        frame = axis == .right
+        frame =
+            axis == .right
             ? line.insetBy(dx: -pad, dy: 0)
             : line.insetBy(dx: 0, dy: -padV)
         window?.invalidateCursorRects(for: self)
@@ -332,9 +337,14 @@ private final class DividerView: NSView {
 
     override func draw(_: NSRect) {
         NSColor.separatorColor.setFill()
-        let line = axis == .right
-            ? CGRect(x: (bounds.width - PaneContainerView.gap) / 2, y: 0, width: PaneContainerView.gap, height: bounds.height)
-            : CGRect(x: 0, y: (bounds.height - PaneContainerView.gap) / 2, width: bounds.width, height: PaneContainerView.gap)
+        let line =
+            axis == .right
+            ? CGRect(
+                x: (bounds.width - PaneContainerView.gap) / 2, y: 0, width: PaneContainerView.gap, height: bounds.height
+            )
+            : CGRect(
+                x: 0, y: (bounds.height - PaneContainerView.gap) / 2, width: bounds.width, height: PaneContainerView.gap
+            )
         line.fill()
     }
 
@@ -352,7 +362,8 @@ private final class DividerView: NSView {
         guard let container = superview else { return }
         let point = container.convert(event.locationInWindow, from: nil)
         let gap = PaneContainerView.gap
-        let ratio = axis == .right
+        let ratio =
+            axis == .right
             ? (point.x - parent.minX - gap / 2) / max(parent.width - gap, 1)
             : (point.y - parent.minY - gap / 2) / max(parent.height - gap, 1)
         onDrag?(path, Double(ratio))

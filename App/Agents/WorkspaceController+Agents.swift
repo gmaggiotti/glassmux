@@ -128,12 +128,13 @@ extension WorkspaceController {
         // agent's worktree.
         var directory = URL(fileURLWithPath: currentDirectory)
         if directory.standardizedFileURL.path.hasPrefix(paths.worktrees.standardizedFileURL.path + "/"),
-           let main = Git.mainRepoRoot(directory)
+            let main = Git.mainRepoRoot(directory)
         {
             directory = main
         }
-        let model = NewAgentModel(directory: directory, takenNames: taken,
-                                  worktreesDir: paths.worktrees, canSplit: list.selected != nil)
+        let model = NewAgentModel(
+            directory: directory, takenNames: taken,
+            worktreesDir: paths.worktrees, canSplit: list.selected != nil)
         let sheet = NSWindow(contentViewController: NSHostingController(rootView: NewAgentSheet(model: model)))
         model.onCancel = { [weak self] in self?.dismissAgentSheet() }
         model.onCreate = { [weak self] request in self?.launchAgent(request, model: model) }
@@ -157,8 +158,9 @@ extension WorkspaceController {
         let hookKind = request.agent.split(separator: " ").first.map(String.init) ?? request.agent
         Task.detached {
             let result = Result {
-                try AgentWorkspace.prepare(name: request.name, agent: hookKind, from: request.directory,
-                                           worktree: request.useWorktree, paths: paths, cli: cli)
+                try AgentWorkspace.prepare(
+                    name: request.name, agent: hookKind, from: request.directory,
+                    worktree: request.useWorktree, paths: paths, cli: cli)
             }
             await MainActor.run {
                 model.isWorking = false
@@ -177,7 +179,8 @@ extension WorkspaceController {
         let launch = AgentLaunch(agent: request.agent, prompt: request.prompt, workdir: prepared)
         // Claude Code gets a conversation id chosen here, so Resume Agent can
         // reopen exactly this conversation later.
-        let sessionID = AgentWorkspace.isClaude(request.agent) && !AgentWorkspace.choosesOwnConversation(request.agent)
+        let sessionID =
+            AgentWorkspace.isClaude(request.agent) && !AgentWorkspace.choosesOwnConversation(request.agent)
             ? UUID().uuidString.lowercased() : nil
         let workspace: WorkspaceID
         let pane: PaneID
@@ -187,21 +190,25 @@ extension WorkspaceController {
             makeContainer(for: workspace)
         case .splitRight, .splitDown:
             guard let ws = list.selectedID,
-                  let p = list.splitFocused(request.placement == .splitRight ? .right : .down,
-                                            agent: launch, agentName: request.name, sessionID: sessionID)
+                let p = list.splitFocused(
+                    request.placement == .splitRight ? .right : .down,
+                    agent: launch, agentName: request.name, sessionID: sessionID)
             else { return }
             (workspace, pane) = (ws, p)
         }
         if !hooks {
-            list.report(target: request.name, status: nil,
-                        detail: "running \(request.agent) (it doesn't report status)")
+            list.report(
+                target: request.name, status: nil,
+                detail: "running \(request.agent) (it doesn't report status)")
         }
-        let script = AgentWorkspace.agentCommand(agent: request.agent, prompt: request.prompt, cli: cliPath,
-                                                 conversation: sessionID.map { .new(id: $0) })
+        let script = AgentWorkspace.agentCommand(
+            agent: request.agent, prompt: request.prompt, cli: cliPath,
+            conversation: sessionID.map { .new(id: $0) })
         makePane(pane, in: workspace, cwd: prepared.dir.path, command: Self.inLoginShell(script), agent: request.name)
         notifier.requestPermissionIfNeeded()
-        record(request.name, kind: "created",
-               detail: "\(request.agent) in \(prepared.dir.path)\(prepared.branch.map { " on \($0)" } ?? "")")
+        record(
+            request.name, kind: "created",
+            detail: "\(request.agent) in \(prepared.dir.path)\(prepared.branch.map { " on \($0)" } ?? "")")
         render()
     }
 
@@ -218,12 +225,14 @@ extension WorkspaceController {
     func agentMenu(for pane: PaneID) -> NSMenu? {
         guard let agent = list.agent(in: pane) else { return nil }
         let menu = NSMenu()
-        let reveal = menu.addItem(withTitle: "Reveal Worktree in Finder", action: #selector(revealAgentWorktree(_:)), keyEquivalent: "")
+        let reveal = menu.addItem(
+            withTitle: "Reveal Worktree in Finder", action: #selector(revealAgentWorktree(_:)), keyEquivalent: "")
         reveal.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
         reveal.representedObject = pane
         reveal.target = self
         if let branch = agent.launch.workdir.branch {
-            let copy = menu.addItem(withTitle: "Copy Branch Name (\(branch))", action: #selector(copyAgentBranch(_:)), keyEquivalent: "")
+            let copy = menu.addItem(
+                withTitle: "Copy Branch Name (\(branch))", action: #selector(copyAgentBranch(_:)), keyEquivalent: "")
             copy.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
             copy.representedObject = pane
             copy.target = self
@@ -271,9 +280,10 @@ extension WorkspaceController {
         let commits = agent.launch.workdir.branch.flatMap { branch in
             agent.launch.workdir.repo.flatMap { Git.commitsOnlyOn(branch, in: $0) }
         }
-        let text = CloseAgentText(agent: agent.name, worktree: abbreviate(dir.path),
-                                  checkout: agent.launch.workdir.repo.map { abbreviate($0.path) },
-                                  branch: agent.launch.workdir.branch, dirty: dirty, commits: commits)
+        let text = CloseAgentText(
+            agent: agent.name, worktree: abbreviate(dir.path),
+            checkout: agent.launch.workdir.repo.map { abbreviate($0.path) },
+            branch: agent.launch.workdir.branch, dirty: dirty, commits: commits)
 
         let alert = NSAlert()
         alert.messageText = text.title
@@ -302,7 +312,7 @@ extension WorkspaceController {
             case (false, .alertFirstButtonReturn):
                 proceed(.init(deleteBranch: deleteBranch))
             default:
-                break // Cancel
+                break  // Cancel
             }
         }
     }

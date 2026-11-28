@@ -108,7 +108,8 @@ public enum Git {
     /// worktrees), so files glassmux writes don't show up as changes.
     public static func exclude(_ dir: URL, pattern: String) throws {
         let rel = try run(dir, ["rev-parse", "--git-common-dir"])
-        let common = rel.hasPrefix("/")
+        let common =
+            rel.hasPrefix("/")
             ? URL(fileURLWithPath: rel, isDirectory: true)
             : dir.appendingPathComponent(rel, isDirectory: true)
         let path = common.appendingPathComponent("info").appendingPathComponent("exclude")
@@ -137,7 +138,8 @@ public enum Git {
     /// exactly what deleting the branch would lose. Nil if git fails.
     public static func commitsOnlyOn(_ branch: String, in repo: URL) -> Int? {
         let ref = "refs/heads/\(branch)"
-        guard let out = try? run(repo, ["rev-list", "--count", ref, "--not", "--exclude=\(branch)", "--branches"]) else {
+        guard let out = try? run(repo, ["rev-list", "--count", ref, "--not", "--exclude=\(branch)", "--branches"])
+        else {
             return nil
         }
         return Int(out.trimmingCharacters(in: .whitespacesAndNewlines))

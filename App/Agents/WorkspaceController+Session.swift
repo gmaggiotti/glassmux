@@ -34,8 +34,9 @@ extension WorkspaceController {
                 toResume.append((item.pane, agent))
             } else {
                 // Other agents never restart behind your back.
-                list.report(target: agent.name, status: nil,
-                            detail: note ?? "not running since the app restarted · Restart Agent from the ⋯ menu")
+                list.report(
+                    target: agent.name, status: nil,
+                    detail: note ?? "not running since the app restarted · Restart Agent from the ⋯ menu")
             }
         }
         for (pane, agent) in toResume { relaunch(pane, agent) }
@@ -69,7 +70,8 @@ extension WorkspaceController {
         guard agent.status.status == .exited else {
             let alert = NSAlert()
             alert.messageText = "\(agent.resumeConversation == nil ? "Restart" : "Resume") “\(agent.name)”?"
-            alert.informativeText = "It's still \(agent.status.status.rawValue). Restarting ends what's running in its pane."
+            alert.informativeText =
+                "It's still \(agent.status.status.rawValue). Restarting ends what's running in its pane."
             alert.addButton(withTitle: agent.resumeConversation == nil ? "Restart" : "Resume")
             alert.addButton(withTitle: "Cancel")
             alert.beginSheetModal(for: window) { [weak self] response in
@@ -89,8 +91,9 @@ extension WorkspaceController {
         let useWorktree = launch.workdir.repo != nil
         Task.detached {
             let result = Result {
-                try AgentWorkspace.prepare(name: agent.name, agent: hookKind, from: from,
-                                           worktree: useWorktree, paths: paths, cli: cli)
+                try AgentWorkspace.prepare(
+                    name: agent.name, agent: hookKind, from: from,
+                    worktree: useWorktree, paths: paths, cli: cli)
             }
             await MainActor.run {
                 switch result {
@@ -99,10 +102,12 @@ extension WorkspaceController {
                     self.panes.removeValue(forKey: pane)?.close()
                     self.containers[ws.id]?.removePane(pane)
                     // Claude Code resumes its conversation; others start again.
-                    let script = AgentWorkspace.agentCommand(agent: launch.agent, prompt: nil, cli: cli,
-                                                             conversation: agent.resumeConversation)
-                    self.makePane(pane, in: ws.id, cwd: prepared.dir.path,
-                                  command: Self.inLoginShell(script), agent: agent.name)
+                    let script = AgentWorkspace.agentCommand(
+                        agent: launch.agent, prompt: nil, cli: cli,
+                        conversation: agent.resumeConversation)
+                    self.makePane(
+                        pane, in: ws.id, cwd: prepared.dir.path,
+                        command: Self.inLoginShell(script), agent: agent.name)
                     self.list.markAgentStarting(pane)
                     self.record(agent.name, kind: "restarted", detail: prepared.dir.path)
                     self.render()

@@ -22,6 +22,8 @@ The retired Rust TUI is on the `rust-tui` branch, for reference only.
 | --- | --- |
 | Check the toolchain (Xcode 26+, xcodegen) | `make bootstrap` |
 | Core unit tests (no Xcode needed) | `make test` |
+| Everything CI runs: tests, lint, zero-warning build | `make check` |
+| Lint / fix formatting (`swift-format`, config in `.swift-format`) | `make lint` / `make format` |
 | Build the app (Debug) | `make build` |
 | Build and launch | `make run` |
 | Release app / DMG | `make app` / `make dmg` |
@@ -30,8 +32,10 @@ The retired Rust TUI is on the `rust-tui` branch, for reference only.
 | Publish a GitHub release (needs `gh`, main pushed) | `make release` |
 | Regenerate the Xcode project | `make project` |
 
-Before you say a change is done: `make test` passes and `make build`
-shows **zero warnings**. Never leave the build red.
+Before you say a change is done: `make check` passes (tests, lint, and a
+build with **zero warnings**). Run `make format` to fix lint. Never leave
+the build red. CI (`.github/workflows/ci.yml`) runs `make check` on every
+PR.
 
 ## Verifying behavior without looking at the screen
 

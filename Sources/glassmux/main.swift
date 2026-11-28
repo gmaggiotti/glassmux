@@ -6,17 +6,17 @@ import GlassmuxCore
 /// ~/.glassmux/glassmux.sock). M4 adds new, ls, send-keys, kill and focus.
 
 let usage = """
-usage: glassmux <command> [options]
+    usage: glassmux <command> [options]
 
-commands:
-  report <starting|working|waiting|idle|exited> [message] [--agent NAME]
-                     set an agent's (or workspace's) status; defaults to the
-                     pane you run it in ($GLASSMUX_AGENT, else $GLASSMUX_WORKSPACE)
-  hook --agent NAME
-                     Claude Code hook: reads the event JSON on stdin.
-                     Never fails and never prints, so it can't break the agent.
-  ping               check that the app is running
-"""
+    commands:
+      report <starting|working|waiting|idle|exited> [message] [--agent NAME]
+                         set an agent's (or workspace's) status; defaults to the
+                         pane you run it in ($GLASSMUX_AGENT, else $GLASSMUX_WORKSPACE)
+      hook --agent NAME
+                         Claude Code hook: reads the event JSON on stdin.
+                         Never fails and never prints, so it can't break the agent.
+      ping               check that the app is running
+    """
 
 let environment = ProcessInfo.processInfo.environment
 let paths = Paths(environment: environment)
@@ -27,7 +27,7 @@ var args = Array(CommandLine.arguments.dropFirst())
     for (i, arg) in args.enumerated() {
         if arg == name, i + 1 < args.count {
             let value = args[i + 1]
-            args.removeSubrange(i ... i + 1)
+            args.removeSubrange(i...i + 1)
             return value
         }
         if arg.hasPrefix(name + "=") {
@@ -71,8 +71,9 @@ case "hook":
     let workspace = target()
     let input = FileHandle.standardInput.readDataToEndOfFile()
     if let workspace {
-        _ = try? SocketClient.send(Request(.hook(workspace: workspace, payload: JSONValue.parse(input))),
-                                   to: paths.socket, timeout: 2)
+        _ = try? SocketClient.send(
+            Request(.hook(workspace: workspace, payload: JSONValue.parse(input))),
+            to: paths.socket, timeout: 2)
     }
     exit(0)
 

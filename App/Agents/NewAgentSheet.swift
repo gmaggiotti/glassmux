@@ -100,20 +100,25 @@ final class NewAgentModel {
             return "Not a git repository: the agent runs directly in this folder."
         }
         guard useWorktree else {
-            return "Runs in \(repo.lastPathComponent) itself, on its current branch\(repoBranch.map { " (\($0))" } ?? "")."
+            return
+                "Runs in \(repo.lastPathComponent) itself, on its current branch\(repoBranch.map { " (\($0))" } ?? "")."
         }
-        let dest = worktreesDir.appendingPathComponent(repo.lastPathComponent).appendingPathComponent(name.isEmpty ? "<name>" : name)
-        return "New worktree \(Self.tilde(dest.path)) on branch glassmux/\(name.isEmpty ? "<name>" : name), from \(repoBranch ?? "HEAD"). Your checkout isn't touched."
+        let dest = worktreesDir.appendingPathComponent(repo.lastPathComponent).appendingPathComponent(
+            name.isEmpty ? "<name>" : name)
+        return
+            "New worktree \(Self.tilde(dest.path)) on branch glassmux/\(name.isEmpty ? "<name>" : name), from \(repoBranch ?? "HEAD"). Your checkout isn't touched."
     }
 
     func create() {
         guard canCreate else { return }
         error = nil
         let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        onCreate?(AgentRequest(name: name, agent: agentCommand,
-                               prompt: trimmedPrompt.isEmpty ? nil : trimmedPrompt,
-                               directory: directory, useWorktree: useWorktree && repoRoot != nil,
-                               placement: canSplit ? placement : .newWorkspace))
+        onCreate?(
+            AgentRequest(
+                name: name, agent: agentCommand,
+                prompt: trimmedPrompt.isEmpty ? nil : trimmedPrompt,
+                directory: directory, useWorktree: useWorktree && repoRoot != nil,
+                placement: canSplit ? placement : .newWorkspace))
     }
 
     static func tilde(_ path: String) -> String {

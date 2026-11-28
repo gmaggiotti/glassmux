@@ -128,8 +128,11 @@ extension NSToolbarItem.Identifier {
 
 extension MainWindowController: NSToolbarDelegate {
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, .sidebarTrackingSeparator,
-         .flexibleSpace, .newWorkspace, .splitRight, .splitDown, .zoomPane, .space, .appearance, .dictation, .traceInspector]
+        [
+            .toggleSidebar, .sidebarTrackingSeparator,
+            .flexibleSpace, .newWorkspace, .splitRight, .splitDown, .zoomPane, .space, .appearance, .dictation,
+            .traceInspector,
+        ]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -141,7 +144,9 @@ extension MainWindowController: NSToolbarDelegate {
         itemForItemIdentifier identifier: NSToolbarItem.Identifier,
         willBeInsertedIntoToolbar _: Bool
     ) -> NSToolbarItem? {
-        func item(_ label: String, _ tip: String, _ symbol: String, _ target: AnyObject, _ action: Selector) -> NSToolbarItem {
+        func item(_ label: String, _ tip: String, _ symbol: String, _ target: AnyObject, _ action: Selector)
+            -> NSToolbarItem
+        {
             let item = NSToolbarItem(itemIdentifier: identifier)
             item.label = label
             item.toolTip = tip
@@ -152,26 +157,33 @@ extension MainWindowController: NSToolbarDelegate {
         }
         switch identifier {
         case .newWorkspace:
-            return item("New Workspace", "New workspace (⌘T)", "plus.square.on.square",
-                        workspaces, #selector(WorkspaceController.newWorkspace(_:)))
+            return item(
+                "New Workspace", "New workspace (⌘T)", "plus.square.on.square",
+                workspaces, #selector(WorkspaceController.newWorkspace(_:)))
         case .splitRight:
-            return item("Split Right", "Split right (⌘D)", "rectangle.split.2x1",
-                        workspaces, #selector(WorkspaceController.splitRight(_:)))
+            return item(
+                "Split Right", "Split right (⌘D)", "rectangle.split.2x1",
+                workspaces, #selector(WorkspaceController.splitRight(_:)))
         case .splitDown:
-            return item("Split Down", "Split down (⇧⌘D)", "rectangle.split.1x2",
-                        workspaces, #selector(WorkspaceController.splitDown(_:)))
+            return item(
+                "Split Down", "Split down (⇧⌘D)", "rectangle.split.1x2",
+                workspaces, #selector(WorkspaceController.splitDown(_:)))
         case .zoomPane:
-            return item("Zoom Pane", "Zoom the focused pane (⇧⌘↩)", "arrow.up.left.and.arrow.down.right.square",
-                        workspaces, #selector(WorkspaceController.toggleZoom(_:)))
+            return item(
+                "Zoom Pane", "Zoom the focused pane (⇧⌘↩)", "arrow.up.left.and.arrow.down.right.square",
+                workspaces, #selector(WorkspaceController.toggleZoom(_:)))
         case .appearance:
-            return item("Light/Dark", "Switch between light and dark", "circle.lefthalf.filled",
-                        AppearanceController.shared, #selector(AppearanceController.toggleAppearance(_:)))
+            return item(
+                "Light/Dark", "Switch between light and dark", "circle.lefthalf.filled",
+                AppearanceController.shared, #selector(AppearanceController.toggleAppearance(_:)))
         case .traceInspector:
-            return item("Trace", "Show the agent's prompts, tool calls, tokens and cost (⌥⌘I)", "chart.bar.doc.horizontal",
-                        workspaces, #selector(WorkspaceController.toggleTraceInspector(_:)))
+            return item(
+                "Trace", "Show the agent's prompts, tool calls, tokens and cost (⌥⌘I)", "chart.bar.doc.horizontal",
+                workspaces, #selector(WorkspaceController.toggleTraceInspector(_:)))
         case .dictation:
-            return item("Dictation", "Start dictation into the terminal", "mic",
-                        self, #selector(dictate(_:)))
+            return item(
+                "Dictation", "Start dictation into the terminal", "mic",
+                self, #selector(dictate(_:)))
         default:
             return nil
         }

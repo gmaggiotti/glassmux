@@ -90,8 +90,9 @@ extension Request: Codable {
         let cmd = try c.decode(String.self, forKey: .cmd)
         switch cmd {
         case "hook":
-            command = try .hook(workspace: c.decode(String.self, forKey: .workspace),
-                                payload: c.decodeIfPresent(JSONValue.self, forKey: .payload) ?? .null)
+            command = try .hook(
+                workspace: c.decode(String.self, forKey: .workspace),
+                payload: c.decodeIfPresent(JSONValue.self, forKey: .payload) ?? .null)
         case "report":
             let raw = try c.decode(String.self, forKey: .status)
             guard let status = AgentStatus(parsing: raw) else {
@@ -100,8 +101,9 @@ extension Request: Codable {
                     debugDescription: "unknown status \(raw); use starting, working, waiting, idle or exited"
                 )
             }
-            command = try .report(workspace: c.decode(String.self, forKey: .workspace), status: status,
-                                  message: c.decodeIfPresent(String.self, forKey: .message))
+            command = try .report(
+                workspace: c.decode(String.self, forKey: .workspace), status: status,
+                message: c.decodeIfPresent(String.self, forKey: .message))
         case "ping":
             command = .ping
         default:
@@ -158,9 +160,10 @@ public enum LineCodec {
         do {
             let request = try JSONDecoder().decode(Request.self, from: line)
             guard request.version == SocketProtocol.version else {
-                return .failure(GlassmuxError(
-                    "protocol version \(request.version) isn't supported (the app speaks \(SocketProtocol.version)); update glassmux"
-                ))
+                return .failure(
+                    GlassmuxError(
+                        "protocol version \(request.version) isn't supported (the app speaks \(SocketProtocol.version)); update glassmux"
+                    ))
             }
             return .success(request)
         } catch let DecodingError.dataCorrupted(context) {

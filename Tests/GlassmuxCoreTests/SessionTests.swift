@@ -1,12 +1,15 @@
 import Foundation
 import Testing
+
 @testable import GlassmuxCore
 
 struct SessionTests {
     func launch(_ dir: String) -> AgentLaunch {
-        AgentLaunch(agent: "claude", prompt: "fix it",
-                    workdir: .init(dir: URL(fileURLWithPath: dir), repo: URL(fileURLWithPath: "/src/app"),
-                                   branch: "glassmux/a"))
+        AgentLaunch(
+            agent: "claude", prompt: "fix it",
+            workdir: .init(
+                dir: URL(fileURLWithPath: dir), repo: URL(fileURLWithPath: "/src/app"),
+                branch: "glassmux/a"))
     }
 
     /// Two workspaces: a plain shell, and one with an agent beside a shell,
@@ -41,7 +44,10 @@ struct SessionTests {
         #expect(fresh.workspaces.map(\.name) == ["notes", "a"])
         #expect(fresh.selected?.name == "a")
         let ws = fresh.selected!
-        guard case let .split(.right, ratio, _, _) = ws.tree else { Issue.record("layout lost"); return }
+        guard case let .split(.right, ratio, _, _) = ws.tree else {
+            Issue.record("layout lost")
+            return
+        }
         #expect(ratio == 0.3)
         #expect(panes.count == 3)
         // Focus is on the shell pane, which kept its directory.
@@ -95,7 +101,8 @@ struct ConversationResumeTests {
         #expect(AgentWorkspace.choosesOwnConversation("claude -r abc"))
         #expect(AgentWorkspace.choosesOwnConversation("claude --session-id=abc"))
         #expect(!AgentWorkspace.choosesOwnConversation("claude --model sonnet"))
-        let c = AgentWorkspace.agentCommand(agent: "claude --continue", prompt: nil, cli: "g", conversation: .new(id: "x"))
+        let c = AgentWorkspace.agentCommand(
+            agent: "claude --continue", prompt: nil, cli: "g", conversation: .new(id: "x"))
         #expect(c.hasPrefix("claude --continue;"))
     }
 
@@ -105,8 +112,9 @@ struct ConversationResumeTests {
     }
 
     @Test func resumeUsesTheIDAndDoesNotResendThePrompt() {
-        let c = AgentWorkspace.agentCommand(agent: "claude --model opus", prompt: "fix it", cli: "g",
-                                            conversation: .resume(id: id))
+        let c = AgentWorkspace.agentCommand(
+            agent: "claude --model opus", prompt: "fix it", cli: "g",
+            conversation: .resume(id: id))
         #expect(c.hasPrefix("claude --model opus --resume \(id);"))
         #expect(!c.contains("fix it"))
         let latest = AgentWorkspace.agentCommand(agent: "claude", prompt: "x", cli: "g", conversation: .continueLatest)
@@ -119,8 +127,10 @@ struct ConversationResumeTests {
     }
 
     @Test func hooksReportTheSessionIDAndItIsTracked() {
-        let u = Hooks.interpret(["hook_event_name": "SessionStart", "session_id": "abc",
-                                 "transcript_path": "/home/.claude/projects/-w/abc.jsonl"])
+        let u = Hooks.interpret([
+            "hook_event_name": "SessionStart", "session_id": "abc",
+            "transcript_path": "/home/.claude/projects/-w/abc.jsonl",
+        ])
         #expect(u.sessionID == "abc")
         #expect(u.transcriptPath == "/home/.claude/projects/-w/abc.jsonl")
         #expect(Hooks.interpret(["hook_event_name": "Stop", "transcript_path": ""]).transcriptPath == nil)
@@ -156,9 +166,10 @@ struct InheritedEnvironmentTests {
             "CLAUDE_CODE_MESSAGING_TOKEN": "secret", "CLAUDE_PID": "42", "CLAUDE_CODE_ENTRYPOINT": "cli",
             "CLAUDE_CODE_USE_BEDROCK": "1", "ANTHROPIC_API_KEY": "k", "PATH": "/bin", "HOME": "/Users/me",
         ]
-        #expect(InheritedEnvironment.namesToRemove(from: env) == [
-            "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT",
-            "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID",
-        ])
+        #expect(
+            InheritedEnvironment.namesToRemove(from: env) == [
+                "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT",
+                "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID",
+            ])
     }
 }

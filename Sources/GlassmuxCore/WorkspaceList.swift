@@ -83,9 +83,9 @@ public struct StatusInfo: Equatable, Codable, Sendable {
     public var needsAttention: Bool
 }
 
-public extension AgentStatus {
+extension AgentStatus {
     /// Which status the sidebar shows for a group: the one needing you most.
-    var urgency: Int {
+    public var urgency: Int {
         switch self {
         case .exited: 0
         case .idle: 1
@@ -173,8 +173,10 @@ public struct WorkspaceList: Equatable, Sendable {
     /// Add a workspace with one pane and select it. With `agent`, that pane
     /// runs the agent, and the workspace takes the agent's name.
     @discardableResult
-    public mutating func add(name: String? = nil, agent: AgentLaunch? = nil, sessionID: String? = nil,
-                             now: Date = Date())
+    public mutating func add(
+        name: String? = nil, agent: AgentLaunch? = nil, sessionID: String? = nil,
+        now: Date = Date()
+    )
         -> (workspace: WorkspaceID, pane: PaneID)
     {
         lastWorkspace += 1
@@ -244,15 +246,17 @@ public struct WorkspaceList: Equatable, Sendable {
             guard let info = Self.updated(agent.status, status, detail, now, seen: seen) else { return nil }
             update(ws.id) { $0.agents[pane]?.status = info }
             guard info.status != agent.status.status else { return nil }
-            return StatusTransition(workspace: ws.id, pane: pane, name: agent.name,
-                                    from: agent.status.status, to: info.status, detail: detail)
+            return StatusTransition(
+                workspace: ws.id, pane: pane, name: agent.name,
+                from: agent.status.status, to: info.status, detail: detail)
         }
         if let ws = workspace(named: target) {
             guard let info = Self.updated(ws.status, status, detail, now, seen: selectedID == ws.id) else { return nil }
             update(ws.id) { $0.status = info }
             guard info.status != ws.status?.status else { return nil }
-            return StatusTransition(workspace: ws.id, pane: nil, name: ws.name,
-                                    from: ws.status?.status, to: info.status, detail: detail)
+            return StatusTransition(
+                workspace: ws.id, pane: nil, name: ws.name,
+                from: ws.status?.status, to: info.status, detail: detail)
         }
         return nil
     }
@@ -278,7 +282,7 @@ public struct WorkspaceList: Equatable, Sendable {
     public func nextNeedingAttention() -> (workspace: WorkspaceID, pane: PaneID?)? {
         guard !workspaces.isEmpty else { return nil }
         let start = selectedIndex ?? 0
-        let order = (0 ... workspaces.count).map { workspaces[(start + $0) % workspaces.count] }
+        let order = (0...workspaces.count).map { workspaces[(start + $0) % workspaces.count] }
         var candidates: [(WorkspaceID, PaneID?, Bool)] = []
         for ws in order {
             for pane in ws.agentPanes {
@@ -310,9 +314,11 @@ public struct WorkspaceList: Equatable, Sendable {
     }
 
     private static func newAgent(_ name: String, _ launch: AgentLaunch, _ now: Date) -> PaneAgent {
-        PaneAgent(name: name, launch: launch,
-                  status: StatusInfo(status: .starting, detail: "starting \(launch.agent)",
-                                     since: now, updated: now, needsAttention: false))
+        PaneAgent(
+            name: name, launch: launch,
+            status: StatusInfo(
+                status: .starting, detail: "starting \(launch.agent)",
+                since: now, updated: now, needsAttention: false))
     }
 
     // MARK: - Panes
@@ -394,8 +400,9 @@ public struct WorkspaceList: Equatable, Sendable {
     public mutating func resizeFocused(_ direction: FocusDirection, by points: CGFloat, in size: CGSize, gap: CGFloat) {
         guard let ws = selected else { return }
         update(ws.id) {
-            $0.tree.nudgeDivider(near: $0.focused, direction, by: points,
-                                 in: CGRect(origin: .zero, size: size), gap: gap)
+            $0.tree.nudgeDivider(
+                near: $0.focused, direction, by: points,
+                in: CGRect(origin: .zero, size: size), gap: gap)
         }
     }
 
@@ -451,8 +458,9 @@ public struct WorkspaceList: Equatable, Sendable {
     public mutating func markAgentStarting(_ pane: PaneID, now: Date = Date()) {
         guard let ws = workspace(containing: pane), let agent = ws.agents[pane] else { return }
         update(ws.id) {
-            $0.agents[pane]?.status = StatusInfo(status: .starting, detail: "starting \(agent.launch.agent)",
-                                                 since: now, updated: now, needsAttention: false)
+            $0.agents[pane]?.status = StatusInfo(
+                status: .starting, detail: "starting \(agent.launch.agent)",
+                since: now, updated: now, needsAttention: false)
         }
     }
 

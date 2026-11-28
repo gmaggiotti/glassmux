@@ -17,9 +17,9 @@ public enum InheritedEnvironment {
     ]
 
     static let claudeSessionPrefixes = [
-        "CLAUDE_CODE_CHILD_", // CHILD_SESSION, CHILD_NOTES_DIR
-        "CLAUDE_CODE_SESSION_", // SESSION_ID, SESSION_ATTENDED
-        "CLAUDE_CODE_MESSAGING_", // MESSAGING_SOCKET, MESSAGING_TOKEN
+        "CLAUDE_CODE_CHILD_",  // CHILD_SESSION, CHILD_NOTES_DIR
+        "CLAUDE_CODE_SESSION_",  // SESSION_ID, SESSION_ATTENDED
+        "CLAUDE_CODE_MESSAGING_",  // MESSAGING_SOCKET, MESSAGING_TOKEN
     ]
 
     /// Names in `environment` that belong to a parent Claude Code session.
