@@ -90,6 +90,15 @@ struct SessionTests {
 struct ConversationResumeTests {
     let id = "0f3c1a2e-7b4d-4c1e-9a55-2b6f1d0e8c41"
 
+    @Test func customCommandsThatPickAConversationGetNoSessionId() {
+        #expect(AgentWorkspace.choosesOwnConversation("claude --continue"))
+        #expect(AgentWorkspace.choosesOwnConversation("claude -r abc"))
+        #expect(AgentWorkspace.choosesOwnConversation("claude --session-id=abc"))
+        #expect(!AgentWorkspace.choosesOwnConversation("claude --model sonnet"))
+        let c = AgentWorkspace.agentCommand(agent: "claude --continue", prompt: nil, cli: "g", conversation: .new(id: "x"))
+        #expect(c.hasPrefix("claude --continue;"))
+    }
+
     @Test func newClaudeAgentsGetASessionIDAndTheirPrompt() {
         let c = AgentWorkspace.agentCommand(agent: "claude", prompt: "fix it", cli: "g", conversation: .new(id: id))
         #expect(c.hasPrefix("claude --session-id \(id) 'fix it';"))

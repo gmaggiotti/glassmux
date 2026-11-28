@@ -95,6 +95,16 @@ public enum AgentWorkspace {
         agent.split(separator: " ").first == "claude"
     }
 
+    /// True when a custom Claude Code command line already picks its
+    /// conversation (`--continue`, `--resume`, `--session-id`…). Adding
+    /// our own `--session-id` would make Claude Code refuse to start.
+    public static func choosesOwnConversation(_ agent: String) -> Bool {
+        let flags: Set<Substring> = ["-c", "--continue", "-r", "--resume", "--session-id", "--from-pr"]
+        return agent.split(separator: " ").contains { arg in
+            flags.contains(arg) || flags.contains(arg.split(separator: "=").first ?? "")
+        }
+    }
+
     /// How to start or resume a Claude Code conversation.
     public enum Conversation: Equatable, Sendable {
         /// Start a new conversation with this id (`--session-id`), so it can
@@ -117,7 +127,7 @@ public enum AgentWorkspace {
         let base = agent == "shell" ? "\"${SHELL:-sh}\"" : agent
         var agentCmd = base
         var sendPrompt = true
-        if isClaude(agent), let conversation {
+        if isClaude(agent), !choosesOwnConversation(agent), let conversation {
             switch conversation {
             case let .new(id): agentCmd += " --session-id \(shellQuote(id))"
             case let .resume(id): agentCmd += " --resume \(shellQuote(id))"; sendPrompt = false

@@ -177,7 +177,8 @@ extension WorkspaceController {
         let launch = AgentLaunch(agent: request.agent, prompt: request.prompt, workdir: prepared)
         // Claude Code gets a conversation id chosen here, so Resume Agent can
         // reopen exactly this conversation later.
-        let sessionID = AgentWorkspace.isClaude(request.agent) ? UUID().uuidString.lowercased() : nil
+        let sessionID = AgentWorkspace.isClaude(request.agent) && !AgentWorkspace.choosesOwnConversation(request.agent)
+            ? UUID().uuidString.lowercased() : nil
         let workspace: WorkspaceID
         let pane: PaneID
         switch request.placement {
