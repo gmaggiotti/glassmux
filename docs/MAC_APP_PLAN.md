@@ -163,6 +163,10 @@ tests cover the protocol encoding.
 - On quit, save workspaces, splits, working directories and agent metadata
   to `~/.glassmux/session.json`; restore on launch. (Agents restart as a
   shell in the worktree. Don't relaunch agents automatically.)
+  > **Decision (user, 2026-11-27):** Claude Code agents *do* resume
+  > automatically (`claude --resume <id>`): that only reopens the
+  > conversation, and nothing runs until the user types. Other agents
+  > still come back as shells with a Restart button.
 - `make app` builds a Release `.app`; `make dmg` builds an unsigned DMG
   (`hdiutil`). Document signing and notarization as a later step in the
   README.

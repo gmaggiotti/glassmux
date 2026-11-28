@@ -163,7 +163,9 @@ glassmux report ─────────────────────�
 - **Restore:** `WorkspaceList.restore` renumbers pane ids (they're only
   unique per run), keeps layouts, focus and zoom, and skips name clashes.
   Agents come back as **exited**, because processes don't survive, and their
-  panes reopen as login shells in the worktree. If that folder is gone, the
+  panes reopen as login shells in the worktree. **Claude Code agents then
+  resume automatically** (`relaunch`, using `claude --resume <id>`), since
+  that only reopens the conversation. Other agents wait for Restart Agent. If that folder is gone, the
   pane opens in the repository (or home), with a note in the header.
 - **Resume / Restart Agent** (header ⋯ menu, sidebar): runs
   `AgentWorkspace.prepare` again, which resumes the worktree and branch and

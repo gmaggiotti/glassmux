@@ -22,15 +22,23 @@ extension WorkspaceController {
         guard let snapshot = SessionSnapshot.load(from: paths.session) else { return false }
         let restored = list.restore(snapshot)
         guard !restored.isEmpty else { return false }
+        var toResume: [(PaneID, PaneAgent)] = []
         for item in restored {
             if containers[item.workspace] == nil { makeContainer(for: item.workspace) }
             let (dir, note) = Self.directoryToReopen(item)
             makePane(item.pane, in: item.workspace, cwd: dir, agent: item.agent?.name)
-            if let agent = item.agent {
+            guard let agent = item.agent else { continue }
+            if note == nil, agent.resumeConversation != nil {
+                // Claude Code agents pick their conversation back up on their
+                // own: resuming only reopens it, nothing runs until you type.
+                toResume.append((item.pane, agent))
+            } else {
+                // Other agents never restart behind your back.
                 list.report(target: agent.name, status: nil,
-                            detail: note ?? "not running since the app restarted · \(agent.resumeConversation == nil ? "Restart" : "Resume") Agent from the ⋯ menu")
+                            detail: note ?? "not running since the app restarted · Restart Agent from the ⋯ menu")
             }
         }
+        for (pane, agent) in toResume { relaunch(pane, agent) }
         lastSavedSession = snapshot.workspaces
         render()
         return true
@@ -72,7 +80,7 @@ extension WorkspaceController {
         relaunch(pane, agent)
     }
 
-    private func relaunch(_ pane: PaneID, _ agent: PaneAgent) {
+    func relaunch(_ pane: PaneID, _ agent: PaneAgent) {
         let launch = agent.launch
         let paths = paths
         let cli = cliPath

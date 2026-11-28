@@ -49,10 +49,10 @@ your existing Ghostty config. MIT-licensed.
 - **Scriptable.** A `glassmux` CLI and a Unix-socket JSON protocol let
   agents and scripts report status and drive the app.
 - **Picks up where you left off.** Quit and relaunch: workspaces, split
-  layouts, working folders and agents come back. Agents reopen as shells in
-  their worktrees, never restarted behind your back. **Resume Agent** reopens
-  a Claude Code agent's exact conversation (`claude --resume`); other agents
-  get *Restart Agent*.
+  layouts, working folders and agents come back. **Claude Code agents resume
+  their exact conversation** (`claude --resume`), waiting for you, with
+  nothing re-run. Other agents reopen as shells in their worktrees with a
+  one-click *Restart Agent*.
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
 
