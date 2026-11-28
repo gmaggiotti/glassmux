@@ -110,8 +110,11 @@ struct ConversationResumeTests {
     }
 
     @Test func hooksReportTheSessionIDAndItIsTracked() {
-        let u = Hooks.interpret(["hook_event_name": "SessionStart", "session_id": "abc"])
+        let u = Hooks.interpret(["hook_event_name": "SessionStart", "session_id": "abc",
+                                 "transcript_path": "/home/.claude/projects/-w/abc.jsonl"])
         #expect(u.sessionID == "abc")
+        #expect(u.transcriptPath == "/home/.claude/projects/-w/abc.jsonl")
+        #expect(Hooks.interpret(["hook_event_name": "Stop", "transcript_path": ""]).transcriptPath == nil)
         var list = WorkspaceList()
         let launch = AgentLaunch(agent: "claude", prompt: nil, workdir: .init(dir: URL(fileURLWithPath: "/w")))
         list.add(name: "a", agent: launch, sessionID: id)

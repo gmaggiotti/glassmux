@@ -39,6 +39,8 @@ public struct Paths: Sendable {
 
     public var database: URL { home.appendingPathComponent("state.db") }
     public var session: URL { home.appendingPathComponent("session.json") }
+    /// Optional price overrides for the trace inspector's cost estimates.
+    public var pricing: URL { home.appendingPathComponent("pricing.json") }
 
     /// Worktrees live under `<home>/worktrees/<repo-name>/<workspace>`.
     public var worktrees: URL { home.appendingPathComponent("worktrees", isDirectory: true) }

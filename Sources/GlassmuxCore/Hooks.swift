@@ -9,6 +9,9 @@ public struct HookUpdate: Equatable, Sendable {
     /// Claude Code's conversation id, present on every hook event. It
     /// changes on /clear, so it's tracked to resume the right conversation.
     public var sessionID: String? = nil
+    /// The conversation's transcript file, also on every hook event; it
+    /// tells the trace reader exactly where to look.
+    public var transcriptPath: String? = nil
 }
 
 /// Turning Claude Code hook events into glassmux status, and wiring the
@@ -73,7 +76,8 @@ public enum Hooks {
             (status, detail) = (nil, "")
         }
         return HookUpdate(status: status, kind: kind, detail: oneLine(detail, max: 160),
-                          sessionID: (payload["session_id"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+                          sessionID: (payload["session_id"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                          transcriptPath: (payload["transcript_path"] as? String).flatMap { $0.isEmpty ? nil : $0 })
     }
 
     /// "Bash: cargo test", "Edit: src/main.rs", or just the tool name.
