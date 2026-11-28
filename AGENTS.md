@@ -1,93 +1,89 @@
 # AGENTS.md
 
-> **Mid-rewrite:** glassmux is being rebuilt as a native macOS app (Swift +
-> AppKit + libghostty) following [docs/MAC_APP_PLAN.md](docs/MAC_APP_PLAN.md).
-> The Rust sections below describe the retired version on the `rust-tui`
-> branch and will be rewritten in milestone M6. On `main` today:
-> `make bootstrap` (toolchain check), `make test` (GlassmuxCore unit tests),
-> and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the Swift code map and
-> libghostty API notes.
-
 Instructions for coding agents (Claude Code, Codex, Cursor, …) working on
 glassmux. Humans: this is a good summary for you too.
 
 ## What this is
 
-glassmux is a terminal multiplexer (like tmux) built for running coding
-agents in parallel. One `glassmux server` process owns every terminal; the
-`glassmux` client attaches to it over a Unix socket and draws the UI. Read
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything in
-`src/server.rs`, `src/protocol.rs` or `src/pane.rs`.
+glassmux is a native macOS app (Swift + AppKit) for running coding agents
+in parallel. Terminals are rendered by libghostty through the
+`libghostty-spm` package. The build plan is
+[docs/MAC_APP_PLAN.md](docs/MAC_APP_PLAN.md): work through its milestones in
+order and don't change its decisions without asking. Read
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before touching anything that
+talks to libghostty. It records the package's real API. **Don't guess
+libghostty symbol names; check the package source.**
+
+The retired Rust TUI is on the `rust-tui` branch, for reference only.
 
 ## Commands
 
 | Task | Command |
 | --- | --- |
-| Everything CI runs (format check, lint, tests) | `make check` |
-| Unit + end-to-end tests | `make test` (or `cargo test`) |
-| Format | `make fmt` |
-| Run it | `cargo run` |
+| Check the toolchain (Xcode 26+, xcodegen) | `make bootstrap` |
+| Core unit tests (no Xcode needed) | `make test` |
+| Build the app (Debug) | `make build` |
+| Build and launch | `make run` |
+| Regenerate the Xcode project | `make project` |
 
-Run `make check` before you say a change is done. It must pass with zero
-warnings (clippy runs with `-D warnings`).
+Before you say a change is done: `make test` passes and `make build`
+shows **zero warnings**. Never leave the build red.
 
-## Verifying behavior without a terminal
+## Verifying behavior without looking at the screen
 
-You usually can't look at the interactive UI. Use the headless path instead:
-
-- **Tests:** `tests/cli.rs` starts a real server in a temp `GLASSMUX_HOME`
-  and drives it with CLI commands (`tab`, `send-keys`, `capture`, `ls --json`).
-  Add a test there for any server-side change. Copy the `Harness` pattern.
-- **By hand:** isolate yourself from the user's real session:
+- **Core logic:** put it in `GlassmuxCore` and test it with Swift Testing
+  (`Tests/GlassmuxCoreTests`). Git tests create real repos in temp dirs
+  (`TempDir`, `makeRepo` in `Support.swift`).
+- **The app:** launch the built binary directly and read its log output:
   ```bash
-  export GLASSMUX_HOME=$(mktemp -d)
-  cargo run -- tab t && cargo run -- send-keys t "echo hi" --enter
-  cargo run -- capture t          # prints the pane's screen
-  cargo run -- ls --json
-  cargo run -- kill-server
+  make build
+  build/DerivedData/Build/Products/Debug/Glassmux.app/Contents/MacOS/Glassmux 2>&1 | grep glassmux:
   ```
-  The server's log goes to `$GLASSMUX_HOME/server.log`.
-- **Rendering:** `src/render.rs` only paints a `Frame`. If you change it,
-  describe the visual change in your PR. A screenshot from a human is best.
+  Point `XDG_CONFIG_HOME` at a temp dir to try Ghostty configs without
+  touching the user's own. Inspect the shell the app started with `ps` and
+  `lsof` (cwd, environment).
+- **Visual changes:** describe them, and ask the human to check. Give exact
+  steps ("press Cmd-D, then Cmd-Opt-→").
+- From M4, the `glassmux` CLI against a test instance (`GLASSMUX_SOCKET`
+  pointing at a temp socket) will be the main headless path.
 
-Never run commands against the user's default `~/.glassmux` session while
-testing. Always set `GLASSMUX_HOME` to a temp directory.
+Never touch the user's real `~/.glassmux` while testing. Use
+`GLASSMUX_HOME` set to a temp directory (`Paths(environment:)` in tests).
 
 ## Code map
 
-| File | Responsibility |
+| Path | Responsibility |
 | --- | --- |
-| `src/main.rs` | CLI definitions (clap). Each subcommand is a thin call. |
-| `src/protocol.rs` | Every message on the socket. Changing it changes the wire format. |
-| `src/server.rs` | All live state: tabs, panes, clients, key handling, frames. |
-| `src/pane.rs` | One PTY plus its VT100 screen model. |
-| `src/layout.rs` | Split tree and focus geometry. Pure, fully unit-tested. |
-| `src/client.rs` | Auto-start server, one-shot requests, the attached client. |
-| `src/render.rs` | Paint a `Frame` with ratatui. No logic. |
-| `src/workspace.rs` | Agent workspaces: worktree setup and cleanup, agent command line. |
-| `src/hooks.rs` | Claude Code hook events → status; installing hooks. |
-| `src/git.rs` | Git worktree helpers. |
-| `src/store.rs` | SQLite event log (`glassmux log`). |
+| `project.yml` | XcodeGen spec for the app. Edit this, never the generated `.xcodeproj`. |
+| `Package.swift` | SwiftPM: `GlassmuxCore` (+ the CLI from M4). |
+| `Sources/GlassmuxCore/` | Everything that doesn't need AppKit: paths, git worktrees, Claude Code hooks, agent workspaces, Ghostty config parsing. |
+| `App/AppDelegate.swift`, `App/MainMenu.swift` | App lifecycle and menu bar. |
+| `App/MainWindowController.swift` | The window, its toolbar, and its content. |
+| `App/Terminal/GhosttyRuntime.swift` | The one `TerminalController`: user config, theme, rejected-line fallback. |
+| `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |
+| `App/Terminal/GlassmuxTerminalView.swift` | Subclass of the package's view, with input fixes (dictation). |
 
 ## Conventions
 
-- **The server owns state; threads only send `Event`s.** Don't add locks or
-  shared mutable state. Add an `Event` variant and handle it in `Server::handle`.
-- **Every UI action should also be scriptable.** If you add a key binding
-  that does something, add a matching `Request` and CLI subcommand, so agents
-  and scripts can do it too.
+- **Keep logic out of the app target.** If it can be tested without
+  AppKit, it belongs in `GlassmuxCore` with tests.
+- **Every UI action should also be scriptable.** When you add a shortcut
+  that does something, plan the matching socket command and CLI subcommand
+  (M4).
 - **Agents' work is precious.** Never delete a branch or discard changes by
-  default. Destructive options are explicit flags (`--force`, `--delete-branch`).
+  default. Destructive options are explicit (`force`, `deleteBranch`).
 - **Hooks must never break the agent.** `glassmux hook` swallows all errors
   and prints nothing.
-- Keep modules small and single-purpose; put pure logic in pure functions
-  with unit tests (see `layout.rs`).
-- Errors use `anyhow` with context that tells the user what to do next.
+- **License hygiene:** MIT. Never copy code from cmux (AGPL) or from
+  Ghostty's GPL shell-integration scripts.
+- Pin dependencies exactly. libghostty's API is unstable.
+- Errors (`GlassmuxError`) tell the user what to do next.
 - Comments explain *why*, not *what*.
 
 ## Commits and PRs
 
-- One logical change per PR, with a test when behavior changes.
-- Commit messages are imperative and short: `Add zoom toggle to prefix keys`.
-- Update `README.md` when you change commands or key bindings, and
-  `docs/ARCHITECTURE.md` when you change the protocol or threading.
+- One logical change per commit/PR, with a test when behavior changes.
+- Commit messages are imperative and short: `Add zoom toggle to splits`.
+- Update `README.md` when you change features, commands or shortcuts, and
+  `docs/ARCHITECTURE.md` when you change how libghostty is used or the
+  socket protocol.

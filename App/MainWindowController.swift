@@ -18,6 +18,11 @@ final class MainWindowController: NSWindowController {
         window.contentMinSize = NSSize(width: 400, height: 240)
         window.setFrameAutosaveName("GlassmuxMainWindow")
         super.init(window: window)
+        let toolbar = NSToolbar(identifier: "GlassmuxMainToolbar")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        window.toolbar = toolbar
+        window.toolbarStyle = .unified
         if window.frame.width < 400 { window.center() }
         installPane()
     }
@@ -53,6 +58,54 @@ final class MainWindowController: NSWindowController {
         alert.informativeText = message
         alert.alertStyle = .warning
         alert.beginSheetModal(for: window) { [weak self] _ in self?.pane?.focus() }
+    }
+}
+
+// MARK: - Toolbar
+
+/// NSApplication implements `startDictation:` (the Edit menu item's action)
+/// but AppKit doesn't expose it to Swift; this declares the selector.
+@objc private protocol DictationAction {
+    func startDictation(_ sender: Any?)
+}
+
+extension NSToolbarItem.Identifier {
+    static let dictation = NSToolbarItem.Identifier("dictation")
+}
+
+extension MainWindowController: NSToolbarDelegate {
+    func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.flexibleSpace, .dictation]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    func toolbar(
+        _: NSToolbar,
+        itemForItemIdentifier identifier: NSToolbarItem.Identifier,
+        willBeInsertedIntoToolbar _: Bool
+    ) -> NSToolbarItem? {
+        switch identifier {
+        case .dictation:
+            let item = NSToolbarItem(itemIdentifier: identifier)
+            item.label = "Dictation"
+            item.toolTip = "Start dictation into the terminal"
+            item.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Start Dictation")
+            item.target = self
+            item.action = #selector(dictate(_:))
+            return item
+        default:
+            return nil
+        }
+    }
+
+    /// Same as Edit → Start Dictation, which NSApplication handles, but
+    /// first make sure the terminal has focus so the text lands there.
+    @objc func dictate(_ sender: Any?) {
+        pane?.focus()
+        NSApp.sendAction(#selector(DictationAction.startDictation(_:)), to: NSApp, from: sender)
     }
 }
 

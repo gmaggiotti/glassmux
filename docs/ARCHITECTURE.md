@@ -190,6 +190,13 @@ So `glassmux send-keys <ws> <text> -e` = `paste(text:)` then `sendKey(.enter)`.
 - Copy/Paste/Select All: the view implements `copy(_:)`, `paste(_:)` and
   `selectAll(_:)`, so standard Edit menu items reach it via the responder
   chain.
+- **Dictation workaround** (`GlassmuxTerminalView`, a subclass of the open
+  `AppTerminalView`): the package's `insertText` drops text when
+  `NSApp.currentEvent == nil`, which is how dictation delivers it. The
+  package also reports `selectedRange()` as `NSNotFound` when nothing is
+  being composed, which tells macOS there's no insertion point. We paste
+  event-less text ourselves and report an empty range at 0 (what Ghostty's
+  own app does). Re-check both when upgrading the package.
 - `terminalDidClose(processAlive:)` fires when the shell exits; for now that
   closes the window.
 

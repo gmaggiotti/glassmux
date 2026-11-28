@@ -10,7 +10,7 @@ final class TerminalPane: NSObject {
     private(set) var workingDirectory: String?
 
     init(controller: TerminalController, workingDirectory: String) {
-        view = TerminalView(frame: .zero)
+        view = GlassmuxTerminalView(frame: .zero)
         self.workingDirectory = workingDirectory
         super.init()
         view.delegate = self
