@@ -20,7 +20,8 @@ final class SidebarModel {
         /// Workspace-level report detail, if any.
         var statusDetail: String
         var age: String
-        var needsAttention: Bool
+        /// Blocked or finished, and not looked at yet: the dot.
+        var attention: Attention?
         var agents: [AgentRow]
         /// Estimated cost of its agents, if any have done work.
         var cost: String?
@@ -40,7 +41,9 @@ final class SidebarModel {
         var status: AgentStatus
         var detail: String
         var age: String
-        var needsAttention: Bool
+        /// "blocked", "done", "idle" …
+        var label: String
+        var attention: Attention?
         var branch: String?
         var focused: Bool
         var resumes: Bool
@@ -158,9 +161,9 @@ private struct WorkspaceRow: View {
         } else {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    StatusIcon(status: row.status, isAgent: !row.agents.isEmpty)
+                    StatusIcon(status: row.status, isAgent: !row.agents.isEmpty, attention: row.attention)
                     Text(row.name).fontWeight(.medium).lineLimit(1)
-                    if row.needsAttention { AttentionDot() }
+                    if let attention = row.attention { AttentionDot(attention: attention) }
                     Spacer(minLength: 4)
                     if row.position < 9 {
                         Text("⌘\(row.position + 1)").font(.caption).foregroundStyle(.tertiary)
@@ -198,13 +201,13 @@ private struct AgentRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                StatusIcon(status: agent.status, isAgent: true)
+                StatusIcon(status: agent.status, isAgent: true, attention: agent.attention)
                 Text(title ?? agent.name).fontWeight(.medium).lineLimit(1)
-                if agent.needsAttention { AttentionDot() }
+                if let attention = agent.attention { AttentionDot(attention: attention) }
                 Spacer(minLength: 4)
-                Text("\(agent.status.label) · \(agent.age)")
+                Text("\(agent.label) · \(agent.age)")
                     .font(.caption)
-                    .foregroundStyle(agent.status == .waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(StatusIcon.labelStyle(agent.status, attention: agent.attention))
             }
             Group {
                 if !agent.detail.isEmpty {
@@ -232,9 +235,13 @@ private struct AgentRowView: View {
     }
 }
 
+/// Orange: blocked on you. Green: finished, and you haven't looked yet.
 private struct AttentionDot: View {
+    let attention: Attention
+
     var body: some View {
-        Circle().fill(.orange).frame(width: 7, height: 7).help("Blocked: needs you")
+        Circle().fill(attention == .blocked ? Color.orange : Color.green).frame(width: 7, height: 7)
+            .help(attention == .blocked ? "Blocked: needs you" : "Done: you haven't looked yet")
     }
 }
 
@@ -242,12 +249,13 @@ private struct AttentionDot: View {
 struct StatusIcon: View {
     let status: AgentStatus?
     let isAgent: Bool
+    var attention: Attention? = nil
 
     var body: some View {
         Image(systemName: Self.symbol(status, isAgent: isAgent))
-            .foregroundStyle(Self.color(status))
+            .foregroundStyle(Self.color(status, attention: attention))
             .frame(width: 16)
-            .help(status?.label ?? "shell")
+            .help(attention == .done ? "done" : status?.label ?? "shell")
     }
 
     static func symbol(_ status: AgentStatus?, isAgent: Bool) -> String {
@@ -261,13 +269,22 @@ struct StatusIcon: View {
         }
     }
 
-    static func color(_ status: AgentStatus?) -> Color {
+    /// Idle is green only while the finished work is unseen; after that
+    /// it's quiet, so green keeps meaning "something new to look at".
+    static func color(_ status: AgentStatus?, attention: Attention? = nil) -> Color {
         switch status {
         case nil, .starting: .secondary
         case .working: .blue
         case .waiting: .orange
-        case .idle: .green
+        case .idle: attention == .done ? .green : .secondary
         case .exited: .gray
         }
+    }
+
+    /// The "status · age" text: colored when it wants you, else secondary.
+    static func labelStyle(_ status: AgentStatus, attention: Attention?) -> AnyShapeStyle {
+        if status == .waiting { return AnyShapeStyle(.orange) }
+        if attention == .done { return AnyShapeStyle(.green) }
+        return AnyShapeStyle(.secondary)
     }
 }

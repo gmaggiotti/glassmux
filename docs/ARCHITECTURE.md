@@ -136,10 +136,18 @@ glassmux report ─────────────────────�
   `$GLASSMUX_WORKSPACE`. Hooks are installed as `hook --agent <name>`.
   Renaming a workspace never renames its agents. An agent's name is its
   branch and worktree.
-- **Attention:** set on becoming *waiting* while the pane isn't visible
-  (other workspace, or hidden behind a zoom). Cleared when that pane is seen:
-  its workspace is selected and it's visible. `nextNeedingAttention()`
-  returns a (workspace, pane) for ⇧⌘U and notification clicks.
+- **Attention:** set on becoming *waiting* (shown as *blocked*), or on
+  finishing a turn (*working*/*waiting* → *idle*, shown as *done*), while
+  the pane isn't visible (other workspace, or hidden behind a zoom). A fresh
+  session's first *idle* doesn't set it. Cleared when that pane is seen: its
+  workspace is selected and it's visible. `StatusInfo.attention` says which
+  kind (`.blocked` or `.done`); only blocked counts toward the Dock badge
+  and gets the ring. `nextNeedingAttention()` returns a (workspace, pane)
+  for ⇧⌘U and notification clicks: blocked agents first, then done ones.
+- **Notifications from hooks:** only `notification_type`s that block the
+  agent (`permission_prompt`, `elicitation_dialog`, …) mean *waiting*.
+  Informational ones, above all `idle_prompt` (a finished agent untouched
+  for a minute), are logged without changing the status (`Hooks.swift`).
 - **Pane headers:** `PaneContainerView` carves a 24-pt `PaneHeaderBar`
   (SwiftUI in `NSHostingView`) from the top of each agent pane. It holds the
   status, action and branch, and an ⋯ menu that also opens on right-click.

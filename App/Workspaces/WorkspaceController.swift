@@ -120,7 +120,8 @@ final class WorkspaceController: NSViewController {
         for pane in ws.agentPanes {
             let agent = ws.agents[pane]!
             out[pane] = PaneHeaderInfo(
-                name: agent.name, status: agent.status.status,
+                name: agent.name, status: agent.status.status, label: agent.status.label,
+                attention: agent.status.attention,
                 detail: agent.status.detail,
                 age: RelativeAge.format(since: agent.status.since, now: now),
                 branch: agent.launch.workdir.branch,
@@ -143,7 +144,7 @@ final class WorkspaceController: NSViewController {
                 return SidebarModel.AgentRow(
                     workspace: ws.id, pane: pane, name: a.name,
                     status: a.status.status, detail: a.status.detail,
-                    age: age(a.status), needsAttention: a.status.needsAttention,
+                    age: age(a.status), label: a.status.label, attention: a.status.attention,
                     branch: a.launch.workdir.branch,
                     focused: list.selectedID == ws.id && ws.focused == pane,
                     resumes: a.resumeConversation != nil,
@@ -156,7 +157,7 @@ final class WorkspaceController: NSViewController {
                 status: ws.summaryStatus,
                 statusDetail: ws.status?.detail ?? "",
                 age: ws.status.map(age) ?? "",
-                needsAttention: ws.needsAttention,
+                attention: ws.attention,
                 agents: agents,
                 cost: workspaceCost(ws)
             )

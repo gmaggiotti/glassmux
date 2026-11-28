@@ -38,9 +38,13 @@ public struct Workspace: Identifiable, Equatable, Codable, Sendable {
         !zoomed || pane == focused
     }
 
-    /// Some agent here is waiting and hasn't been looked at.
-    public var needsAttention: Bool {
-        agents.values.contains { $0.status.needsAttention } || (status?.needsAttention ?? false)
+    /// Some agent here is blocked or finished, and hasn't been looked at.
+    public var needsAttention: Bool { attention != nil }
+
+    /// What the sidebar dot shows: blocked beats done.
+    public var attention: Attention? {
+        let all = (agents.values.map(\.status) + [status].compactMap { $0 }).compactMap(\.attention)
+        return all.contains(.blocked) ? .blocked : all.first
     }
 
     /// The most urgent status among its agents (and its own), for the sidebar.
@@ -89,8 +93,33 @@ public struct StatusInfo: Equatable, Codable, Sendable {
     public var since: Date
     /// When `detail` last changed (any event).
     public var updated: Date
-    /// Became waiting while not visible, and nobody has looked since.
+    /// Became blocked, or finished a turn, while not visible, and nobody
+    /// has looked since.
     public var needsAttention: Bool
+
+    /// Why it wants the user, if it does and they haven't looked yet.
+    public var attention: Attention? {
+        guard needsAttention else { return nil }
+        switch status {
+        case .waiting: return .blocked
+        case .idle: return .done
+        default: return nil
+        }
+    }
+
+    /// The word the UI shows: "done" until someone looks at a finished
+    /// agent, then "idle".
+    public var label: String {
+        attention == .done ? "done" : status.label
+    }
+}
+
+/// Why an agent wants the user.
+public enum Attention: Sendable, Equatable {
+    /// Can't go on until the user acts (a permission prompt, a question).
+    case blocked
+    /// Finished a turn the user hasn't looked at yet.
+    case done
 }
 
 extension AgentStatus {
@@ -278,38 +307,50 @@ public struct WorkspaceList: Equatable, Sendable {
     ) -> StatusInfo? {
         guard let newStatus = status ?? old?.status else { return nil }
         let changed = old?.status != newStatus
+        // Finished a turn: the agent was busy. Not a fresh session's first
+        // idle (SessionStart), which has nothing to show yet.
+        let finished = newStatus == .idle && (old?.status == .working || old?.status == .waiting)
+        let wantsUser = newStatus == .waiting || (changed ? finished : newStatus == .idle)
         return StatusInfo(
             status: newStatus,
             detail: detail.isEmpty ? (old?.detail ?? "") : detail,
             since: changed ? now : (old?.since ?? now),
             updated: now,
-            needsAttention: newStatus == .waiting && (changed ? !seen : (old?.needsAttention ?? false))
+            needsAttention: wantsUser && (changed ? !seen : (old?.needsAttention ?? false))
         )
     }
 
-    /// The next agent pane that needs attention after the current position
-    /// (wrapping), else any waiting agent pane that isn't focused.
+    /// The next blocked agent pane that needs attention after the current
+    /// position (wrapping), else any blocked agent pane that isn't focused,
+    /// else the next finished agent nobody has looked at.
     public func nextNeedingAttention() -> (workspace: WorkspaceID, pane: PaneID?)? {
         guard !workspaces.isEmpty else { return nil }
         let start = selectedIndex ?? 0
         let order = (0...workspaces.count).map { workspaces[(start + $0) % workspaces.count] }
         var candidates: [(WorkspaceID, PaneID?, Bool)] = []
+        var done: [(WorkspaceID, PaneID?)] = []
         for ws in order {
             for pane in ws.agentPanes {
                 let status = ws.agents[pane]!.status
+                if status.attention == .done { done.append((ws.id, pane)) }
                 guard status.status == .waiting else { continue }
                 candidates.append((ws.id, pane, status.needsAttention))
             }
-            if let status = ws.status, status.status == .waiting {
-                candidates.append((ws.id, nil, status.needsAttention))
+            if let status = ws.status {
+                if status.attention == .done { done.append((ws.id, nil)) }
+                if status.status == .waiting { candidates.append((ws.id, nil, status.needsAttention)) }
             }
         }
         let current = (selectedID, focusedPane)
-        let notCurrent = candidates.filter { !($0.0 == current.0 && ($0.1 == nil || $0.1 == current.1)) }
+        func isCurrent(_ ws: WorkspaceID, _ pane: PaneID?) -> Bool {
+            ws == current.0 && (pane == nil || pane == current.1)
+        }
+        let notCurrent = candidates.filter { !isCurrent($0.0, $0.1) }
         if let hit = notCurrent.first(where: \.2) ?? candidates.first(where: \.2) ?? notCurrent.first {
             return (hit.0, hit.1)
         }
-        return nil
+        // Nobody is blocked: next, finished work nobody has looked at.
+        return done.first { !isCurrent($0.0, $0.1) }
     }
 
     /// Everything visible in this workspace now counts as seen.

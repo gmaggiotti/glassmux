@@ -7,6 +7,8 @@ import SwiftUI
 struct PaneHeaderInfo: Equatable {
     var name: String
     var status: AgentStatus
+    var label: String
+    var attention: Attention?
     var detail: String
     var age: String
     var branch: String?
@@ -208,10 +210,10 @@ struct PaneHeaderBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            StatusIcon(status: info.status, isAgent: true)
+            StatusIcon(status: info.status, isAgent: true, attention: info.attention)
             Text(info.name).fontWeight(.semibold)
-            Text("\(info.status.label) · \(info.age)")
-                .foregroundStyle(info.status == .waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+            Text("\(info.label) · \(info.age)")
+                .foregroundStyle(StatusIcon.labelStyle(info.status, attention: info.attention))
             if !info.detail.isEmpty {
                 Text(info.detail)
                     .foregroundStyle(.secondary)

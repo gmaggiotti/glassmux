@@ -65,12 +65,15 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
   Starting an agent with an existing name resumes its branch and worktree.
 - **Live status.** Claude Code hooks report every step: *starting*,
   *working*, *blocked* (on a permission prompt or a question: the `waiting`
-  status in the CLI and socket), *idle* or *exited*. The sidebar shows the status, the
-  last action (`Bash: npm test`, `Edit: src/auth.ts`) and how long ago it
-  happened.
-- **Attention routing.** When an agent needs you, its pane gets a pulsing
-  ring, the sidebar and Dock show a badge, and macOS sends a notification.
-  Click the notification, or press ⇧⌘U, to jump straight to that pane.
+  status in the CLI and socket), *done* (finished a turn you haven't looked
+  at yet), *idle* or *exited*. The sidebar shows the status, the last action
+  (`Bash: npm test`, `Edit: src/auth.ts`) and how long ago it happened.
+- **Attention routing.** When an agent is blocked, its pane gets a pulsing
+  ring, the sidebar shows an orange dot, the Dock a badge, and macOS sends a
+  notification. When it finishes a turn while you're elsewhere, it gets a
+  green dot instead, quietly, until you look at it. Click the notification,
+  or press ⇧⌘U, to jump straight to the next blocked agent, then to finished
+  ones.
   The sidebar lists every agent under its workspace with its own status.
 - **A browser agents can drive.** ⇧⌘B (or the globe in the toolbar) opens a
   browser pane next to your terminals. Close it with its × button or ⌘W. Agents open their dev server in it, read the page, fill in forms
@@ -238,7 +241,7 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 | Action | Keys |
 | --- | --- |
 | New agent | ⇧⌘A |
-| Jump to next blocked agent | ⇧⌘U |
+| Jump to the next blocked agent, then to finished ones | ⇧⌘U |
 | New workspace | ⌘T |
 | Select workspace 1–9 | ⌘1 … ⌘9 |
 | Next / previous workspace | ⇧⌘] / ⇧⌘[ |
