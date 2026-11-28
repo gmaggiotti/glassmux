@@ -26,6 +26,7 @@ The retired Rust TUI is on the `rust-tui` branch, for reference only.
 | Build and launch | `make run` |
 | Release app / DMG | `make app` / `make dmg` |
 | Regenerate the placeholder icon | `make icon` |
+| Delete all build outputs | `make clean` |
 | Regenerate the Xcode project | `make project` |
 
 Before you say a change is done: `make test` passes and `make build`
@@ -39,7 +40,7 @@ shows **zero warnings**. Never leave the build red.
 - **The app:** launch the built binary directly and read its log output:
   ```bash
   make build
-  build/DerivedData/Build/Products/Debug/Glassmux.app/Contents/MacOS/Glassmux 2>&1 | grep glassmux:
+  build/DerivedData.noindex/Build/Products/Debug/Glassmux.app/Contents/MacOS/Glassmux 2>&1 | grep glassmux:
   ```
   Point `XDG_CONFIG_HOME` at a temp dir to try Ghostty configs without
   touching the user's own. Inspect the shell the app started with `ps` and
@@ -59,7 +60,7 @@ shows **zero warnings**. Never leave the build red.
   dir and socket, then drive it with the bundled CLI:
   ```bash
   export GLASSMUX_HOME=$(mktemp -d) GLASSMUX_SOCKET=$TMPDIR/gmx.sock   # socket paths max ~104 bytes
-  APP=build/DerivedData/Build/Products/Debug/Glassmux.app/Contents/MacOS
+  APP=build/DerivedData.noindex/Build/Products/Debug/Glassmux.app/Contents/MacOS
   $APP/Glassmux &
   echo '{"hook_event_name":"Notification","message":"needs you"}' | $APP/glassmux-cli hook --workspace NAME
   $APP/glassmux-cli report working "msg" --workspace NAME

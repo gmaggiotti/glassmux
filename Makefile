@@ -19,11 +19,12 @@ core:
 test:
 	swift test $(SWIFT_TEST_FLAGS)
 
-DERIVED := build/DerivedData
+# ".noindex" keeps Spotlight from listing every intermediate Glassmux.app.
+DERIVED := build/DerivedData.noindex
 APP := $(DERIVED)/Build/Products/Debug/Glassmux.app
 XCODEBUILD := xcodebuild -project glassmux.xcodeproj -scheme Glassmux -destination 'platform=macOS,arch=arm64' -derivedDataPath $(DERIVED)
 
-.PHONY: project build run app dmg icon
+.PHONY: project build run app dmg icon clean
 
 ## Generate glassmux.xcodeproj from project.yml.
 project:
@@ -60,3 +61,7 @@ dmg: app
 ## Regenerate the placeholder app icon.
 icon:
 	swift Scripts/make-icon.swift
+
+## Delete all build outputs (apps, DMG, Xcode's build folder).
+clean:
+	rm -rf build

@@ -129,6 +129,7 @@ make run         # generates the Xcode project, builds (Debug) and launches
 | `make app` | Optimized build to `build/release/Glassmux.app` |
 | `make dmg` | `make app`, then an unsigned DMG in `build/` |
 | `make test` | Unit tests (no Xcode needed) |
+| `make clean` | Delete all build outputs |
 
 Signing with a Developer ID and notarization are planned. Until then builds
 are ad-hoc signed, which is why Gatekeeper asks on first open.
@@ -175,7 +176,7 @@ The CLI ships inside the app at `Glassmux.app/Contents/MacOS/glassmux-cli`.
 Until the built-in installer lands, put it on your `PATH` yourself:
 
 ```bash
-ln -s "$PWD/build/DerivedData/Build/Products/Debug/Glassmux.app/Contents/MacOS/glassmux-cli" ~/.local/bin/glassmux
+ln -s "$PWD/build/DerivedData.noindex/Build/Products/Debug/Glassmux.app/Contents/MacOS/glassmux-cli" ~/.local/bin/glassmux
 ```
 
 Hooks don't need this: they call the bundled CLI by absolute path. Every terminal glassmux opens has `GLASSMUX=1`, `GLASSMUX_WORKSPACE` and
