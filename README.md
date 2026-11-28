@@ -5,8 +5,21 @@ Codex or any agent, side by side, each on its own git branch and worktree.
 glassmux shows what every agent is doing and taps you on the shoulder the
 moment one needs you.
 
-Built on [libghostty](https://ghostty.org) for GPU-rendered terminals that use
-your existing Ghostty config. MIT-licensed.
+- **Parallel agents, isolated by git.** One worktree and branch per agent
+  (`glassmux/<name>`), several per window in split panes. Agents never touch
+  each other's files or your checkout.
+- **Live status from Claude Code hooks.** Per-agent state (working, waiting,
+  idle) with the current tool call, plus a pane ring, Dock badge and macOS
+  notification on permission prompts.
+- **Session restore.** Workspaces, split layouts and working directories
+  persist across restarts, and Claude Code agents reattach to their
+  conversation via `claude --resume`.
+- **Non-destructive by default.** Closing an agent never discards uncommitted
+  changes or deletes its branch without an explicit choice.
+- **Native and fast.** Swift/AppKit with GPU rendering via
+  [libghostty](https://ghostty.org), configured by your existing Ghostty config.
+
+Free and open source (MIT).
 
 **[⬇ Download Glassmux for macOS](https://github.com/gmaggiotti/glassmux/releases/latest)**
 (DMG, macOS 14+ on Apple Silicon) · [install notes](#install)
