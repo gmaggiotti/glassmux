@@ -76,6 +76,12 @@ enum MainMenu {
         paneMenu.add(
             "Split Down", #selector(WorkspaceController.splitDown(_:)), key: "d",
             modifiers: [.command, .shift], icon: "rectangle.split.1x2", target: ws)
+        paneMenu.add(
+            "Open Browser", #selector(WorkspaceController.openBrowser(_:)), key: "b",
+            modifiers: [.command, .shift], icon: "globe", target: ws)
+        paneMenu.add(
+            "Focus Address Bar", #selector(WorkspaceController.focusAddressBar(_:)), key: "l",
+            icon: "character.cursor.ibeam", target: ws)
         paneMenu.addItem(.separator())
         paneMenu.add(
             "Zoom Pane", #selector(WorkspaceController.toggleZoom(_:)), key: "\r",

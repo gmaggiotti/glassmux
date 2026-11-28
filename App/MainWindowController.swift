@@ -123,6 +123,7 @@ extension NSToolbarItem.Identifier {
     static let splitRight = NSToolbarItem.Identifier("splitRight")
     static let splitDown = NSToolbarItem.Identifier("splitDown")
     static let zoomPane = NSToolbarItem.Identifier("zoomPane")
+    static let openBrowser = NSToolbarItem.Identifier("openBrowser")
     static let traceInspector = NSToolbarItem.Identifier("traceInspector")
 }
 
@@ -130,7 +131,8 @@ extension MainWindowController: NSToolbarDelegate {
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
         [
             .toggleSidebar, .sidebarTrackingSeparator,
-            .flexibleSpace, .newWorkspace, .splitRight, .splitDown, .zoomPane, .space, .appearance, .dictation,
+            .flexibleSpace, .newWorkspace, .splitRight, .splitDown, .zoomPane, .openBrowser, .space, .appearance,
+            .dictation,
             .traceInspector,
         ]
     }
@@ -172,6 +174,10 @@ extension MainWindowController: NSToolbarDelegate {
             return item(
                 "Zoom Pane", "Zoom the focused pane (⇧⌘↩)", "arrow.up.left.and.arrow.down.right.square",
                 workspaces, #selector(WorkspaceController.toggleZoom(_:)))
+        case .openBrowser:
+            return item(
+                "Browser", "Open a browser pane (⇧⌘B)", "globe",
+                workspaces, #selector(WorkspaceController.openBrowser(_:)))
         case .appearance:
             return item(
                 "Light/Dark", "Switch between light and dark", "circle.lefthalf.filled",
