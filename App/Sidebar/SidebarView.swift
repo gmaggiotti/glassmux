@@ -202,7 +202,7 @@ private struct AgentRowView: View {
                 Text(title ?? agent.name).fontWeight(.medium).lineLimit(1)
                 if agent.needsAttention { AttentionDot() }
                 Spacer(minLength: 4)
-                Text("\(agent.status.rawValue) · \(agent.age)")
+                Text("\(agent.status.label) · \(agent.age)")
                     .font(.caption)
                     .foregroundStyle(agent.status == .waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
             }
@@ -234,7 +234,7 @@ private struct AgentRowView: View {
 
 private struct AttentionDot: View {
     var body: some View {
-        Circle().fill(.orange).frame(width: 7, height: 7).help("Waiting for you")
+        Circle().fill(.orange).frame(width: 7, height: 7).help("Blocked: needs you")
     }
 }
 
@@ -247,7 +247,7 @@ struct StatusIcon: View {
         Image(systemName: Self.symbol(status, isAgent: isAgent))
             .foregroundStyle(Self.color(status))
             .frame(width: 16)
-            .help(status?.rawValue ?? "shell")
+            .help(status?.label ?? "shell")
     }
 
     static func symbol(_ status: AgentStatus?, isAgent: Bool) -> String {

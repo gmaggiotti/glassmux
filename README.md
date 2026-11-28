@@ -19,7 +19,7 @@ one needs you.
   terminals, where agents open their dev server, read the page, fill in forms
   and click through flows with `glassmux browser`, in a private session that
   never sees your logins and never takes your keyboard focus.
-- **Live status from Claude Code hooks.** Per-agent state (working, waiting,
+- **Live status from Claude Code hooks.** Per-agent state (working, blocked,
   idle) with the current tool call, plus a pane ring, Dock badge and macOS
   notification on permission prompts.
 - **Session restore.** Workspaces, split layouts and working directories
@@ -64,7 +64,8 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
   Parallel agents never touch each other's files or your own checkout.
   Starting an agent with an existing name resumes its branch and worktree.
 - **Live status.** Claude Code hooks report every step: *starting*,
-  *working*, *waiting*, *idle* or *exited*. The sidebar shows the status, the
+  *working*, *blocked* (on a permission prompt or a question: the `waiting`
+  status in the CLI and socket), *idle* or *exited*. The sidebar shows the status, the
   last action (`Bash: npm test`, `Edit: src/auth.ts`) and how long ago it
   happened.
 - **Attention routing.** When an agent needs you, its pane gets a pulsing
@@ -237,7 +238,7 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 | Action | Keys |
 | --- | --- |
 | New agent | ⇧⌘A |
-| Jump to next waiting agent | ⇧⌘U |
+| Jump to next blocked agent | ⇧⌘U |
 | New workspace | ⌘T |
 | Select workspace 1–9 | ⌘1 … ⌘9 |
 | Next / previous workspace | ⇧⌘] / ⇧⌘[ |
@@ -336,7 +337,7 @@ shows up as a change.
 | --- | --- |
 | `SessionStart`, `Stop` | idle |
 | `UserPromptSubmit`, `PreToolUse` | working |
-| `Notification` (permission prompt, question) | waiting |
+| `Notification` (permission prompt, question) | waiting (shown as *blocked*) |
 | `Notification` reminder that a finished agent awaits its next prompt (`idle_prompt`) | unchanged (logged only) |
 | `SessionEnd`, or the agent process exits | exited |
 

@@ -244,7 +244,7 @@ final class WorkspaceController: NSViewController {
         let title = ws.flatMap { panes[$0.focused]?.title ?? browsers[$0.focused]?.title } ?? ""
         window.title = title.isEmpty ? (ws?.name ?? "Glassmux") : title
         var subtitle = ws?.name ?? ""
-        if let ws, let agent = ws.agents[ws.focused] { subtitle += " · \(agent.name) \(agent.status.status.rawValue)" }
+        if let ws, let agent = ws.agents[ws.focused] { subtitle += " · \(agent.name) \(agent.status.status.label)" }
         if ws?.zoomed == true { subtitle += " · zoomed" }
         window.subtitle = subtitle
     }

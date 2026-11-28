@@ -57,6 +57,12 @@ struct HooksTests {
         #expect(notification(nil, "Claude is waiting for your input").logOnly)
     }
 
+    @Test func theUICallsWaitingBlocked() {
+        #expect(AgentStatus.waiting.label == "blocked")
+        #expect(AgentStatus.idle.label == "idle")
+        #expect(AgentStatus(parsing: "waiting") == .waiting)  // the CLI name is unchanged
+    }
+
     @Test func garbageInputNeverFails() {
         let u = Hooks.interpret(json: Data("not json".utf8))
         #expect(u == HookUpdate(status: nil, kind: "unknown", detail: ""))

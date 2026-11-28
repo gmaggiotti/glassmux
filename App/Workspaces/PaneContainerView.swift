@@ -210,7 +210,7 @@ struct PaneHeaderBar: View {
         HStack(spacing: 6) {
             StatusIcon(status: info.status, isAgent: true)
             Text(info.name).fontWeight(.semibold)
-            Text("\(info.status.rawValue) · \(info.age)")
+            Text("\(info.status.label) · \(info.age)")
                 .foregroundStyle(info.status == .waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
             if !info.detail.isEmpty {
                 Text(info.detail)
