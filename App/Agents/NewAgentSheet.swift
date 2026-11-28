@@ -180,8 +180,11 @@ struct NewAgentSheet: View {
                         .frame(minHeight: 90)
                         .overlay(RoundedRectangle(cornerRadius: 5).stroke(.separator))
                 }
+                .padding(.top, 6)
             }
-            .formStyle(.grouped)
+            // Not .grouped: that style scrolls and has no natural height, so
+            // inside an AppKit sheet it collapsed to nothing.
+            .formStyle(.columns)
 
             if let error = model.error {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
