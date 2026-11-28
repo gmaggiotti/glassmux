@@ -22,7 +22,8 @@ moment one needs you.
 Free and open source (MIT).
 
 **[⬇ Download Glassmux for macOS](https://github.com/gmaggiotti/glassmux/releases/latest)**
-(DMG, macOS 14+ on Apple Silicon) · [install notes](#install)
+(DMG, macOS 14+ on Apple Silicon) · [install notes](#install) ·
+[website](https://gmaggiotti.github.io/glassmux/)
 
 [![Latest release](https://img.shields.io/github/v/release/gmaggiotti/glassmux?label=download)](https://github.com/gmaggiotti/glassmux/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
