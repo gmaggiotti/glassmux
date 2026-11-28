@@ -145,7 +145,7 @@ notification works.
   `Contents/MacOS/glassmux-cli`, plus a menu item "Install command-line
   tool…" that symlinks it into `/usr/local/bin` or `~/.local/bin`):
   - `glassmux new <name> [-a agent] [-p prompt] [--no-worktree]`
-  - `glassmux ls [--json]`
+  - `glassmux ls [--json]` (done 2026-11-28, ahead of M7)
   - `glassmux send-keys <workspace> <text> [-e]`
   - `glassmux capture <workspace>` (only if libghostty can read screen text;
     if not, document the gap)
@@ -153,7 +153,7 @@ notification works.
   - `glassmux hook --workspace <name>` (reads the Claude Code hook JSON on
     stdin; **never fails and never prints**)
   - `glassmux kill <name> [--force] [--delete-branch]`
-  - `glassmux focus <name>`
+  - `glassmux focus <name>` (done 2026-11-28, ahead of M7)
 - If the app isn't running, `new` launches it (`open -a`) and waits for the
   socket.
 

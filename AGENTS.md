@@ -98,7 +98,7 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/Traces/TraceStore.swift` | One incremental `TraceReader` per Claude Code agent, refreshed on hooks and the 15 s timer, off the main thread. |
 | `App/Traces/TraceInspectorView.swift` | The trace inspector (⌥⌘I): totals, token breakdown, per-turn timeline. |
 | `Scripts/make-icon.swift` | Draws the placeholder app icon. |
-| `Sources/glassmux/main.swift` | The CLI (`report`, `hook`, `ping`). |
+| `Sources/glassmux/main.swift` | The CLI (`report`, `hook`, `ls`, `focus`, `ping`). |
 | `App/Terminal/GhosttyRuntime.swift` | The one `TerminalController`: user config, theme, rejected-line fallback. |
 | `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |
 | `App/Terminal/GlassmuxTerminalView.swift` | Subclass of the package's view, with input fixes (dictation). |

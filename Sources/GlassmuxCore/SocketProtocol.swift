@@ -6,7 +6,8 @@ import Foundation
 ///     ← {"v":1,"ok":true}
 ///
 /// `v` lets the format evolve: the app rejects versions it doesn't know with
-/// an error telling the user to update. M4 adds the remaining commands.
+/// an error telling the user to update. New fields are optional, so an
+/// older CLI still reads a newer app's responses.
 public enum SocketProtocol {
     public static let version = 1
 }
@@ -67,6 +68,10 @@ public enum Command: Equatable, Sendable {
     case report(workspace: String, status: AgentStatus, message: String?)
     /// Is the app there? (The CLI uses it to wait for startup.)
     case ping
+    /// `glassmux ls`: every workspace, its panes and their agents.
+    case list
+    /// `glassmux focus <name>`: bring a workspace or agent into view.
+    case focus(target: String)
 }
 
 public struct Request: Equatable, Sendable {
@@ -106,6 +111,10 @@ extension Request: Codable {
                 message: c.decodeIfPresent(String.self, forKey: .message))
         case "ping":
             command = .ping
+        case "ls":
+            command = .list
+        case "focus":
+            command = try .focus(target: c.decode(String.self, forKey: .workspace))
         default:
             throw DecodingError.dataCorruptedError(
                 forKey: .cmd, in: c, debugDescription: "unknown command \(cmd); is glassmux up to date?"
@@ -128,6 +137,11 @@ extension Request: Codable {
             try c.encodeIfPresent(message, forKey: .message)
         case .ping:
             try c.encode("ping", forKey: .cmd)
+        case .list:
+            try c.encode("ls", forKey: .cmd)
+        case let .focus(target):
+            try c.encode("focus", forKey: .cmd)
+            try c.encode(target, forKey: .workspace)
         }
     }
 }
@@ -136,11 +150,21 @@ public struct Response: Codable, Equatable, Sendable {
     public var v: Int
     public var ok: Bool
     public var error: String?
+    /// The answer to `ls`.
+    public var workspaces: [WorkspaceSummary]?
 
-    public static let ok = Response(v: SocketProtocol.version, ok: true, error: nil)
+    public init(v: Int = SocketProtocol.version, ok: Bool, error: String? = nil, workspaces: [WorkspaceSummary]? = nil)
+    {
+        self.v = v
+        self.ok = ok
+        self.error = error
+        self.workspaces = workspaces
+    }
+
+    public static let ok = Response(ok: true)
 
     public static func failure(_ message: String) -> Response {
-        Response(v: SocketProtocol.version, ok: false, error: message)
+        Response(ok: false, error: message)
     }
 }
 
@@ -149,9 +173,17 @@ public enum LineCodec {
     public static func encode(_ value: some Encodable) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
         var data = try encoder.encode(value)
         data.append(0x0A)
         return data
+    }
+
+    /// Decode one response line (the client side).
+    public static func decodeResponse(_ line: Data) throws -> Response {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(Response.self, from: line)
     }
 
     /// Decode one request line, turning any problem into a response the

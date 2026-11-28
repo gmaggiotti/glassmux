@@ -50,6 +50,13 @@ extension WorkspaceController {
         case let .report(target, status, message):
             record(target, kind: "report", detail: "\(status.rawValue)\(message.map { ": \($0)" } ?? "")")
             return apply(target, status: status, detail: message ?? "")
+        case .list:
+            return Response(ok: true, workspaces: list.summaries { panes[$0]?.workingDirectory })
+        case let .focus(target):
+            guard show(target: target) else { return .failure("no agent or workspace named \(target)") }
+            // Asked for explicitly, so it's fine to take focus from another app.
+            NSApp.activate()
+            return .ok
         }
     }
 
@@ -88,17 +95,19 @@ extension WorkspaceController {
     // MARK: - Navigation
 
     /// Bring an agent (or workspace) into view: select its workspace and
-    /// focus its pane.
-    func show(target name: String) {
+    /// focus its pane. Returns false when nothing has that name.
+    @discardableResult
+    func show(target name: String) -> Bool {
         if let (_, pane, _) = list.agent(named: name) {
             list.focus(pane: pane)
         } else if let ws = list.workspace(named: name) {
             list.select(id: ws.id)
         } else {
-            return
+            return false
         }
         view.window?.makeKeyAndOrderFront(nil)
         render()
+        return true
     }
 
     func focusAgent(workspace: WorkspaceID, pane: PaneID) {

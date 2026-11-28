@@ -3,7 +3,7 @@ import GlassmuxCore
 
 /// The `glassmux` command line: how agents, hooks and scripts talk to the
 /// running app over its socket (`GLASSMUX_SOCKET`, default
-/// ~/.glassmux/glassmux.sock). M4 adds new, ls, send-keys, kill and focus.
+/// ~/.glassmux/glassmux.sock). M4 adds new, send-keys and kill.
 
 let usage = """
     usage: glassmux <command> [options]
@@ -15,6 +15,8 @@ let usage = """
       hook --agent NAME
                          Claude Code hook: reads the event JSON on stdin.
                          Never fails and never prints, so it can't break the agent.
+      ls [--json]        list workspaces and their agents
+      focus NAME         show a workspace or agent and bring the app to the front
       ping               check that the app is running
     """
 
@@ -92,6 +94,27 @@ case "report":
 case "ping":
     let response = send(.ping)
     print(response.ok ? "glassmux is running" : (response.error ?? "error"))
+
+case "ls":
+    let json = args.contains("--json")
+    let response = send(.list)
+    guard response.ok, let workspaces = response.workspaces else {
+        fail(response.error ?? "the app didn't list its workspaces; is glassmux up to date?")
+    }
+    if json {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(workspaces) else { fail("could not encode the list") }
+        print(String(decoding: data, as: UTF8.self))
+    } else {
+        print(WorkspaceTable.render(workspaces))
+    }
+
+case "focus":
+    guard let name = args.first else { fail("focus which workspace or agent?\n\n\(usage)") }
+    let response = send(.focus(target: name))
+    if !response.ok { fail(response.error ?? "the app refused to focus \(name)") }
 
 case "-h", "--help", "help":
     print(usage)
