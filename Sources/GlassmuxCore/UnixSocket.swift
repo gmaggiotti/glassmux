@@ -110,7 +110,7 @@ public enum SocketClient {
         guard let line = reader.next() else {
             throw GlassmuxError("glassmux closed the connection without answering")
         }
-        return try JSONDecoder().decode(Response.self, from: line)
+        return try LineCodec.decodeResponse(line)
     }
 }
 

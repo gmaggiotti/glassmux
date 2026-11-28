@@ -29,6 +29,7 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `WorkspaceList.swift` | Workspaces, selection, focus rules for every action (split, close, move, swap, zoom). | `server.rs` (tab logic) |
 | `AppearanceMode.swift` | System / light / dark (default dark). | — |
 | `SocketProtocol.swift` | Versioned newline-delimited JSON: `Request`/`Command`, `Response`, `JSONValue`, `LineCodec`. | `protocol.rs` (new format) |
+| `WorkspaceSummary.swift` | What `ls` returns (`WorkspaceSummary`/`PaneSummary`/`AgentSummary`) and its text table. | (new) |
 | `UnixSocket.swift` | `SocketServer` (thread per connection, 0600, stale-socket recovery) and `SocketClient`. | `client.rs`/`server.rs` |
 | `EventStore.swift` | SQLite event log, same schema as Rust. | `store.rs` |
 | `InheritedEnvironment.swift` | Which inherited variables (a parent Claude Code session's markers) terminals must not get. | — |
@@ -99,7 +100,12 @@ glassmux report ─────────────────────�
   because all state lives there.
 - **Protocol:** one JSON object per line, `{"v":1,"cmd":...}`. Unknown
   versions, commands and statuses get an error that says what to do.
-  Commands today: `hook`, `report`, `ping`. M4 adds the rest.
+  Commands today: `hook`, `report`, `ping`, `ls` (answers with
+  `workspaces: [WorkspaceSummary]`, built by `WorkspaceList.summaries`;
+  pane `cwd` comes from libghostty) and `focus` (takes a workspace or
+  agent name in `workspace`, and activates the app). Dates are ISO 8601.
+  Response fields are optional and only ever added, so older CLIs keep
+  working. M4 adds the rest.
 - **CLI bundling:** `project.yml` builds the `glassmux-cli` tool target and
   copies it into the app's `Contents/MacOS` (Copy Files → Executables).
   Hooks reference that absolute path.

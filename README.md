@@ -258,11 +258,14 @@ Hooks don't need this: they call the bundled CLI by absolute path. Every termina
 glassmux report working "running the test suite"   # set this workspace's status
 glassmux report waiting "need a decision on the API shape"
 glassmux hook --workspace fix-login < event.json   # Claude Code hook (silent, never fails)
+glassmux ls                                        # workspaces, agents, statuses
+glassmux ls --json                                 # the same, for scripts (panes, cwd, branch)
+glassmux focus fix-login                           # show a workspace or agent
 glassmux ping                                      # is the app running?
 ```
 
 Any agent or script can report status this way, not just Claude Code.
-`new`, `ls`, `send-keys`, `capture`, `kill` and `focus` are coming next.
+`new`, `send-keys`, `capture` and `kill` are coming next.
 
 ### Protocol
 
@@ -272,7 +275,13 @@ mode 0600), versioned per request:
 ```json
 {"v":1,"cmd":"report","workspace":"fix-login","status":"waiting","message":"needs you"}
 {"v":1,"ok":true}
+{"v":1,"cmd":"ls"}
+{"v":1,"ok":true,"workspaces":[{"name":"web","selected":true,"status":"working","panes":[...]}]}
+{"v":1,"cmd":"focus","workspace":"fix-login"}
 ```
+
+Dates are ISO 8601. New fields are only ever added, so scripts can ignore
+what they don't know.
 
 ## How agent status works
 
@@ -353,7 +362,8 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [ ] Developer ID signing and notarization
 - [ ] In-app browser that agents can drive
 - [ ] Voice control: push-to-talk with local speech recognition, and talking to a specific agent ("socket-api, run the tests"). Plain dictation into the terminal already works.
-- [ ] Later: full CLI and socket API (`new`, `ls`, `send-keys`, `capture`, `kill`, `focus`)
+- [x] `glassmux ls` and `glassmux focus`
+- [ ] Later: the rest of the CLI and socket API (`new`, `send-keys`, `capture`, `kill`)
 
 ## Contributing
 
