@@ -130,7 +130,12 @@ always lands somewhere sensible after a close.
 → waiting (on a permission prompt) → idle in the sidebar, and the
 notification works.
 
-### M4: Socket API and CLI (agentic surface)
+### M4: Socket API and CLI (agentic surface): deferred to the end
+
+> **Decision (user, 2026-11-27):** build this last, after M6. M3 already
+> ships the socket and a hidden helper the Claude Code hooks call (`hook`,
+> `report`, `ping`), which live status needs. The user-facing commands below,
+> the PATH installer and `capture` wait until the end.
 - The app listens on `~/.glassmux/glassmux.sock` (override with
   `GLASSMUX_SOCKET`). Protocol: newline-delimited JSON request/response,
   versioned (`{"v":1,"cmd":...}`). Define it in GlassmuxCore with Codable

@@ -237,12 +237,12 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Attention routing: pulsing ring, sidebar and Dock badges, macOS notifications, jump to the waiting agent
 - [x] Several agents side by side in one workspace, with per-pane headers
 - [x] Safe close: never discards uncommitted work or deletes a branch without asking
-- [ ] Full CLI and socket API: `new`, `ls`, `send-keys`, `capture`, `kill`, `focus`
 - [ ] Session restore, signed `.app` and DMG
 - [ ] CI
 - [ ] Per-workspace LLM traces (prompts, tool calls, tokens, cost)
 - [ ] In-app browser that agents can drive
 - [ ] Voice control: push-to-talk with local speech recognition, and talking to a specific agent ("socket-api, run the tests"). Plain dictation into the terminal already works.
+- [ ] Later: full CLI and socket API (`new`, `ls`, `send-keys`, `capture`, `kill`, `focus`)
 
 ## Contributing
 
