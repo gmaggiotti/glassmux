@@ -236,7 +236,7 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [ ] CI
 - [ ] Per-workspace LLM traces (prompts, tool calls, tokens, cost)
 - [ ] In-app browser that agents can drive
-- [ ] Voice control
+- [ ] Voice control: push-to-talk with local speech recognition, and talking to a specific agent ("socket-api, run the tests"). Plain dictation into the terminal already works.
 
 ## Contributing
 
