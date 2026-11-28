@@ -24,7 +24,7 @@ DERIVED := build/DerivedData.noindex
 APP := $(DERIVED)/Build/Products/Debug/Glassmux.app
 XCODEBUILD := xcodebuild -project glassmux.xcodeproj -scheme Glassmux -destination 'platform=macOS,arch=arm64' -derivedDataPath $(DERIVED)
 
-.PHONY: project build run app dmg icon clean
+.PHONY: project build run app dmg icon clean release
 
 ## Generate glassmux.xcodeproj from project.yml.
 project:
@@ -65,3 +65,12 @@ icon:
 ## Delete all build outputs (apps, DMG, Xcode's build folder).
 clean:
 	rm -rf build
+
+## Publish a GitHub release for the current version: builds the DMG, writes
+## its checksum, and uploads both with that version's CHANGELOG section as
+## notes. Needs the GitHub CLI (brew install gh; gh auth login) and main pushed.
+release: dmg
+	cd build && shasum -a 256 Glassmux-$(VERSION).dmg > Glassmux-$(VERSION).dmg.sha256
+	awk '/^## $(VERSION) /{on=1; next} /^## /{on=0} on' CHANGELOG.md > build/release-notes.md
+	gh release create v$(VERSION) build/Glassmux-$(VERSION).dmg build/Glassmux-$(VERSION).dmg.sha256 \
+		--title "Glassmux $(VERSION)" --notes-file build/release-notes.md --target main

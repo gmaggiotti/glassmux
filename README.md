@@ -95,10 +95,17 @@ your existing Ghostty config. MIT-licensed.
 
 ## Install
 
-### From a DMG
+### Download
 
-Prebuilt downloads will come with signed releases. Until then, build the DMG
-yourself (about 30 seconds):
+**[Download Glassmux from GitHub Releases](https://github.com/gmaggiotti/glassmux/releases/latest)**
+(DMG, macOS 14+ on Apple Silicon). Release notes are in [CHANGELOG.md](CHANGELOG.md).
+
+The build isn't notarized yet: after dragging Glassmux to Applications,
+**right-click → Open → Open** the first time.
+
+### Build the DMG yourself
+
+Build it from source (about 30 seconds):
 
 ```bash
 git clone https://github.com/gmaggiotti/glassmux.git

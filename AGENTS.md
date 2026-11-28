@@ -27,6 +27,7 @@ The retired Rust TUI is on the `rust-tui` branch, for reference only.
 | Release app / DMG | `make app` / `make dmg` |
 | Regenerate the placeholder icon | `make icon` |
 | Delete all build outputs | `make clean` |
+| Publish a GitHub release (needs `gh`, main pushed) | `make release` |
 | Regenerate the Xcode project | `make project` |
 
 Before you say a change is done: `make test` passes and `make build`
