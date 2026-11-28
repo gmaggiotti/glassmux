@@ -30,6 +30,8 @@ final class WorkspaceController: NSViewController {
     private var ageTimer: Timer?
     var agentSheet: NSWindow?
     var socketServer: SocketServer?
+    /// What was last written to session.json (to skip identical saves).
+    var lastSavedSession: [SessionSnapshot.WorkspaceSnapshot]?
 
     /// The bundled CLI that hooks and agents call (Contents/MacOS/glassmux-cli).
     let cliPath = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/glassmux-cli").path
@@ -46,7 +48,10 @@ final class WorkspaceController: NSViewController {
         notifier.onOpen = { [weak self] name in self?.show(target: name) }
         // Ages in the sidebar ("working · 3m") need to tick.
         ageTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.renderSidebar() }
+            MainActor.assumeIsolated {
+                self?.renderSidebar()
+                self?.saveSession()
+            }
         }
         sidebar.onSelect = { [weak self] id in self?.selectWorkspace(id) }
         sidebar.onRename = { [weak self] id in self?.rename(id) }
@@ -58,6 +63,7 @@ final class WorkspaceController: NSViewController {
             case .reveal: self?.revealAgentWorktree(pane)
             case .copyBranch: self?.copyAgentBranch(pane)
             case .close: self?.closePanes([pane])
+            case .restart: self?.restartAgent(pane)
             }
         }
     }

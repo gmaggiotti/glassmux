@@ -242,6 +242,7 @@ struct PaneHeaderBar: View {
             Button("Copy Branch Name (\(branch))", systemImage: "doc.on.doc") { onAction(.copyBranch) }
         }
         Divider()
+        Button("Restart Agent", systemImage: "arrow.clockwise") { onAction(.restart) }
         Button("Close Agent…", systemImage: "xmark.square") { onAction(.close) }
     }
 }

@@ -428,6 +428,30 @@ public struct WorkspaceList: Equatable, Sendable {
         update(id) { $0.tree.setRatio(ratio, at: path) }
     }
 
+    /// An agent in `pane` is starting again (Restart Agent).
+    public mutating func markAgentStarting(_ pane: PaneID, now: Date = Date()) {
+        guard let ws = workspace(containing: pane), let agent = ws.agents[pane] else { return }
+        update(ws.id) {
+            $0.agents[pane]?.status = StatusInfo(status: .starting, detail: "starting \(agent.launch.agent)",
+                                                 since: now, updated: now, needsAttention: false)
+        }
+    }
+
+    // MARK: - Restoring (see Session.swift)
+
+    mutating func allocatePaneID() -> PaneID { newPaneID() }
+
+    mutating func appendRestored(
+        name: String, tree: SplitNode, focused: PaneID, zoomed: Bool, agents: [PaneID: PaneAgent]
+    ) -> WorkspaceID {
+        lastWorkspace += 1
+        var ws = Workspace(id: lastWorkspace, name: name, tree: tree, focused: focused)
+        ws.zoomed = zoomed
+        ws.agents = agents
+        workspaces.append(ws)
+        return ws.id
+    }
+
     // MARK: - Helpers
 
     private mutating func newPaneID() -> PaneID {

@@ -24,6 +24,8 @@ The retired Rust TUI is on the `rust-tui` branch, for reference only.
 | Core unit tests (no Xcode needed) | `make test` |
 | Build the app (Debug) | `make build` |
 | Build and launch | `make run` |
+| Release app / DMG | `make app` / `make dmg` |
+| Regenerate the placeholder icon | `make icon` |
 | Regenerate the Xcode project | `make project` |
 
 Before you say a change is done: `make test` passes and `make build`
@@ -86,6 +88,8 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/Agents/NewAgentSheet.swift` | The New Agent sheet (⇧⌘A) and its model. |
 | `App/Agents/WorkspaceController+Agents.swift` | Socket handling, agent launch, status → UI, notifications, safe close. |
 | `App/Agents/AgentNotifier.swift` | macOS notifications and click-to-focus. |
+| `App/Agents/WorkspaceController+Session.swift` | Save and restore the session; Restart Agent. |
+| `Scripts/make-icon.swift` | Draws the placeholder app icon. |
 | `Sources/glassmux/main.swift` | The CLI (`report`, `hook`, `ping`). |
 | `App/Terminal/GhosttyRuntime.swift` | The one `TerminalController`: user config, theme, rejected-line fallback. |
 | `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |

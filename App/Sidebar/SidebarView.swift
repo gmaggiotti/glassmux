@@ -43,7 +43,7 @@ final class SidebarModel {
         var focused: Bool
     }
 
-    enum AgentAction { case reveal, copyBranch, close }
+    enum AgentAction { case reveal, copyBranch, restart, close }
 
     enum Item: Hashable {
         case workspace(WorkspaceID)
@@ -128,6 +128,7 @@ struct SidebarView: View {
                 model.onAgentAction?(agent.pane, .copyBranch)
             }
         }
+        Button("Restart Agent", systemImage: "arrow.clockwise") { model.onAgentAction?(agent.pane, .restart) }
         Button("Close Agent…", systemImage: "xmark.square") { model.onAgentAction?(agent.pane, .close) }
     }
 }

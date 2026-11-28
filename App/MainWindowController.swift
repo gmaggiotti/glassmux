@@ -40,7 +40,6 @@ final class MainWindowController: NSWindowController {
         window.toolbarStyle = .unified
 
         workspaces.onEmpty = { [weak window] in window?.close() }
-        workspaces.newWorkspace(nil)
     }
 
     @available(*, unavailable)

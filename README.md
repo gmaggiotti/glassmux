@@ -48,6 +48,10 @@ your existing Ghostty config. MIT-licensed.
   ("3 files changed") and offers to keep the worktree.
 - **Scriptable.** A `glassmux` CLI and a Unix-socket JSON protocol let
   agents and scripts report status and drive the app.
+- **Picks up where you left off.** Quit and relaunch: workspaces, split
+  layouts, working folders and agents come back. Agents reopen as shells in
+  their worktrees, never restarted behind your back, and *Restart Agent* is
+  one click away.
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
 
@@ -90,7 +94,16 @@ your existing Ghostty config. MIT-licensed.
 
 ## Install
 
-Prebuilt, signed releases are planned. For now, build from source:
+### From a DMG
+
+1. Build it (prebuilt downloads come with signed releases): `make dmg`, which
+   writes `build/Glassmux-<version>.dmg`.
+2. Open the DMG and drag **Glassmux** to **Applications**.
+3. The app isn't notarized yet, so on first launch macOS refuses to open it
+   directly. **Right-click Glassmux → Open → Open** once; after that it
+   opens normally.
+
+### From source
 
 ```bash
 git clone https://github.com/gmaggiotti/glassmux.git
@@ -98,6 +111,16 @@ cd glassmux
 make bootstrap   # checks the toolchain
 make run         # generates the Xcode project, builds (Debug) and launches
 ```
+
+| Target | What it does |
+| --- | --- |
+| `make run` | Debug build, then launch |
+| `make app` | Optimized build to `build/release/Glassmux.app` |
+| `make dmg` | `make app`, then an unsigned DMG in `build/` |
+| `make test` | Unit tests (no Xcode needed) |
+
+Signing with a Developer ID and notarization are planned. Until then builds
+are ad-hoc signed, which is why Gatekeeper asks on first open.
 
 ## Quick start
 
@@ -214,7 +237,7 @@ worktree if it was kept. To clean up by hand:
 | What | Where |
 | --- | --- |
 | Terminal fonts, theme, keybindings | Ghostty config: `$XDG_CONFIG_HOME/ghostty/config[.ghostty]`, `~/.config/ghostty/…`, or `~/Library/Application Support/com.mitchellh.ghostty/…` |
-| glassmux state (worktrees, event log, socket) | `~/.glassmux`, or set `GLASSMUX_HOME` |
+| glassmux state (worktrees, event log, saved session, socket) | `~/.glassmux`, or set `GLASSMUX_HOME` |
 | Socket path | `GLASSMUX_SOCKET` |
 | Appearance | View → Appearance (System / Light / Dark; default Dark) |
 
@@ -237,7 +260,9 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Attention routing: pulsing ring, sidebar and Dock badges, macOS notifications, jump to the waiting agent
 - [x] Several agents side by side in one workspace, with per-pane headers
 - [x] Safe close: never discards uncommitted work or deletes a branch without asking
-- [ ] Session restore, signed `.app` and DMG
+- [x] Session restore: workspaces, splits, folders and agents come back after a restart
+- [x] Release `.app` and DMG (`make app`, `make dmg`), app icon
+- [ ] Developer ID signing and notarization
 - [ ] CI
 - [ ] Per-workspace LLM traces (prompts, tool calls, tokens, cost)
 - [ ] In-app browser that agents can drive

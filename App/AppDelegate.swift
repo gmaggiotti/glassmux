@@ -14,6 +14,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = MainMenu.make(workspaces: controller.workspaces)
         controller.showWindow(nil)
         windowController = controller
+        // Restore the last session, or start with one shell.
+        if !controller.workspaces.restoreSession() {
+            controller.workspaces.newWorkspace(nil)
+        }
         controller.workspaces.startSocketServer()
         NSApp.activate()
         if let issue = runtime.configIssue {
@@ -27,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_: Notification) {
+        windowController?.workspaces.saveSession()
         windowController?.workspaces.socketServer?.stop()
         TerminalFileStaging.removeAllFiles()
     }

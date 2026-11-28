@@ -31,6 +31,7 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `SocketProtocol.swift` | Versioned newline-delimited JSON: `Request`/`Command`, `Response`, `JSONValue`, `LineCodec`. | `protocol.rs` (new format) |
 | `UnixSocket.swift` | `SocketServer` (thread per connection, 0600, stale-socket recovery) and `SocketClient`. | `client.rs`/`server.rs` |
 | `EventStore.swift` | SQLite event log, same schema as Rust. | `store.rs` |
+| `Session.swift` | `SessionSnapshot` (versioned JSON) and `WorkspaceList.restore`, which renumbers pane ids. | — |
 | `RelativeAge.swift` | "now", "42s", "5m"… for the sidebar. | — |
 | `AgentWorkspace.swift` | Name validation, `prepare` (worktree + hooks + exclude), the agent's command line, safe `cleanup` (refuse when dirty unless forced; keep the branch unless asked). | `workspace.rs` |
 
@@ -148,6 +149,32 @@ glassmux report ─────────────────────�
 - **Claude Code trust prompt:** each new worktree is a new folder, so
   Claude asks to trust it once and mentions our hooks. glassmux doesn't
   bypass that prompt.
+
+## Session restore and packaging (M5)
+
+- **What's saved:** `SessionSnapshot` (in `~/.glassmux/session.json`) holds
+  each workspace's name, `SplitNode` tree (ratios included), focused pane,
+  zoom, every pane's last directory (OSC 7), and its agents (name,
+  `AgentLaunch`, last status). It's written on quit and every 15 s when it
+  changed (`WorkspaceController.saveSession`), so a crash loses little.
+- **Loading never blocks startup:** a missing, corrupt or newer-version file
+  is ignored, and the app opens a fresh shell instead.
+- **Restore:** `WorkspaceList.restore` renumbers pane ids (they're only
+  unique per run), keeps layouts, focus and zoom, and skips name clashes.
+  Agents come back as **exited**, because processes don't survive, and their
+  panes reopen as login shells in the worktree. If that folder is gone, the
+  pane opens in the repository (or home), with a note in the header.
+- **Restart Agent** (header ⋯ menu, sidebar): runs `AgentWorkspace.prepare`
+  again, which resumes the worktree and branch and reinstalls hooks with the
+  current helper path. Then it replaces the pane's terminal and starts the
+  agent **without** its original prompt, so finished work isn't redone. If
+  the agent is still running, it asks first.
+- **Packaging:** `make app` builds Release into `build/release/Glassmux.app`
+  (ad-hoc signed, hook helper in `Contents/MacOS`, icon from
+  `App/Assets.xcassets`). `make dmg` wraps it with an Applications link using
+  `hdiutil` (UDZO). The placeholder icon is drawn by
+  `Scripts/make-icon.swift` (`make icon`). Developer ID signing and
+  notarization are a later step.
 
 ## libghostty integration
 

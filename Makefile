@@ -23,7 +23,7 @@ DERIVED := build/DerivedData
 APP := $(DERIVED)/Build/Products/Debug/Glassmux.app
 XCODEBUILD := xcodebuild -project glassmux.xcodeproj -scheme Glassmux -destination 'platform=macOS,arch=arm64' -derivedDataPath $(DERIVED)
 
-.PHONY: project build run
+.PHONY: project build run app dmg icon
 
 ## Generate glassmux.xcodeproj from project.yml.
 project:
@@ -36,3 +36,27 @@ build: project
 ## Build and launch the app.
 run: build
 	open $(APP)
+
+RELEASE_APP := $(DERIVED)/Build/Products/Release/Glassmux.app
+VERSION := $(shell /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' App/Info.plist 2>/dev/null || echo 0.0.0)
+
+## Build an optimized Glassmux.app into build/release (ad-hoc signed).
+app: project
+	$(XCODEBUILD) -configuration Release build -quiet
+	rm -rf build/release && mkdir -p build/release
+	cp -R $(RELEASE_APP) build/release/
+	@echo "built build/release/Glassmux.app ($(VERSION))"
+
+## Package build/release/Glassmux.app as an unsigned DMG with an Applications link.
+dmg: app
+	rm -rf build/dmg && mkdir -p build/dmg
+	cp -R build/release/Glassmux.app build/dmg/
+	ln -s /Applications build/dmg/Applications
+	hdiutil create -volname "Glassmux $(VERSION)" -srcfolder build/dmg -ov -format UDZO \
+		build/Glassmux-$(VERSION).dmg -quiet
+	rm -rf build/dmg
+	@echo "built build/Glassmux-$(VERSION).dmg"
+
+## Regenerate the placeholder app icon.
+icon:
+	swift Scripts/make-icon.swift
