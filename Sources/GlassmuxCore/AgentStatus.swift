@@ -17,4 +17,10 @@ public enum AgentStatus: String, Codable, Sendable, CaseIterable {
             return nil
         }
     }
+
+    /// The word the UI shows. "waiting" stays the protocol and CLI name, but
+    /// "blocked" says what it means: the agent can't go on without you.
+    public var label: String {
+        self == .waiting ? "blocked" : rawValue
+    }
 }

@@ -50,7 +50,7 @@ extension WorkspaceController {
             let update = Hooks.interpret(json: payload.data)
             record(target, kind: update.kind, detail: update.detail)
             if let id = update.sessionID { list.setSessionID(id, forAgent: target) }
-            let response = apply(target, status: update.status, detail: update.detail)
+            let response = apply(target, status: update.status, detail: update.detail, logOnly: update.logOnly)
             if let agent = list.agent(named: target)?.agent {
                 if let path = update.transcriptPath { traces.noteTranscript(path, forAgent: target) }
                 traces.refresh(agent)
@@ -71,10 +71,11 @@ extension WorkspaceController {
         }
     }
 
-    private func apply(_ target: String, status: AgentStatus?, detail: String) -> Response {
+    private func apply(_ target: String, status: AgentStatus?, detail: String, logOnly: Bool = false) -> Response {
         guard list.isKnownTarget(target) else {
             return .failure("no agent or workspace named \(target)")
         }
+        if logOnly { return .ok }
         if let transition = list.report(target: target, status: status, detail: detail) {
             render()
             notifyIfUseful(transition)

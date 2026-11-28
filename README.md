@@ -19,7 +19,7 @@ one needs you.
   terminals, where agents open their dev server, read the page, fill in forms
   and click through flows with `glassmux browser`, in a private session that
   never sees your logins and never takes your keyboard focus.
-- **Live status from Claude Code hooks.** Per-agent state (working, waiting,
+- **Live status from Claude Code hooks.** Per-agent state (working, blocked,
   idle) with the current tool call, plus a pane ring, Dock badge and macOS
   notification on permission prompts.
 - **Session restore.** Workspaces, split layouts and working directories
@@ -64,12 +64,16 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
   Parallel agents never touch each other's files or your own checkout.
   Starting an agent with an existing name resumes its branch and worktree.
 - **Live status.** Claude Code hooks report every step: *starting*,
-  *working*, *waiting*, *idle* or *exited*. The sidebar shows the status, the
-  last action (`Bash: npm test`, `Edit: src/auth.ts`) and how long ago it
-  happened.
-- **Attention routing.** When an agent needs you, its pane gets a pulsing
-  ring, the sidebar and Dock show a badge, and macOS sends a notification.
-  Click the notification, or press ⇧⌘U, to jump straight to that pane.
+  *working*, *blocked* (on a permission prompt or a question: the `waiting`
+  status in the CLI and socket), *done* (finished a turn you haven't looked
+  at yet), *idle* or *exited*. The sidebar shows the status, the last action
+  (`Bash: npm test`, `Edit: src/auth.ts`) and how long ago it happened.
+- **Attention routing.** When an agent is blocked, its pane gets a pulsing
+  ring, the sidebar shows an orange dot, the Dock a badge, and macOS sends a
+  notification. When it finishes a turn while you're elsewhere, it gets a
+  green dot instead, quietly, until you look at it. Click the notification,
+  or press ⇧⌘U, to jump straight to the next blocked agent, then to finished
+  ones.
   The sidebar lists every agent under its workspace with its own status.
 - **A browser agents can drive.** ⇧⌘B (or the globe in the toolbar) opens a
   browser pane next to your terminals. Close it with its × button or ⌘W. Agents open their dev server in it, read the page, fill in forms
@@ -237,7 +241,7 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 | Action | Keys |
 | --- | --- |
 | New agent | ⇧⌘A |
-| Jump to next waiting agent | ⇧⌘U |
+| Jump to the next blocked agent, then to finished ones | ⇧⌘U |
 | New workspace | ⌘T |
 | Select workspace 1–9 | ⌘1 … ⌘9 |
 | Next / previous workspace | ⇧⌘] / ⇧⌘[ |
@@ -336,7 +340,8 @@ shows up as a change.
 | --- | --- |
 | `SessionStart`, `Stop` | idle |
 | `UserPromptSubmit`, `PreToolUse` | working |
-| `Notification` (permission prompt, question) | waiting |
+| `Notification` (permission prompt, question) | waiting (shown as *blocked*) |
+| `Notification` reminder that a finished agent awaits its next prompt (`idle_prompt`) | unchanged (logged only) |
 | `SessionEnd`, or the agent process exits | exited |
 
 ## Worktrees

@@ -75,7 +75,7 @@ extension WorkspaceController {
             let alert = NSAlert()
             alert.messageText = "\(agent.resumeConversation == nil ? "Restart" : "Resume") “\(agent.name)”?"
             alert.informativeText =
-                "It's still \(agent.status.status.rawValue). Restarting ends what's running in its pane."
+                "It's still \(agent.status.status.label). Restarting ends what's running in its pane."
             alert.addButton(withTitle: agent.resumeConversation == nil ? "Restart" : "Resume")
             alert.addButton(withTitle: "Cancel")
             alert.beginSheetModal(for: window) { [weak self] response in

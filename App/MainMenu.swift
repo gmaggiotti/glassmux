@@ -149,7 +149,7 @@ enum MainMenu {
             "Previous Workspace", #selector(WorkspaceController.selectPreviousWorkspace(_:)), key: "{",
             icon: "chevron.left.square", target: ws)
         windowMenu.add(
-            "Jump to Waiting Agent", #selector(WorkspaceController.jumpToWaitingAgent(_:)), key: "u",
+            "Jump to Agent Needing You", #selector(WorkspaceController.jumpToWaitingAgent(_:)), key: "u",
             modifiers: [.command, .shift], icon: "exclamationmark.bubble", target: ws)
         windowMenu.addItem(.separator())
         for n in 1...9 {

@@ -4,6 +4,14 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+- A finished agent no longer turns orange after a minute: Claude Code's
+  "waiting for your input" reminder (`idle_prompt`) is logged but doesn't
+  count as blocked. Only permission prompts and questions do.
+- The UI calls the `waiting` status *blocked*, which says what it means.
+  The CLI and socket keep the name `waiting`.
+- An agent that finishes a turn while you're elsewhere shows as *done*,
+  with a green dot, until you look at it; then it's *idle*, in gray. ⇧⌘U
+  visits blocked agents first, then done ones.
 - In-app browser (⇧⌘B, or the globe in the toolbar): a browser pane next to
   your terminals, with back, forward, reload, an address bar (⌘L) and a close
   button. Each pane uses its own private, throwaway session (no Safari
