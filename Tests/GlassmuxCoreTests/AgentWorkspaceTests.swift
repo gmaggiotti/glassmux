@@ -65,6 +65,27 @@ struct AgentWorkspaceTests {
                 "uncommitted work is still there")
     }
 
+    @Test func prepareFromInsideAnotherAgentsWorktreeUsesTheMainRepo() throws {
+        let tmp = try TempDir()
+        let repo = try makeRepo(in: tmp)
+        let first = try AgentWorkspace.prepare(name: "agent-1", agent: "claude", from: repo, worktree: true,
+                                               paths: tmp.paths, cli: "g")
+        // Started from agent-1's pane: still the main repo's worktree folder,
+        // branched from the main checkout's HEAD, not from glassmux/agent-1.
+        try "x\n".write(to: first.dir.appendingPathComponent("only-in-agent-1"), atomically: true, encoding: .utf8)
+        try git(first.dir, "add", "only-in-agent-1")
+        try git(first.dir, "commit", "-q", "-m", "agent-1 work")
+        let second = try AgentWorkspace.prepare(name: "agent-2", agent: "claude", from: first.dir, worktree: true,
+                                                paths: tmp.paths, cli: "g")
+        #expect(second.dir.path == tmp.paths.worktrees.appendingPathComponent("repo/agent-2").path)
+        #expect(second.repo?.path == repo.path)
+        #expect(!FileManager.default.fileExists(atPath: second.dir.appendingPathComponent("only-in-agent-1").path))
+        // And again (e.g. a retry): resumes instead of failing.
+        let again = try AgentWorkspace.prepare(name: "agent-2", agent: "claude", from: first.dir, worktree: true,
+                                               paths: tmp.paths, cli: "g")
+        #expect(again == second)
+    }
+
     @Test func prepareRefusesAForeignDirectoryInTheWay() throws {
         let tmp = try TempDir()
         let repo = try makeRepo(in: tmp)

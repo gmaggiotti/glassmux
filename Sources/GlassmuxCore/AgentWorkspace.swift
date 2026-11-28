@@ -62,7 +62,9 @@ public enum AgentWorkspace {
     ) throws -> Prepared {
         try validateName(name)
         var prepared = Prepared(dir: from)
-        if worktree, let repo = Git.repoRoot(from) {
+        // From inside another agent's worktree, still branch off the main
+        // checkout: worktrees are named after the real repository.
+        if worktree, let repo = Git.mainRepoRoot(from) {
             let dest = paths.worktrees
                 .appendingPathComponent(repo.lastPathComponent, isDirectory: true)
                 .appendingPathComponent(name, isDirectory: true)

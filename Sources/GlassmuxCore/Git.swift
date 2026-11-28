@@ -80,6 +80,17 @@ public enum Git {
         try run(repo, ["branch", "-D", branch])
     }
 
+    /// The main checkout of the repository containing `dir`, even when `dir`
+    /// is inside one of its linked worktrees (such as another agent's).
+    /// Falls back to the toplevel for layouts without a `.git` directory.
+    public static func mainRepoRoot(_ dir: URL) -> URL? {
+        guard let common = commonDir(dir) else { return nil }
+        if common.lastPathComponent == ".git" {
+            return common.deletingLastPathComponent().standardizedFileURL
+        }
+        return repoRoot(dir)
+    }
+
     /// Branch checked out in `dir`, or nil (detached HEAD, not a repo).
     public static func currentBranch(_ dir: URL) -> String? {
         guard let name = try? run(dir, ["symbolic-ref", "--short", "-q", "HEAD"]), !name.isEmpty else { return nil }

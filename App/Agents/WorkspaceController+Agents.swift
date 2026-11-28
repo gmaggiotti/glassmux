@@ -118,7 +118,15 @@ extension WorkspaceController {
     @objc func newAgent(_: Any?) {
         guard let window = view.window, agentSheet == nil else { return }
         let taken = Set(list.workspaces.flatMap { ws in [ws.name] + ws.agents.values.map(\.name) })
-        let model = NewAgentModel(directory: URL(fileURLWithPath: currentDirectory), takenNames: taken,
+        // From an agent's pane, offer the real repository rather than that
+        // agent's worktree.
+        var directory = URL(fileURLWithPath: currentDirectory)
+        if directory.standardizedFileURL.path.hasPrefix(paths.worktrees.standardizedFileURL.path + "/"),
+           let main = Git.mainRepoRoot(directory)
+        {
+            directory = main
+        }
+        let model = NewAgentModel(directory: directory, takenNames: taken,
                                   worktreesDir: paths.worktrees, canSplit: list.selected != nil)
         let sheet = NSWindow(contentViewController: NSHostingController(rootView: NewAgentSheet(model: model)))
         model.onCancel = { [weak self] in self?.dismissAgentSheet() }

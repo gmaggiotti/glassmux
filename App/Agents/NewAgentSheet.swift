@@ -68,7 +68,7 @@ final class NewAgentModel {
     }
 
     private func refreshRepo() {
-        repoRoot = Git.repoRoot(directory)
+        repoRoot = Git.mainRepoRoot(directory)
         repoBranch = repoRoot.flatMap { Git.currentBranch($0) }
     }
 
