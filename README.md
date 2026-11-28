@@ -11,11 +11,16 @@ a git worktree per agent, and a CLI so agents can drive the app.
 > **Status: early.** The app is being rebuilt from the original Rust TUI
 > (kept on the [`rust-tui`](../../tree/rust-tui) branch) following
 > [docs/MAC_APP_PLAN.md](docs/MAC_APP_PLAN.md). Today it opens one window
-> with one terminal. The rest is listed under Roadmap below.
+> with a sidebar of workspaces, each a tree of split terminals. Agent
+> workspaces and the CLI come next (see Roadmap).
 
 ## What works today
 
-- One window running your login shell in `$HOME`, rendered by libghostty.
+- **Workspaces** in a native sidebar (resizable, ⌘B to hide), each a tree
+  of **split panes**. New panes open in the focused pane's directory.
+  Unfocused panes are dimmed, dividers can be dragged (double-click one to
+  even it out), and a pane can be zoomed to fill the workspace.
+- Your login shell, rendered by libghostty.
 - Your Ghostty config: `~/.config/ghostty/config[.ghostty]` or
   `~/Library/Application Support/com.mitchellh.ghostty/config[.ghostty]`,
   including `theme = …` (single or `light:…,dark:…`). Lines the embedded
@@ -32,6 +37,29 @@ a git worktree per agent, and a CLI so agents can drive the app.
 - Full screen: View → Enter Full Screen (Ctrl-Cmd-F).
 - vim, htop and other full-screen programs (`TERM=xterm-ghostty`, with the
   terminfo bundled).
+
+## Shortcuts
+
+| Action | Keys |
+| --- | --- |
+| New workspace | ⌘T |
+| Select workspace 1–9 | ⌘1 … ⌘9 |
+| Next / previous workspace | ⇧⌘] / ⇧⌘[ |
+| Toggle sidebar | ⌘B |
+| Split right / down | ⌘D / ⇧⌘D |
+| Move focus | ⌥⌘ ← → ↑ ↓ |
+| Focus pane 1–9 | ⌃⌘1 … ⌃⌘9 |
+| Swap with neighbor | ⌥⇧⌘ ← → ↑ ↓ |
+| Move divider (hold to repeat) | ⌃⌘ ← → ↑ ↓ |
+| Equalize panes | ⌃⌘= |
+| Zoom pane | ⇧⌘↩ |
+| Close pane (the last one closes the workspace) | ⌘W |
+| Close workspace | ⇧⌘W |
+| Full screen | ⌃⌘F |
+
+Ctrl combinations without ⌘ always go to the program in the terminal.
+Everything is also in the menus (File, Pane, Window, View), and the main
+actions are toolbar buttons too.
 
 ## Build from source
 
@@ -55,8 +83,7 @@ From [docs/MAC_APP_PLAN.md](docs/MAC_APP_PLAN.md):
 
 1. ✅ **M0** Toolchain, and core worktree/hook logic ported from Rust.
 2. ✅ **M1** A window with one real terminal.
-3. **M2** Sidebar of workspaces, tabs and splits with Cmd shortcuts
-   (Cmd-T, Cmd-D, Cmd-Shift-D, Cmd-Opt-arrows, Cmd-W, Cmd-B…).
+3. ✅ **M2** Sidebar of workspaces and split panes with Cmd shortcuts.
 4. **M3** Agent workspaces: a git worktree per agent on `glassmux/<name>`,
    Claude Code hooks, a working/waiting/idle status in the sidebar, and
    notifications when an agent needs you.

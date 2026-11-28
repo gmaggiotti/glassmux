@@ -5,6 +5,9 @@ public enum AppearanceMode: String, CaseIterable, Sendable {
     case light
     case dark
 
+    /// Used until the user picks something: glassmux starts dark.
+    public static let `default`: AppearanceMode = .dark
+
     /// The one-click toggle: flip whatever is showing now. From `system`
     /// that means pinning the opposite of what the system shows.
     public func toggled(currentlyDark: Bool) -> AppearanceMode {

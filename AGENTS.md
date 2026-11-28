@@ -61,10 +61,13 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | --- | --- |
 | `project.yml` | XcodeGen spec for the app. Edit this, never the generated `.xcodeproj`. |
 | `Package.swift` | SwiftPM: `GlassmuxCore` (+ the CLI from M4). |
-| `Sources/GlassmuxCore/` | Everything that doesn't need AppKit: paths, git worktrees, Claude Code hooks, agent workspaces, Ghostty config parsing. |
+| `Sources/GlassmuxCore/` | Everything that doesn't need AppKit: split tree and workspace/focus rules, paths, git worktrees, Claude Code hooks, agent workspaces, Ghostty config parsing. |
 | `App/AppDelegate.swift`, `App/MainMenu.swift` | App lifecycle and menu bar. |
 | `App/AppearanceController.swift` | Light/dark/system appearance, persisted. |
-| `App/MainWindowController.swift` | The window, its toolbar, and its content. |
+| `App/MainWindowController.swift` | The window: native sidebar split, toolbar. |
+| `App/Workspaces/WorkspaceController.swift` | Owns `WorkspaceList`, panes and containers; every workspace/pane action; `render()`. |
+| `App/Workspaces/PaneContainerView.swift` | Lays out one workspace's panes, dividers (drag), dim overlays. |
+| `App/Sidebar/SidebarView.swift` | SwiftUI sidebar and its `SidebarModel`. |
 | `App/Terminal/GhosttyRuntime.swift` | The one `TerminalController`: user config, theme, rejected-line fallback. |
 | `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |
 | `App/Terminal/GlassmuxTerminalView.swift` | Subclass of the package's view, with input fixes (dictation). |
@@ -72,7 +75,10 @@ Never touch the user's real `~/.glassmux` while testing. Use
 ## Conventions
 
 - **Keep logic out of the app target.** If it can be tested without
-  AppKit, it belongs in `GlassmuxCore` with tests.
+  AppKit, it belongs in `GlassmuxCore` with tests. Pane and focus behavior
+  belongs in `WorkspaceList`/`SplitNode`. The app only renders it.
+- **Don't re-parent terminal views.** Change frames instead (see
+  ARCHITECTURE.md → Windows, workspaces and panes).
 - **Every UI action should also be scriptable.** When you add a shortcut
   that does something, plan the matching socket command and CLI subcommand
   (M4).

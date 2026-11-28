@@ -122,13 +122,32 @@ public struct GhosttyUserConfig: Equatable, Sendable {
     /// libghostty-spm doesn't implement (`toggle_fullscreen`, `quit`,
     /// `close_surface` …), and the terminal view swallows any bound key
     /// before the menu bar sees it. Unbinding hands them back to AppKit.
-    /// These lines come after the user's, so they win. Add M2's shortcuts
-    /// here as they land.
-    public static let reservedKeys = [
-        "super+ctrl+f", // View → Enter Full Screen
-        "super+q", // Quit
-        "super+w", // Close
-    ]
+    /// These lines come after the user's, so they win. Every menu shortcut
+    /// must be listed here.
+    public static let reservedKeys: [String] = {
+        let arrows = ["arrow_left", "arrow_right", "arrow_up", "arrow_down"]
+        let digits = (1 ... 9).map { "digit_\($0)" }
+        return [
+            "super+ctrl+f", // Enter Full Screen
+            "super+q", // Quit
+            "super+w", // Close Pane
+            "super+shift+w", // Close Workspace
+            "super+ctrl+w", // Close Window
+            "super+t", // New Workspace
+            "super+b", // Toggle Sidebar
+            "super+d", // Split Right
+            "super+shift+d", // Split Down
+            "super+shift+enter", // Zoom Pane
+            "super+ctrl+equal", // Equalize Panes
+            "super+shift+bracket_left", // Previous Workspace
+            "super+shift+bracket_right", // Next Workspace
+        ]
+            + digits.map { "super+\($0)" } // Select Workspace N
+            + digits.map { "super+ctrl+\($0)" } // Focus Pane N
+            + arrows.map { "super+alt+\($0)" } // Focus Pane <dir>
+            + arrows.map { "super+alt+shift+\($0)" } // Swap Pane <dir>
+            + arrows.map { "super+ctrl+\($0)" } // Resize Pane <dir>
+    }()
 
     /// A problem libghostty reported, mapped back to the user's file.
     public struct Diagnostic: Equatable, Sendable {

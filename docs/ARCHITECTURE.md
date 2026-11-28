@@ -12,7 +12,7 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `Sources/GlassmuxCore/` | Pure Swift, no AppKit. Tested with `make test`. |
 | `Tests/GlassmuxCoreTests/` | Swift Testing unit tests. Git tests use real repos in temp dirs. |
 | `project.yml` | XcodeGen spec for the `Glassmux` app target (`make project` → `glassmux.xcodeproj`, gitignored). |
-| `App/` | The AppKit app: `AppDelegate`, `MainMenu`, `MainWindowController`, `Terminal/` (`GhosttyRuntime`, `TerminalPane`). |
+| `App/` | The AppKit app: `AppDelegate`, `MainMenu`, `MainWindowController`, `Workspaces/`, `Sidebar/`, `Terminal/`. |
 | `Scripts/bootstrap.sh` | Toolchain check behind `make bootstrap`. |
 
 ### GlassmuxCore today
@@ -24,6 +24,9 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `Git.swift` | Worktree add (resume an existing branch, prune first), remove, delete branch, `info/exclude` in the common dir, dirty summary. | `git.rs` |
 | `Hooks.swift` | Claude Code hook payload → `HookUpdate`; merge glassmux hooks into `.claude/settings.local.json` without clobbering the user's hooks. | `hooks.rs` |
 | `GhosttyUserConfig.swift` | Find the user's Ghostty config files, pull out `theme`, pin relative includes, map libghostty diagnostics back to file:line. | — |
+| `SplitTree.swift` | `SplitNode`: split, remove (with the focus target), layout with gaps, dividers by path, ratios, keyboard nudge, equalize, swap, `neighbor(of:_:in:)`. | `layout.rs` |
+| `WorkspaceList.swift` | Workspaces, selection, focus rules for every action (split, close, move, swap, zoom). | `server.rs` (tab logic) |
+| `AppearanceMode.swift` | System / light / dark (default dark). | — |
 | `AgentWorkspace.swift` | Name validation, `prepare` (worktree + hooks + exclude), the agent's command line, safe `cleanup` (refuse when dirty unless forced; keep the branch unless asked). | `workspace.rs` |
 
 Differences from the Rust code, all deliberate:
@@ -32,6 +35,39 @@ Differences from the Rust code, all deliberate:
 - `prepare` validates the name itself instead of relying on its caller.
 - The default socket is `~/.glassmux/glassmux.sock` (the plan's name), not
   `server.sock`.
+
+## Windows, workspaces and panes (M2)
+
+```
+MainWindowController (NSWindow, full-size content, unified toolbar)
+└─ NSSplitViewController
+   ├─ sidebar item: NSHostingController(SidebarView)   ← SidebarModel (@Observable)
+   └─ content: WorkspaceController (NSViewController)
+      └─ one PaneContainerView per workspace (only the selected one shown)
+         ├─ GlassmuxTerminalView per pane (all siblings, frames from SplitNode.layout)
+         ├─ DimView per pane (veils unfocused panes)
+         └─ DividerView per split (drag / double-click)
+```
+
+- **The model is the truth.** Every action mutates `WorkspaceList`
+  (GlassmuxCore, unit-tested), then `WorkspaceController.render()` mirrors
+  it: visibility, frames, dims, first responder, sidebar rows, window title.
+- **Terminals are never re-parented.** All panes of a workspace are direct
+  subviews of its container, and splitting or closing only changes frames.
+  Hidden panes (other workspaces, or behind a zoom) get
+  `setSurfaceVisible(false)`: no rendering, but the shell and scrollback live on.
+- **Closing a pane:** `view.delegate = nil; view.controller = nil` (the
+  package's public teardown, which ends the shell), then remove the view. A
+  shell that exits on its own arrives as `terminalDidClose` and takes the
+  same path. Focus goes to the pane that was next to the closed one
+  (`SplitNode.removing`).
+- **Focus by click:** `TerminalSurfaceFocusDelegate.terminalDidChangeFocus(true)`
+  updates the model.
+- **Dimming:** an overlay in the terminal background color at 40% opacity
+  (like Ghostty's `unfocused-split-opacity`), re-read on light/dark changes.
+- **Menu targets:** workspace actions target the `WorkspaceController`
+  directly (not the responder chain), so they work whether focus is in a
+  terminal or the sidebar.
 
 ## libghostty integration
 

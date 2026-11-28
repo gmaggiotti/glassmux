@@ -9,9 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // AppKit insert a second one.
         UserDefaults.standard.set(false, forKey: "NSFullScreenMenuItemEverywhere")
         AppearanceController.shared.apply()
-        NSApp.mainMenu = MainMenu.make()
         let runtime = GhosttyRuntime.make()
         let controller = MainWindowController(runtime: runtime)
+        NSApp.mainMenu = MainMenu.make(workspaces: controller.workspaces)
         controller.showWindow(nil)
         windowController = controller
         NSApp.activate()

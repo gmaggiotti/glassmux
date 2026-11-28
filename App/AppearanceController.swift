@@ -11,7 +11,7 @@ final class AppearanceController: NSObject {
     private(set) var mode: AppearanceMode
 
     override private init() {
-        mode = UserDefaults.standard.string(forKey: Self.defaultsKey).flatMap(AppearanceMode.init) ?? .system
+        mode = UserDefaults.standard.string(forKey: Self.defaultsKey).flatMap(AppearanceMode.init) ?? .default
         super.init()
     }
 

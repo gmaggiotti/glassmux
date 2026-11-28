@@ -1,30 +1,46 @@
 import AppKit
 import GhosttyTerminal
+import SwiftUI
 
 @MainActor
 final class MainWindowController: NSWindowController {
-    private let runtime: GhosttyRuntime
-    private var pane: TerminalPane?
+    let workspaces: WorkspaceController
+    private let splitController = NSSplitViewController()
 
     init(runtime: GhosttyRuntime) {
-        self.runtime = runtime
+        workspaces = WorkspaceController(runtime: runtime)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 960, height: 600),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            contentRect: NSRect(x: 0, y: 0, width: 1200, height: 760),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         window.title = "Glassmux"
-        window.contentMinSize = NSSize(width: 400, height: 240)
-        window.setFrameAutosaveName("GlassmuxMainWindow")
+        window.contentMinSize = NSSize(width: 480, height: 280)
         super.init(window: window)
+
+        // Native sidebar: resizable, collapsible (Cmd-B), translucent.
+        let sidebarHost = NSHostingController(rootView: SidebarView(model: workspaces.sidebar))
+        let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebarHost)
+        sidebarItem.minimumThickness = 170
+        sidebarItem.maximumThickness = 420
+        sidebarItem.canCollapse = true
+        let contentItem = NSSplitViewItem(viewController: ContentViewController(child: workspaces))
+        splitController.addSplitViewItem(sidebarItem)
+        splitController.addSplitViewItem(contentItem)
+        splitController.splitView.autosaveName = "GlassmuxSidebar"
+        window.contentViewController = splitController
+        window.setContentSize(NSSize(width: 1200, height: 760))
+        window.setFrameAutosaveName("GlassmuxMainWindow")
+
         let toolbar = NSToolbar(identifier: "GlassmuxMainToolbar")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
         window.toolbar = toolbar
         window.toolbarStyle = .unified
-        if window.frame.width < 400 { window.center() }
-        installPane()
+
+        workspaces.onEmpty = { [weak window] in window?.close() }
+        workspaces.newWorkspace(nil)
     }
 
     @available(*, unavailable)
@@ -34,21 +50,7 @@ final class MainWindowController: NSWindowController {
 
     override func showWindow(_ sender: Any?) {
         super.showWindow(sender)
-        pane?.focus()
-    }
-
-    private func installPane() {
-        guard let window else { return }
-        let pane = TerminalPane(controller: runtime.controller, workingDirectory: NSHomeDirectory())
-        pane.onTitleChange = { [weak window] title in
-            window?.title = title.isEmpty ? "Glassmux" : title
-        }
-        pane.onClose = { [weak window] in
-            window?.close()
-        }
-        let container = TerminalContainerView(terminal: pane.view)
-        window.contentView = container
-        self.pane = pane
+        workspaces.render()
     }
 
     func presentConfigIssue(_ message: String) {
@@ -57,7 +59,44 @@ final class MainWindowController: NSWindowController {
         alert.messageText = "Ghostty configuration"
         alert.informativeText = message
         alert.alertStyle = .warning
-        alert.beginSheetModal(for: window) { [weak self] _ in self?.pane?.focus() }
+        alert.beginSheetModal(for: window) { [weak self] _ in self?.workspaces.render() }
+    }
+
+    /// Same as Edit → Start Dictation, which NSApplication handles, but
+    /// first make sure the terminal has focus so the text lands there.
+    @objc func dictate(_ sender: Any?) {
+        workspaces.render()
+        DispatchQueue.main.async {
+            NSApp.sendAction(#selector(DictationAction.startDictation(_:)), to: NSApp, from: sender)
+        }
+    }
+}
+
+/// Holds the workspace view below the toolbar (the window uses a full-size
+/// content view so the sidebar can run under the title bar).
+private final class ContentViewController: NSViewController {
+    private let child: NSViewController
+
+    init(child: NSViewController) {
+        self.child = child
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) { fatalError("not used") }
+
+    override func loadView() {
+        view = NSView()
+        addChild(child)
+        let inner = child.view
+        inner.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(inner)
+        NSLayoutConstraint.activate([
+            inner.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            inner.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            inner.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            inner.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
     }
 }
 
@@ -72,11 +111,16 @@ final class MainWindowController: NSWindowController {
 extension NSToolbarItem.Identifier {
     static let dictation = NSToolbarItem.Identifier("dictation")
     static let appearance = NSToolbarItem.Identifier("appearance")
+    static let newWorkspace = NSToolbarItem.Identifier("newWorkspace")
+    static let splitRight = NSToolbarItem.Identifier("splitRight")
+    static let splitDown = NSToolbarItem.Identifier("splitDown")
+    static let zoomPane = NSToolbarItem.Identifier("zoomPane")
 }
 
 extension MainWindowController: NSToolbarDelegate {
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, .appearance, .dictation]
+        [.toggleSidebar, .sidebarTrackingSeparator,
+         .flexibleSpace, .newWorkspace, .splitRight, .splitDown, .zoomPane, .space, .appearance, .dictation]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -88,60 +132,36 @@ extension MainWindowController: NSToolbarDelegate {
         itemForItemIdentifier identifier: NSToolbarItem.Identifier,
         willBeInsertedIntoToolbar _: Bool
     ) -> NSToolbarItem? {
+        func item(_ label: String, _ tip: String, _ symbol: String, _ target: AnyObject, _ action: Selector) -> NSToolbarItem {
+            let item = NSToolbarItem(itemIdentifier: identifier)
+            item.label = label
+            item.toolTip = tip
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+            item.target = target
+            item.action = action
+            return item
+        }
         switch identifier {
-        case .dictation:
-            let item = NSToolbarItem(itemIdentifier: identifier)
-            item.label = "Dictation"
-            item.toolTip = "Start dictation into the terminal"
-            item.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Start Dictation")
-            item.target = self
-            item.action = #selector(dictate(_:))
-            return item
+        case .newWorkspace:
+            return item("New Workspace", "New workspace (⌘T)", "plus.square.on.square",
+                        workspaces, #selector(WorkspaceController.newWorkspace(_:)))
+        case .splitRight:
+            return item("Split Right", "Split right (⌘D)", "rectangle.split.2x1",
+                        workspaces, #selector(WorkspaceController.splitRight(_:)))
+        case .splitDown:
+            return item("Split Down", "Split down (⇧⌘D)", "rectangle.split.1x2",
+                        workspaces, #selector(WorkspaceController.splitDown(_:)))
+        case .zoomPane:
+            return item("Zoom Pane", "Zoom the focused pane (⇧⌘↩)", "arrow.up.left.and.arrow.down.right.square",
+                        workspaces, #selector(WorkspaceController.toggleZoom(_:)))
         case .appearance:
-            let item = NSToolbarItem(itemIdentifier: identifier)
-            item.label = "Light/Dark"
-            item.toolTip = "Switch between light and dark"
-            item.image = NSImage(systemSymbolName: "circle.lefthalf.filled", accessibilityDescription: "Toggle Light/Dark")
-            item.target = AppearanceController.shared
-            item.action = #selector(AppearanceController.toggleAppearance(_:))
-            return item
+            return item("Light/Dark", "Switch between light and dark", "circle.lefthalf.filled",
+                        AppearanceController.shared, #selector(AppearanceController.toggleAppearance(_:)))
+        case .dictation:
+            return item("Dictation", "Start dictation into the terminal", "mic",
+                        self, #selector(dictate(_:)))
         default:
             return nil
         }
-    }
-
-    /// Same as Edit → Start Dictation, which NSApplication handles, but
-    /// first make sure the terminal has focus so the text lands there.
-    @objc func dictate(_ sender: Any?) {
-        pane?.focus()
-        NSApp.sendAction(#selector(DictationAction.startDictation(_:)), to: NSApp, from: sender)
-    }
-}
-
-/// Keeps the terminal view filling the window and sized to whole cells.
-final class TerminalContainerView: NSView {
-    private let terminal: TerminalView
-
-    init(terminal: TerminalView) {
-        self.terminal = terminal
-        super.init(frame: .zero)
-        terminal.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(terminal)
-        NSLayoutConstraint.activate([
-            terminal.topAnchor.constraint(equalTo: topAnchor),
-            terminal.bottomAnchor.constraint(equalTo: bottomAnchor),
-            terminal.leadingAnchor.constraint(equalTo: leadingAnchor),
-            terminal.trailingAnchor.constraint(equalTo: trailingAnchor),
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("not used")
-    }
-
-    override func layout() {
-        super.layout()
-        terminal.fitToSize()
     }
 }
