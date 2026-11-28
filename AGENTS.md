@@ -47,6 +47,10 @@ shows **zero warnings**. Never leave the build red.
   PID), then run `screencapture -x -o -l<number> shot.png` and read the
   image. Pass settings as launch arguments (for example
   `-appearance light`) so the user's saved preferences aren't touched.
+- **README screenshots** live in `docs/images/` (Retina, 2880×1760). Retake
+  them when the UI changes, with a scratch clone and an isolated
+  `GLASSMUX_HOME`, so no real prompts, emails or paths show. Keep pane
+  content honest: real commands, and statuses sent with `glassmux report`.
 - **Visual changes:** describe them, and ask the human to check. Give exact
   steps ("press Cmd-D, then Cmd-Opt-→").
 - **Agents and status, headlessly:** run the app with an isolated state

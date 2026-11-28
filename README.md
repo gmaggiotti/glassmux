@@ -12,6 +12,12 @@ your existing Ghostty config. MIT-licensed. Scriptable from the command line.
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
 
+<p align="center">
+  <img src="docs/images/hero.png" alt="glassmux: three coding agents side by side, one waiting for approval with an orange ring, the sidebar listing each agent's status" width="100%">
+</p>
+
+<p align="center"><sub>Three agents in one workspace, each on its own branch: <code>socket-api</code> is waiting for approval (orange ring), <code>session-restore</code> is running tests, <code>docs</code> has finished.</sub></p>
+
 ---
 
 ## Features
@@ -45,6 +51,17 @@ your existing Ghostty config. MIT-licensed. Scriptable from the command line.
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
 
+<table>
+<tr>
+<td width="50%"><img src="docs/images/new-agent.png" alt="The New Agent sheet: name, agent, open in a new workspace or a split, folder, git worktree, prompt"></td>
+<td width="50%"><img src="docs/images/safe-close.png" alt="Closing an agent with uncommitted changes: Keep Worktree, Discard Changes or Cancel, with an explicit checkbox to delete the branch"></td>
+</tr>
+<tr>
+<td><sub><b>New Agent (⇧⌘A).</b> Pick the agent, where it opens (new workspace or a split next to the current pane), and an optional prompt. glassmux shows exactly which worktree and branch it will create.</sub></td>
+<td><sub><b>Safe close.</b> Uncommitted work is never discarded without an explicit choice, and the branch is kept unless you tick the box.</sub></td>
+</tr>
+</table>
+
 ### Terminal
 
 - **libghostty rendering.** GPU-accelerated terminals with your
@@ -58,6 +75,11 @@ your existing Ghostty config. MIT-licensed. Scriptable from the command line.
 - **Mac-native.** Cmd-based shortcuts (Ctrl combinations always go to the
   program in the terminal), menus with icons, toolbar, light/dark/system
   appearance, full screen, and dictation into the terminal.
+
+<p align="center">
+  <img src="docs/images/light-mode.png" alt="glassmux in light mode" width="80%">
+</p>
+<p align="center"><sub>Light mode: the terminals follow (your Ghostty <code>light:…,dark:…</code> theme pair, or Ghostty's defaults with a light companion).</sub></p>
 
 ## Requirements
 
