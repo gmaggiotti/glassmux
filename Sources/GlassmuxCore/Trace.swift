@@ -341,12 +341,13 @@ public enum TraceFormat {
         }
     }
 
-    /// 0.4s, 12s, 3m 05s
+    /// 0.4s, 12s, 3m 05s, 2h 03m
     public static func duration(_ seconds: TimeInterval) -> String {
         switch seconds {
         case ..<10: String(format: "%.1fs", seconds)
         case ..<60: "\(Int(seconds))s"
-        default: String(format: "%dm %02ds", Int(seconds) / 60, Int(seconds) % 60)
+        case ..<3600: String(format: "%dm %02ds", Int(seconds) / 60, Int(seconds) % 60)
+        default: String(format: "%dh %02dm", Int(seconds) / 3600, Int(seconds) % 3600 / 60)
         }
     }
 }

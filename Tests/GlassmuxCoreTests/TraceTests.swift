@@ -302,4 +302,19 @@ struct TraceFormatTests {
         #expect(TraceFormat.duration(0.42) == "0.4s")
         #expect(TraceFormat.duration(185) == "3m 05s")
     }
+
+    @Test func durationsAcrossSecondsMinutesAndHours() {
+        // Under 10 s keeps a decimal; from 10 s it's whole seconds.
+        #expect(TraceFormat.duration(0) == "0.0s")
+        #expect(TraceFormat.duration(9.4) == "9.4s")
+        #expect(TraceFormat.duration(10) == "10s")
+        #expect(TraceFormat.duration(59.9) == "59s")
+        #expect(TraceFormat.duration(60) == "1m 00s")
+        #expect(TraceFormat.duration(3599) == "59m 59s")
+        // From an hour on, seconds are dropped.
+        #expect(TraceFormat.duration(3599.9) == "59m 59s")
+        #expect(TraceFormat.duration(3600) == "1h 00m")
+        #expect(TraceFormat.duration(7384) == "2h 03m")
+        #expect(TraceFormat.duration(90000) == "25h 00m")
+    }
 }
