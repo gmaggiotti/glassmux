@@ -1,0 +1,52 @@
+# XcodeGen spec. `make project` generates glassmux.xcodeproj (gitignored);
+# edit this file, never the generated project.
+name: glassmux
+options:
+  bundleIdPrefix: dev.glassmux
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    # Ad-hoc signing: enough to run locally. Real signing comes with M5.
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+packages:
+  # libghostty's API is unstable: pin an exact version (see ARCHITECTURE.md).
+  libghostty-spm:
+    url: https://github.com/Lakr233/libghostty-spm
+    exactVersion: 2.2.2026112401
+  glassmux:
+    path: .
+targets:
+  Glassmux:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    dependencies:
+      - package: libghostty-spm
+        product: GhosttyTerminal
+      - package: libghostty-spm
+        product: GhosttyTheme
+      - package: glassmux
+        product: GlassmuxCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Glassmux
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSMinimumSystemVersion: "14.0"
+        NSPrincipalClass: NSApplication
+        NSHighResolutionCapable: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.glassmux.app
+        PRODUCT_NAME: Glassmux
+        # Not sandboxed: the app spawns shells and agents in the user's repos.
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO

@@ -11,8 +11,8 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `Package.swift` | SwiftPM manifest for `GlassmuxCore` (and, from M4, the `glassmux` CLI). |
 | `Sources/GlassmuxCore/` | Pure Swift, no AppKit. Tested with `make test`. |
 | `Tests/GlassmuxCoreTests/` | Swift Testing unit tests. Git tests use real repos in temp dirs. |
-| `project.yml` (M1) | XcodeGen spec for the `Glassmux` app target. |
-| `App/` (M1) | The AppKit app. |
+| `project.yml` | XcodeGen spec for the `Glassmux` app target (`make project` → `glassmux.xcodeproj`, gitignored). |
+| `App/` | The AppKit app: `AppDelegate`, `MainMenu`, `MainWindowController`, `Terminal/` (`GhosttyRuntime`, `TerminalPane`). |
 | `Scripts/bootstrap.sh` | Toolchain check behind `make bootstrap`. |
 
 ### GlassmuxCore today
@@ -23,6 +23,7 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `AgentStatus.swift` | starting / working / waiting / idle / exited. | `protocol.rs` `Status` |
 | `Git.swift` | Worktree add (resume an existing branch, prune first), remove, delete branch, `info/exclude` in the common dir, dirty summary. | `git.rs` |
 | `Hooks.swift` | Claude Code hook payload → `HookUpdate`; merge glassmux hooks into `.claude/settings.local.json` without clobbering the user's hooks. | `hooks.rs` |
+| `GhosttyUserConfig.swift` | Find the user's Ghostty config files, pull out `theme`, pin relative includes, map libghostty diagnostics back to file:line. | — |
 | `AgentWorkspace.swift` | Name validation, `prepare` (worktree + hooks + exclude), the agent's command line, safe `cleanup` (refuse when dirty unless forced; keep the branch unless asked). | `workspace.rs` |
 
 Differences from the Rust code, all deliberate:
@@ -164,9 +165,34 @@ So `glassmux send-keys <ws> <text> -e` = `paste(text:)` then `sendKey(.enter)`.
      `readSelection()`. That's hacky and clobbers the user's selection.
   3. Keep `.exec` and document `capture` as unsupported.
 
-### Not available / unknowns to verify in M1
+### How glassmux uses it (M1, verified)
 
-- Whether a `theme =` line in the user's config resolves (see above).
-- Whether `.exec` starts a *login* shell in `$HOME` when `workingDirectory`
-  is nil.
-- The exec backend's handling of child exit with `waitAfterCommand`.
+- `GhosttyRuntime.make()` reads the user's files with `GhosttyUserConfig.load()`
+  (`config.ghostty` and the legacy `config`, in `$XDG_CONFIG_HOME/ghostty`
+  then `~/Library/Application Support/com.mitchellh.ghostty`). It strips
+  `theme` lines and creates one `TerminalController(configSource: .generated(text), theme:)`.
+- The theme is resolved with `GhosttyThemeCatalog.theme(named:)` (exact
+  name; `light:A,dark:B` becomes a light/dark `TerminalTheme`). An unknown
+  name, or no theme at all, gives an empty `TerminalTheme()`, i.e. Ghostty's
+  default colors, never the package's Afterglow default.
+- **Rejected configs:** libghostty-spm rejects the whole config on any
+  diagnostic (for example `bogus-key: unknown field`, common when the
+  user's Ghostty is newer than our pinned library). Ghostty itself skips
+  just the bad lines, so we do the same: parse the diagnostics, drop
+  those lines, `updateConfigSource(...)` once, and show the user which
+  `file:line`s were skipped (`NSAlert` sheet plus `NSLog`).
+- `.exec` with `workingDirectory: NSHomeDirectory()` and `command: nil` runs
+  `/usr/bin/login -flp <user> /bin/bash --noprofile --norc -c "exec -l $SHELL"`,
+  a real **login shell** (for bash, `--posix` is how the integration gets
+  injected). The child gets `TERM=xterm-ghostty`, `COLORTERM=truecolor`,
+  `TERM_PROGRAM=ghostty`, and `TERMINFO` and `GHOSTTY_RESOURCES_DIR` pointing
+  into the app bundle's `GhosttyKit_GhosttyTerminal.bundle`.
+- Copy/Paste/Select All: the view implements `copy(_:)`, `paste(_:)` and
+  `selectAll(_:)`, so standard Edit menu items reach it via the responder
+  chain.
+- `terminalDidClose(processAlive:)` fires when the shell exits; for now that
+  closes the window.
+
+### Still to verify
+
+- The exec backend's handling of child exit with `waitAfterCommand` (M3).

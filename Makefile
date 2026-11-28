@@ -18,3 +18,21 @@ core:
 ## Run GlassmuxCore unit tests (no Xcode needed).
 test:
 	swift test $(SWIFT_TEST_FLAGS)
+
+DERIVED := build/DerivedData
+APP := $(DERIVED)/Build/Products/Debug/Glassmux.app
+XCODEBUILD := xcodebuild -project glassmux.xcodeproj -scheme Glassmux -destination 'platform=macOS,arch=arm64' -derivedDataPath $(DERIVED)
+
+.PHONY: project build run
+
+## Generate glassmux.xcodeproj from project.yml.
+project:
+	xcodegen generate --quiet
+
+## Build the app (Debug).
+build: project
+	$(XCODEBUILD) -configuration Debug build -quiet
+
+## Build and launch the app.
+run: build
+	open $(APP)
