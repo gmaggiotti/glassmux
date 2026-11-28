@@ -2,19 +2,21 @@
 
 **Run a team of coding agents from one native macOS terminal.** Claude Code,
 Codex or any agent, side by side, each on its own git branch and worktree.
-glassmux shows what every agent is doing and taps you on the shoulder the
-moment one needs you.
+glassmux shows what every agent is doing, **traces every prompt, tool call
+and token it spends, with a live cost estimate**, and taps you on the
+shoulder the moment one needs you.
 
 - **Parallel agents, isolated by git.** One worktree and branch per agent
   (`glassmux/<name>`), several per window in split panes. Agents never touch
   each other's files or your checkout.
+- **Traces and cost per agent.** See exactly what each agent did and what it
+  cost: every prompt, tool call (with duration and failures), token count and
+  estimated cost, live in an inspector panel (⌥⌘I) and in the sidebar. Read
+  from Claude Code's own transcripts: no proxy, no API key, nothing leaves
+  your Mac.
 - **Live status from Claude Code hooks.** Per-agent state (working, waiting,
   idle) with the current tool call, plus a pane ring, Dock badge and macOS
   notification on permission prompts.
-- **Traces and cost per agent.** Every prompt, tool call (with duration and
-  failures), token count and estimated cost, read from Claude Code's
-  transcripts into an inspector panel (⌥⌘I). No proxy, no API key, nothing
-  leaves your Mac.
 - **Session restore.** Workspaces, split layouts and working directories
   persist across restarts, and Claude Code agents reattach to their
   conversation via `claude --resume`.
@@ -74,15 +76,6 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
   their exact conversation** (`claude --resume`), waiting for you, with
   nothing re-run. Other agents reopen as shells in their worktrees with a
   one-click *Restart Agent*.
-- **Traces, tokens and cost.** The trace inspector (⌥⌘I, or the toolbar)
-  shows the focused agent's timeline: each prompt, the tool calls it led to
-  (command or file, duration, failures, subagent work), the reply, and tokens
-  and cost per turn. Totals split tokens into input, output, cache writes and
-  cache reads, per model. The sidebar shows each agent's running cost. It all
-  comes from the transcripts Claude Code already writes, read incrementally,
-  so there's no proxy and no API key. Cost is an estimate at Anthropic list
-  prices (Claude Code's own total is used when it records a higher one);
-  subscription plans aren't billed per token.
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
 
@@ -96,6 +89,28 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
 <td><sub><b>Safe close.</b> Uncommitted work is never discarded without an explicit choice, and the branch is kept unless you tick the box.</sub></td>
 </tr>
 </table>
+
+### Traces and cost
+
+<p align="center">
+  <img src="docs/images/traces.png" alt="The trace inspector next to a Claude Code agent: cost, tokens, prompts and tool calls, a token breakdown, and a timeline of prompts with their tool calls" width="100%">
+</p>
+<p align="center"><sub>A real three-prompt Claude Code session: ≈$0.27, 573k tokens (mostly cheap cache reads), 14 tool calls, 3 of them failed. The newest turn is expanded to show its commands.</sub></p>
+
+- **Trace inspector.** The trace inspector (⌥⌘I, or the toolbar)
+  shows the focused agent's timeline: each prompt, the tool calls it led to
+  (command or file, duration, failures, subagent work), the reply, and tokens
+  and cost per turn. Totals split tokens into input, output, cache writes and
+  cache reads, per model. The sidebar shows each agent's running cost. It all
+  comes from the transcripts Claude Code already writes, read incrementally,
+  so there's no proxy and no API key. Cost is an estimate at Anthropic list
+  prices (Claude Code's own total is used when it records a higher one);
+  subscription plans aren't billed per token.
+- **Per-agent cost in the sidebar.** Each agent row shows its running cost
+  (hover for tokens), and each workspace its total, so a runaway agent is
+  easy to spot.
+- **Your prices.** Built-in list prices for current Claude models; add or
+  override any model in `~/.glassmux/pricing.json`.
 
 ### Terminal
 

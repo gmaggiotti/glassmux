@@ -8,6 +8,11 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
   failures, subagents), tokens and estimated cost per turn, with totals per
   model. The sidebar shows each agent's running cost. Read from Claude
   Code's transcripts; prices can be overridden in `~/.glassmux/pricing.json`.
+  File paths in tool calls are shown relative to the agent's folder, and
+  long durations as hours and minutes (`2h 03m`).
+- Fixed: a custom Claude command that picks its own conversation
+  (`claude --continue`, `--resume <id>`) failed to start, because glassmux
+  also passed `--session-id`.
 - The close-agent dialog says whether the agent changed anything, counts the
   commits only on its branch, and confirms your own checkout isn't affected.
 

@@ -185,6 +185,7 @@
     <a class="brand" href="#"><img src="favicon.png" alt="">glassmux</a>
     <div class="links">
       <a href="#features">Features</a>
+      <a href="#traces">Traces</a>
       <a href="#how" class="hide-sm">How it works</a>
       <a href="#shortcuts" class="hide-sm">Shortcuts</a>
       <a href="#faq">FAQ</a>
@@ -198,7 +199,7 @@
   <div class="wrap">
     <span class="pill"><span class="dots"><i></i><i></i><i></i></span> Free and open source · <span class="version">v0.1.0</span> preview</span>
     <h1>Run a team of <span class="accent">coding agents</span> from one native macOS terminal</h1>
-    <p class="lede">Claude Code, Codex or any agent, side by side, each on its own git branch and worktree. glassmux shows what every agent is doing and taps you on the shoulder the moment one needs you.</p>
+    <p class="lede">Claude Code, Codex or any agent, side by side, each on its own git branch and worktree. glassmux shows what every agent is doing, traces every prompt, tool call and token with a live cost estimate, and taps you on the shoulder the moment one needs you.</p>
     <div class="ctas">
       <a class="btn primary" href="https://github.com/gmaggiotti/glassmux#build-from-source">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7l5 5-5 5"/><path d="M12 18h7"/></svg>
@@ -237,6 +238,11 @@
         <p>Working, waiting or idle, with the current tool call. A pulsing ring, Dock badge and macOS notification when an agent hits a permission prompt.</p>
       </div>
       <div class="card">
+        <div class="icon b">$</div>
+        <h3>Traces and cost per agent</h3>
+        <p>Every prompt, tool call, token and estimated dollar, per agent, in an inspector panel (⌥⌘I) and the sidebar. Read from Claude Code's own transcripts: no proxy, no API key.</p>
+      </div>
+      <div class="card">
         <div class="icon g">↻</div>
         <h3>Session restore</h3>
         <p>Workspaces, split layouts and working directories persist across restarts. Claude Code agents reattach to their conversation via <code>claude --resume</code>.</p>
@@ -247,14 +253,9 @@
         <p>Closing an agent never discards uncommitted changes or deletes its branch without an explicit choice. You see exactly what would be lost.</p>
       </div>
       <div class="card">
-        <div class="icon b">▦</div>
-        <h3>Workspaces and splits</h3>
-        <p>A native sidebar of workspaces, each a tree of panes. Drag dividers or resize from the keyboard; equalize, zoom and swap. Unfocused panes dim.</p>
-      </div>
-      <div class="card">
         <div class="icon o">⚡</div>
         <h3>Native and fast</h3>
-        <p>Swift and AppKit with GPU rendering via libghostty, configured by your existing Ghostty config: fonts, themes, light and dark.</p>
+        <p>Swift and AppKit with GPU rendering via libghostty and your Ghostty config. A sidebar of workspaces, each a tree of splits you can resize, zoom and swap.</p>
       </div>
     </div>
   </div>
@@ -278,6 +279,30 @@
         <img src="images/light-mode.png" alt="glassmux in light mode with three agents" loading="lazy">
         <figcaption><b>Light and dark.</b> The terminals follow, using your Ghostty <code>light:…,dark:…</code> theme pair.</figcaption>
       </figure>
+    </div>
+  </div>
+</section>
+
+<section id="traces">
+  <div class="wrap">
+    <div class="eyebrow">New · Traces</div>
+    <h2>See what every agent did, and what it cost.</h2>
+    <p class="sub">Press ⌥⌘I for the focused agent's trace: totals, where the tokens went, and a timeline of each prompt with the tool calls it led to. It updates live as the agent works, and nothing leaves your Mac.</p>
+    <div class="shot"><img src="images/traces.png" alt="The trace inspector next to a Claude Code agent: cost, tokens, prompts and tool calls, a token breakdown, and a timeline of prompts with their tool calls" loading="lazy"></div>
+    <p class="caption">A real three-prompt Claude Code session: ≈$0.27, 573k tokens (mostly cheap cache reads), 14 tool calls, 3 failed.</p>
+    <div class="steps" style="margin-top: 28px">
+      <div class="step">
+        <h3>Every tool call</h3>
+        <p>Commands and files, how long each took, which failed, and work done by subagents, grouped under the prompt that caused it.</p>
+      </div>
+      <div class="step">
+        <h3>Tokens and cost</h3>
+        <p>Input, output, cache writes and cache reads, per turn and per model, priced at Anthropic list prices. Running cost per agent in the sidebar.</p>
+      </div>
+      <div class="step">
+        <h3>No setup</h3>
+        <p>Read from the transcripts Claude Code already writes, incrementally. No proxy, no API key. Override prices in <code>~/.glassmux/pricing.json</code>.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -327,6 +352,8 @@
       <div class="key">Equalize panes <span><kbd>⌃⌘=</kbd></span></div>
       <div class="key">Toggle sidebar <span><kbd>⌘B</kbd></span></div>
       <div class="key">Close pane / workspace <span><kbd>⌘W</kbd> / <kbd>⇧⌘W</kbd></span></div>
+      <div class="key">Trace inspector <span><kbd>⌥⌘I</kbd></span></div>
+      <div class="key">Next / previous workspace <span><kbd>⇧⌘]</kbd> / <kbd>⇧⌘[</kbd></span></div>
     </div>
   </div>
 </section>
@@ -365,7 +392,11 @@
     </details>
     <details>
       <summary>Does it send any data anywhere?</summary>
-      <p>No. glassmux has no telemetry and no cloud component. Status travels over a local Unix socket, and history stays in a SQLite file in <code>~/.glassmux</code>.</p>
+      <p>No. glassmux has no telemetry and no cloud component. Status travels over a local Unix socket, history stays in a SQLite file in <code>~/.glassmux</code>, and traces are read from Claude Code's transcripts on your disk.</p>
+    </details>
+    <details>
+      <summary>How accurate is the cost?</summary>
+      <p>It's an estimate at Anthropic list prices, from the token counts in Claude Code's transcripts. When Claude Code records its own total for a session and it's higher, glassmux uses that. On Pro and Max subscriptions you aren't billed per token, so read it as what the work would cost on the API. Traces cover Claude Code agents for now.</p>
     </details>
     <details>
       <summary>What does it cost?</summary>
