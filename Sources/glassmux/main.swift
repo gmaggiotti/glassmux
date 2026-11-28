@@ -17,6 +17,7 @@ let usage = """
                          Never fails and never prints, so it can't break the agent.
       ls [--json]        list workspaces and their agents
       focus NAME         show a workspace or agent and bring the app to the front
+      browser COMMAND    drive a browser pane (glassmux browser --help)
       ping               check that the app is running
     """
 
@@ -110,6 +111,41 @@ case "ls":
     } else {
         print(WorkspaceTable.render(workspaces))
     }
+
+case "browser":
+    if args.isEmpty || args.first == "--help" || args.first == "-h" || args.first == "help" {
+        print(BrowserCommandLine.usage)
+        exit(0)
+    }
+    let json = args.contains("--json")
+    let caller =
+        environment["GLASSMUX_AGENT"].flatMap { $0.isEmpty ? nil : $0 }
+        ?? environment["GLASSMUX_WORKSPACE"].flatMap { $0.isEmpty ? nil : $0 }
+    let request: BrowserRequest
+    switch BrowserCommandLine.parse(args, caller: caller, cwd: FileManager.default.currentDirectoryPath) {
+    case let .success(r): request = r
+    case let .failure(error): fail(error.message)
+    }
+    let response: Response
+    do {
+        response = try SocketClient.send(
+            Request(.browser(request)), to: paths.socket, timeout: BrowserCommandLine.clientTimeout(for: request))
+    } catch {
+        fail(error.localizedDescription)
+    }
+    if json {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(response) { print(String(decoding: data, as: UTF8.self)) }
+        exit(response.ok ? 0 : 1)
+    }
+    guard response.ok, let result = response.browser else {
+        fail(response.error ?? "the browser command failed")
+    }
+    // ok with an error: it worked, with a caveat (a page that didn't load).
+    if let warning = response.error { FileHandle.standardError.write(Data("glassmux: \(warning)\n".utf8)) }
+    if let output = BrowserCommandLine.output(result, for: request) { print(output) }
 
 case "focus":
     guard let name = args.first else { fail("focus which workspace or agent?\n\n\(usage)") }

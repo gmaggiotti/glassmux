@@ -141,6 +141,8 @@ public struct GhosttyUserConfig: Equatable, Sendable {
             "super+alt+i",  // Toggle Trace Inspector
             "super+d",  // Split Right
             "super+shift+d",  // Split Down
+            "super+shift+b",  // Open Browser
+            "super+l",  // Focus Address Bar
             "super+shift+enter",  // Zoom Pane
             "super+ctrl+equal",  // Equalize Panes
             "super+shift+bracket_left",  // Previous Workspace

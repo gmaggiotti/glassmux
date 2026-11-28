@@ -72,6 +72,8 @@ public enum Command: Equatable, Sendable {
     case list
     /// `glassmux focus <name>`: bring a workspace or agent into view.
     case focus(target: String)
+    /// `glassmux browser …`.
+    case browser(BrowserRequest)
 }
 
 public struct Request: Equatable, Sendable {
@@ -86,7 +88,7 @@ public struct Request: Equatable, Sendable {
 
 extension Request: Codable {
     private enum Keys: String, CodingKey {
-        case v, cmd, workspace, payload, status, message
+        case v, cmd, workspace, payload, status, message, browser
     }
 
     public init(from decoder: any Decoder) throws {
@@ -115,6 +117,8 @@ extension Request: Codable {
             command = .list
         case "focus":
             command = try .focus(target: c.decode(String.self, forKey: .workspace))
+        case "browser":
+            command = try .browser(c.decode(BrowserRequest.self, forKey: .browser))
         default:
             throw DecodingError.dataCorruptedError(
                 forKey: .cmd, in: c, debugDescription: "unknown command \(cmd); is glassmux up to date?"
@@ -142,6 +146,9 @@ extension Request: Codable {
         case let .focus(target):
             try c.encode("focus", forKey: .cmd)
             try c.encode(target, forKey: .workspace)
+        case let .browser(request):
+            try c.encode("browser", forKey: .cmd)
+            try c.encode(request, forKey: .browser)
         }
     }
 }
@@ -150,21 +157,33 @@ public struct Response: Codable, Equatable, Sendable {
     public var v: Int
     public var ok: Bool
     public var error: String?
+    /// Why it failed, for scripts (see `BrowserErrorCode`).
+    public var code: String?
     /// The answer to `ls`.
     public var workspaces: [WorkspaceSummary]?
+    /// The answer to a browser command.
+    public var browser: BrowserResult?
 
-    public init(v: Int = SocketProtocol.version, ok: Bool, error: String? = nil, workspaces: [WorkspaceSummary]? = nil)
-    {
+    public init(
+        v: Int = SocketProtocol.version, ok: Bool, error: String? = nil, code: String? = nil,
+        workspaces: [WorkspaceSummary]? = nil, browser: BrowserResult? = nil
+    ) {
         self.v = v
         self.ok = ok
         self.error = error
+        self.code = code
         self.workspaces = workspaces
+        self.browser = browser
     }
 
     public static let ok = Response(ok: true)
 
-    public static func failure(_ message: String) -> Response {
-        Response(ok: false, error: message)
+    public static func failure(_ message: String, code: String? = nil) -> Response {
+        Response(ok: false, error: message, code: code)
+    }
+
+    public static func failure(_ error: GlassmuxError) -> Response {
+        Response(ok: false, error: error.message, code: error.code)
     }
 }
 

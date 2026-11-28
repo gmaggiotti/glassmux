@@ -204,6 +204,14 @@ but **write everything from scratch: cmux is AGPL**.
   swap, resize and close all work the same for both kinds. The pane is a
   `WKWebView` with a slim header (URL field, back, reload). Don't re-parent
   it; change frames, as with terminals.
+  > **Progress (2026-11-28):** the core model is done: `Workspace.browsers`
+  > (beside `agents`), `openBrowser`/`setBrowserURL`/`resolveBrowser`,
+  > session save and restore, and pane kind and URL in `ls`. The browser
+  > pane (WKWebView, header, ⇧⌘B, ⌘L, isolated data store) is done too.
+  > The socket commands, the `glassmux browser` CLI and the skill are done
+  > as well. One deviation: `open` takes focus only when there's no calling
+  > agent, or with `--focus true`. What's left is the done-when check with
+  > a real Claude Code agent.
 - **Shortcuts.** ⇧⌘B opens a browser split beside the focused pane, and ⌘L
   focuses its URL field. Add both to `GhosttyUserConfig.reservedKeys`.
 - **Isolation.** Each browser pane gets its own non-persistent
