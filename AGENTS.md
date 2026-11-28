@@ -1,5 +1,13 @@
 # AGENTS.md
 
+> **Mid-rewrite:** glassmux is being rebuilt as a native macOS app (Swift +
+> AppKit + libghostty) following [docs/MAC_APP_PLAN.md](docs/MAC_APP_PLAN.md).
+> The Rust sections below describe the retired version on the `rust-tui`
+> branch and will be rewritten in milestone M6. On `main` today:
+> `make bootstrap` (toolchain check), `make test` (GlassmuxCore unit tests),
+> and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the Swift code map and
+> libghostty API notes.
+
 Instructions for coding agents (Claude Code, Codex, Cursor, …) working on
 glassmux. Humans: this is a good summary for you too.
 

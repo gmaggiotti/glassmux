@@ -1,89 +1,172 @@
 # Architecture
 
-## Processes
+glassmux is being rebuilt as a native macOS app (Swift + AppKit + libghostty).
+The plan is in [MAC_APP_PLAN.md](MAC_APP_PLAN.md). The retired Rust TUI lives
+on the `rust-tui` branch. This document describes the Swift code as it lands.
 
-```
- glassmux (client) ──┐                        ┌── pane 1: PTY ─ zsh
- glassmux (client) ──┼── Unix socket ── server ┼── pane 2: PTY ─ claude
- glassmux ls / hook ─┘  ~/.glassmux/server.sock └── pane 3: PTY ─ codex
-```
+## Layout
 
-- **Server** (`glassmux server`, started automatically in the background,
-  detached with `setsid`): owns every pane and tab. It keeps running when
-  clients detach, which is what makes detach/reattach work.
-- **Attached clients** (`glassmux`): put the terminal in raw mode, forward
-  keystrokes as raw bytes, and paint the frames the server sends.
-- **One-shot clients** (`glassmux ls`, `new`, `capture`, `send-keys`,
-  `hook`, `report`, …): send one `Request`, read one `Response`, exit.
+| Path | What it is |
+| --- | --- |
+| `Package.swift` | SwiftPM manifest for `GlassmuxCore` (and, from M4, the `glassmux` CLI). |
+| `Sources/GlassmuxCore/` | Pure Swift, no AppKit. Tested with `make test`. |
+| `Tests/GlassmuxCoreTests/` | Swift Testing unit tests. Git tests use real repos in temp dirs. |
+| `project.yml` (M1) | XcodeGen spec for the `Glassmux` app target. |
+| `App/` (M1) | The AppKit app. |
+| `Scripts/bootstrap.sh` | Toolchain check behind `make bootstrap`. |
 
-## Wire protocol (`src/protocol.rs`)
+### GlassmuxCore today
 
-Length-prefixed JSON: a 4-byte big-endian length, then a JSON body. JSON
-keeps the protocol easy to debug and to speak from any language. If frame
-size ever becomes a bottleneck, the encoding can change behind
-`write_msg`/`read_msg` without touching callers.
+| File | Responsibility | Ported from |
+| --- | --- | --- |
+| `Paths.swift` | `~/.glassmux` layout; `GLASSMUX_HOME` / `GLASSMUX_SOCKET` overrides; `GlassmuxError`. | `paths.rs` |
+| `AgentStatus.swift` | starting / working / waiting / idle / exited. | `protocol.rs` `Status` |
+| `Git.swift` | Worktree add (resume an existing branch, prune first), remove, delete branch, `info/exclude` in the common dir, dirty summary. | `git.rs` |
+| `Hooks.swift` | Claude Code hook payload → `HookUpdate`; merge glassmux hooks into `.claude/settings.local.json` without clobbering the user's hooks. | `hooks.rs` |
+| `AgentWorkspace.swift` | Name validation, `prepare` (worktree + hooks + exclude), the agent's command line, safe `cleanup` (refuse when dirty unless forced; keep the branch unless asked). | `workspace.rs` |
 
-- Client → server: `ClientMsg::{Attach, Resize, Input, Request}`
-- Server → client: `ServerMsg::{Frame, Detached, Exit, Response}`
+Differences from the Rust code, all deliberate:
+- The path of the CLI the hooks call is a parameter (`cli:`), because in the
+  app it's the bundled `Contents/MacOS/glassmux-cli`, not the running binary.
+- `prepare` validates the name itself instead of relying on its caller.
+- The default socket is `~/.glassmux/glassmux.sock` (the plan's name), not
+  `server.sock`.
 
-## Threads and state (`src/server.rs`)
+## libghostty integration
 
-- one thread accepts connections;
-- one thread per connection reads `ClientMsg`s;
-- one thread per pane reads PTY output;
-- **the main loop owns all state** and receives everything as an `Event` on
-  one channel. There are no locks.
+Source read: [`Lakr233/libghostty-spm`](https://github.com/Lakr233/libghostty-spm)
+at tag **`2.2.2026112401`** (commit `df874b7`, Ghostty upstream commit
+`56de3f0f6786`). We pin this exact version. Everything below comes from that
+checkout. When upgrading, re-check it against the new source.
 
-After handling events, the server sends a frame to every attached client if
-anything changed, at most every 16 ms (about 60 fps).
+### Requirements
 
-## Rendering
+- **Swift 6.2 / Xcode 26 or later** (its `swift-tools-version: 6.2`).
+  The Command Line Tools alone can't build the app: `xcodebuild` needs
+  Xcode.app.
+- Package products: `GhosttyKit` (re-exports the C API `libghostty`,
+  `ghostty.h`), `GhosttyTerminal` (Swift views and controller), `GhosttyTheme`
+  (485 iTerm2-Color-Schemes themes), `ShellCraftKit` (sandboxed fake shell,
+  not for us). It depends on `Lakr233/DisplayLink`.
+- The trimmed libghostty has **no app runtime** (`-Dapp-runtime=none`), no
+  inspector and no custom shaders. The host provides windows, tabs and menus.
 
-The server does the layout. Each pane has a `vt100::Parser` holding its
-screen, and a `Frame` contains, per visible pane, its area plus its rows as
-runs of identically styled text. The client (`src/render.rs`) just paints
-that with ratatui. Keeping the client dumb means any number of clients see
-the same thing, and the client never needs to understand terminal escape
-sequences.
+### Core types (module `GhosttyTerminal`)
 
-Screen layout: row 0 is the tab bar, the last row is the status line, the
-left 26 columns are the sidebar (hidden below 80 columns), and the rest is
-the pane area. Within a tab, panes form a binary split tree
-(`src/layout.rs`). Each pane has a one-row title bar, and right-splits leave
-a one-column gap that the client draws as `│`.
+| Symbol | Role |
+| --- | --- |
+| `TerminalController` | Owns the `ghostty_app_t` and the config. One per app is enough (`TerminalController.shared` exists). |
+| `AppTerminalView` (`TerminalView` typealias on macOS) | `NSView` for one surface. Properties: `delegate`, `controller`, `configuration: TerminalSurfaceOptions`. Call `fitToSize()` from `viewDidLayout`. |
+| `TerminalSurfaceOptions` | Per-surface options: `backend` (`.exec` or `.inMemory(session)`), `workingDirectory`, `envVars: [String: String]`, `command: String?`, `waitAfterCommand: Bool?`, `fontSize`, `context` (`.window` …), `resizeThrottleMilliseconds`, `scrollBehavior`. Changing an identity field (all but the last two) **rebuilds the surface** and loses scrollback. |
+| `TerminalSurface` | The live surface, handed out by `TerminalSurfaceLifecycleDelegate.terminalDidAttachSurface(_:)`. Its raw `ghostty_surface_t` is **internal**. |
+| `TerminalViewState` | SwiftUI state container (closure-based hooks such as `onOpenURL`, `onSearch`). We use AppKit views, so delegates instead. |
 
-The terminal size is the size of the most recently attached or resized
-client.
+### Starting a shell
 
-## Input
+`backend: .exec` (the default) has libghostty fork a PTY and run the child
+itself:
+- `command == nil` → the user's default shell (Ghostty's own logic).
+- `workingDirectory` → `ghostty_surface_config_s.working_directory`.
+- `envVars` → `ghostty_surface_config_s.env_vars`, inherited by everything the
+  shell runs. This is how we'll set `GLASSMUX_WORKSPACE`, `GLASSMUX_SOCKET`
+  and `GLASSMUX=1` (M3).
+- `command` → `ghostty_surface_config_s.command`, the agent command line (M3).
+- The package bundles its **own MIT bash/zsh shell integration** (OSC 133
+  prompts, OSC 7 cwd, OSC 2 title) and injects it for `.exec` the way Ghostty
+  does. It sets `GHOSTTY_RESOURCES_DIR` to the package bundle. Other shells
+  (fish…) get no automatic integration. So working-directory reports need
+  bash or zsh, or a shell that emits OSC 7 itself.
 
-Clients send raw bytes. The server watches for the prefix key **Ctrl-g**
-(`0x07`) and treats the next key as a command (see `prefix_command`).
-Everything else goes to the focused pane's PTY untouched, so programs
-receive exactly what the user typed.
+`backend: .inMemory(InMemoryTerminalSession(write:resize:))` is the
+alternative: the host owns the process and I/O. It feeds output with
+`session.receive(_ data:)`, gets keystrokes through the `write` closure and the
+grid size through `resize`, and calls `session.finish(exitCode:runtimeMilliseconds:)`.
 
-The server also answers a few terminal queries on behalf of the panes
-(cursor position, device attributes; see `Pane::process`), because some
-programs wait for those replies.
+### Config and theme
 
-## Agent workspaces
+- `TerminalController(configFilePath:theme:)` loads **exactly that file**
+  through `ghostty_config_load_file`. It does **not** call Ghostty's
+  default-file search. So we have to find the user's config ourselves:
+  `$XDG_CONFIG_HOME/ghostty/config`, else `~/.config/ghostty/config`, else
+  `~/Library/Application Support/com.mitchellh.ghostty/config`.
+- If the config has **any diagnostics**, the whole file is rejected. The
+  reason is in `controller.lastConfigurationIssue`, and the controller falls
+  back. Surface that to the user, or they'll wonder why their font is gone.
+- **Gotcha:** `theme:` defaults to `TerminalTheme.default` (Afterglow/Alabaster),
+  whose colors are rendered *after* the user's config and override it.
+  To respect the user's colors, pass an empty `TerminalTheme()`.
+- The bundled resources contain only shell integration and terminfo, **no
+  Ghostty themes directory**. So a `theme = Foo` line in the user's config
+  probably won't resolve (verify in M1). Plan: parse the `theme` value
+  (including `light:A,dark:B`), look it up with
+  `GhosttyThemeCatalog.theme(named:)` and pass `definition.toTerminalTheme()`
+  (or a light/dark `TerminalTheme`). Ghostty's themes come from the same
+  iTerm2-Color-Schemes set.
+- `controller.setColorScheme(_:)` switches light/dark. Views call it on
+  appearance changes.
+- `controller.updateConfigSource(.file(path))` reloads (for a future "reload
+  config" action).
 
-`glassmux new <name>`:
-1. creates a git worktree on branch `glassmux/<name>` (or reuses the branch
-   if it already exists, which resumes a closed workspace);
-2. for Claude Code, adds hooks to `.claude/settings.local.json` that run
-   `glassmux hook --workspace <name>`;
-3. opens a tab running the agent, with `GLASSMUX_WORKSPACE` and
-   `GLASSMUX_SOCKET` in its environment.
+### Callbacks (delegate protocols, all `@MainActor`)
 
-Hooks and `glassmux report` send status to the server, which updates the
-sidebar and appends to the SQLite event log (`src/store.rs`).
+The view's `delegate` is one object. It adopts whichever of these protocols it
+needs:
 
-## Known limits and next steps
+| Need | Protocol / method |
+| --- | --- |
+| Title (OSC 0/2) | `TerminalSurfaceTitleDelegate.terminalDidChangeTitle(_:)` |
+| Working directory (OSC 7) | `TerminalSurfacePwdDelegate.terminalDidChangeWorkingDirectory(_:)` |
+| Bell | `TerminalSurfaceBellDelegate.terminalDidRingBell()` |
+| Child exited / surface closing | `TerminalSurfaceCloseDelegate.terminalDidClose(processAlive:)` |
+| Focus | `TerminalSurfaceFocusDelegate.terminalDidChangeFocus(_:)` |
+| Grid size | `TerminalSurfaceResizeDelegate.terminalDidResize(columns:rows:)` |
+| OSC 9/777 notification | `TerminalSurfaceDesktopNotificationDelegate.terminalDidRequestDesktopNotification(title:body:)` |
+| Command finished (OSC 133) | `TerminalSurfaceCommandFinishedDelegate.terminalDidFinishCommand(exitCode:durationNanos:)` |
+| Progress (OSC 9;4) | `TerminalSurfaceProgressReportDelegate` |
+| Links | `TerminalSurfaceOpenURLHandlingDelegate.terminalShouldHandleOpenURL(_:kind:)`. On macOS Ghostty's own opener **refuses** URLs found in the terminal, so we must open http(s) links ourselves. |
+| Clipboard confirmation (OSC 52, paste protection) | `TerminalSurfaceClipboardConfirmationDelegate`. Without it, OSC 52 reads and writes are silently denied. |
+| Surface attach / detach | `TerminalSurfaceLifecycleDelegate` |
+| Also | search, scrollbar, font size, mouse shape, color change, hover link |
 
-- No scrollback/copy mode yet (the parser keeps 5,000 lines; there's no UI for it).
-- No mouse support yet.
-- Terminal emulation is the `vt100` crate. libghostty-vt is a candidate
-  replacement, behind a cargo feature, for better compatibility (it needs Zig to build).
-- Next milestones: LLM traces via a per-workspace proxy, an inner browser,
-  voice. See the README roadmap.
+### Input from code
+
+On `AppTerminalView` (and `TerminalSurface`):
+- `paste(text:)`: the **text path**. Bracketed paste applies, so `\r` inside
+  is a pasted character, not Enter.
+- `sendKey(_ key: TerminalKey, modifiers:)` / `sendKey(_ press: TerminalKeyPress)`:
+  real key presses, encoded for the program's key mode. Use
+  `sendKey(.enter)` to submit.
+- `performBindingAction(_:)`: any Ghostty action string (`"search:foo"`,
+  `"increase_font_size:1"` …).
+- `acquireProgrammaticFocus()`, `setSurfaceVisible(_:)` (stop rendering
+  hidden tabs while keeping state), `snapshotImage()`.
+
+So `glassmux send-keys <ws> <text> -e` = `paste(text:)` then `sendKey(.enter)`.
+
+### Reading screen text (`glassmux capture`)
+
+- The C API has `ghostty_surface_read_text(surface, ghostty_selection_s, &ghostty_text_s)`
+  plus `ghostty_surface_free_text`. Patch 0018 lets `GHOSTTY_POINT_SCREEN`
+  coordinates reach scrollback.
+- The Swift wrapper exposes it publicly **only** as
+  `InMemoryTerminalSession.readViewportText()` (in-memory backend), and as
+  `readSelection()` for the current selection.
+- With the `.exec` backend there is **no public way** to read the screen: the
+  `ghostty_surface_t` (`TerminalSurface.rawValue`, `AppTerminalView.surface`)
+  is internal.
+- Options, to decide before M4 (will ask):
+  1. Use `.inMemory` and own the PTY ourselves (forkpty + read loop in
+     GlassmuxCore). That gives `readViewportText()`, a raw output stream
+     (useful for logs and traces later) and full control of the child. The
+     cost: we reimplement what `.exec` gives for free (shell integration
+     injection, login shell, terminfo, env).
+  2. Keep `.exec` and use `performBindingAction("select_all")` +
+     `readSelection()`. That's hacky and clobbers the user's selection.
+  3. Keep `.exec` and document `capture` as unsupported.
+
+### Not available / unknowns to verify in M1
+
+- Whether a `theme =` line in the user's config resolves (see above).
+- Whether `.exec` starts a *login* shell in `$HOME` when `workingDirectory`
+  is nil.
+- The exec backend's handling of child exit with `waitAfterCommand`.

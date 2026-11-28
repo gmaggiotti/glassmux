@@ -2,6 +2,8 @@
 
 **The see-through terminal for coding agents.**
 
+> **Note:** glassmux is being rebuilt as a native macOS app. This README describes the Rust TUI, which now lives on the `rust-tui` branch. See [docs/MAC_APP_PLAN.md](docs/MAC_APP_PLAN.md).
+
 glassmux is a terminal multiplexer (think tmux) built for running Claude Code, Codex, or any agent in parallel. Each agent gets its own git worktree and tab, and a live sidebar shows what every agent is doing and which one is waiting for you.
 
 ```
