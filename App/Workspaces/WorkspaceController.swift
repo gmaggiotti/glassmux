@@ -291,6 +291,7 @@ final class WorkspaceController: NSViewController {
         browser.onTitleChange = { [weak self] in
             if self?.list.focusedPane == id { self?.updateWindowTitle() }
         }
+        browser.onClose = { [weak self] in self?.closePanes([id]) }
         browser.onURLChange = { [weak self] url in
             self?.list.setBrowserURL(url, pane: id)
             self?.renderSidebar()

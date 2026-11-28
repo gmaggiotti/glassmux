@@ -258,7 +258,7 @@ API key, and nothing leaves the machine.
   can open a pane beside any pane without moving focus or selection, so
   agents never take focus away from the user.
 - **View:** `App/Browser/WebPane.swift`. A `WebPaneView` (header with back,
-  forward, reload and URL field, above a `WKWebView`) is added to the
+  forward, reload, URL field and close, above a `WKWebView`) is added to the
   `PaneContainerView` like a terminal and only ever gets new frames.
   `WorkspaceController.browsers` sits beside `panes`.
 - **Isolation:** each pane gets its own `WKWebsiteDataStore.nonPersistent()`.

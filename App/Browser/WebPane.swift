@@ -19,6 +19,7 @@ final class WebPane: NSObject {
     private let backButton: NSButton
     private let forwardButton: NSButton
     private let reloadButton: NSButton
+    private let closeButton: NSButton
     private var observations: [NSKeyValueObservation] = []
 
     var title: String { webView.title ?? "" }
@@ -28,6 +29,7 @@ final class WebPane: NSObject {
     var onFocus: (() -> Void)?
     var onTitleChange: (() -> Void)?
     var onURLChange: ((String) -> Void)?
+    var onClose: (() -> Void)?
 
     /// Page loads that finished or failed; commands wait for it to move.
     private(set) var settledLoads = 0
@@ -61,6 +63,7 @@ final class WebPane: NSObject {
         backButton = Self.button("chevron.left", "Back")
         forwardButton = Self.button("chevron.right", "Forward")
         reloadButton = Self.button("arrow.clockwise", "Reload")
+        closeButton = Self.button("xmark", "Close Browser (⌘W)")
         super.init()
         relay.pane = self
         buildViews()
@@ -97,6 +100,8 @@ final class WebPane: NSObject {
         forwardButton.action = #selector(goForward)
         reloadButton.target = self
         reloadButton.action = #selector(reloadOrStop)
+        closeButton.target = self
+        closeButton.action = #selector(closeClicked)
 
         addressField.placeholderString = "Enter a URL, like localhost:3000"
         addressField.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -113,7 +118,7 @@ final class WebPane: NSObject {
         let separator = NSBox()
         separator.boxType = .separator
 
-        for v in [backButton, forwardButton, reloadButton, addressField, separator] {
+        for v in [backButton, forwardButton, reloadButton, addressField, closeButton, separator] {
             header.addSubview(v)
         }
         view.header = header
@@ -132,9 +137,11 @@ final class WebPane: NSObject {
             b.frame = NSRect(x: x, y: (h - 22) / 2, width: 24, height: 22)
             x += 26
         }
+        let closeX = header.bounds.width - 6 - 24
+        closeButton.frame = NSRect(x: closeX, y: (h - 22) / 2, width: 24, height: 22)
         let fieldHeight: CGFloat = 22
         addressField.frame = NSRect(
-            x: x + 4, y: (h - fieldHeight) / 2, width: max(header.bounds.width - x - 12, 40), height: fieldHeight)
+            x: x + 4, y: (h - fieldHeight) / 2, width: max(closeX - x - 10, 40), height: fieldHeight)
         view.separator?.frame = NSRect(x: 0, y: 0, width: header.bounds.width, height: 1)
     }
 
@@ -200,6 +207,8 @@ final class WebPane: NSObject {
         }
         return true
     }
+
+    @objc private func closeClicked() { onClose?() }
 
     @objc private func goBack() { webView.goBack() }
     @objc private func goForward() { webView.goForward() }

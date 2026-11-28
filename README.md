@@ -66,8 +66,8 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
   ring, the sidebar and Dock show a badge, and macOS sends a notification.
   Click the notification, or press ⇧⌘U, to jump straight to that pane.
   The sidebar lists every agent under its workspace with its own status.
-- **A browser agents can drive.** ⇧⌘B opens a browser pane next to your
-  terminals. Agents open their dev server in it, read the page, fill in forms
+- **A browser agents can drive.** ⇧⌘B (or the globe in the toolbar) opens a
+  browser pane next to your terminals. Close it with its × button or ⌘W. Agents open their dev server in it, read the page, fill in forms
   and click through flows with `glassmux browser`, while you watch and keep
   typing elsewhere. Each pane uses a private, throwaway session, so agents
   never see your Safari logins. Claude Code agents get a `glassmux-browser`
