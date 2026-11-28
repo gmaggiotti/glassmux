@@ -26,8 +26,17 @@ final class MainWindowController: NSWindowController {
         sidebarItem.maximumThickness = 420
         sidebarItem.canCollapse = true
         let contentItem = NSSplitViewItem(viewController: ContentViewController(child: workspaces))
+        // Trace inspector (⌥⌘I): the focused agent's prompts, tool calls,
+        // tokens and cost. Starts hidden.
+        let inspectorHost = NSHostingController(rootView: TraceInspectorView(model: workspaces.inspector))
+        let inspectorItem = NSSplitViewItem(inspectorWithViewController: inspectorHost)
+        inspectorItem.minimumThickness = 280
+        inspectorItem.maximumThickness = 560
+        inspectorItem.canCollapse = true
+        inspectorItem.isCollapsed = true
         splitController.addSplitViewItem(sidebarItem)
         splitController.addSplitViewItem(contentItem)
+        splitController.addSplitViewItem(inspectorItem)
         splitController.splitView.autosaveName = "GlassmuxSidebar"
         window.contentViewController = splitController
         window.setContentSize(NSSize(width: 1200, height: 760))
@@ -114,12 +123,13 @@ extension NSToolbarItem.Identifier {
     static let splitRight = NSToolbarItem.Identifier("splitRight")
     static let splitDown = NSToolbarItem.Identifier("splitDown")
     static let zoomPane = NSToolbarItem.Identifier("zoomPane")
+    static let traceInspector = NSToolbarItem.Identifier("traceInspector")
 }
 
 extension MainWindowController: NSToolbarDelegate {
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
         [.toggleSidebar, .sidebarTrackingSeparator,
-         .flexibleSpace, .newWorkspace, .splitRight, .splitDown, .zoomPane, .space, .appearance, .dictation]
+         .flexibleSpace, .newWorkspace, .splitRight, .splitDown, .zoomPane, .space, .appearance, .dictation, .traceInspector]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -156,6 +166,9 @@ extension MainWindowController: NSToolbarDelegate {
         case .appearance:
             return item("Light/Dark", "Switch between light and dark", "circle.lefthalf.filled",
                         AppearanceController.shared, #selector(AppearanceController.toggleAppearance(_:)))
+        case .traceInspector:
+            return item("Trace", "Show the agent's prompts, tool calls, tokens and cost (⌥⌘I)", "chart.bar.doc.horizontal",
+                        workspaces, #selector(WorkspaceController.toggleTraceInspector(_:)))
         case .dictation:
             return item("Dictation", "Start dictation into the terminal", "mic",
                         self, #selector(dictate(_:)))

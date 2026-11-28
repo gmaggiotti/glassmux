@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             controller.workspaces.newWorkspace(nil)
         }
         controller.workspaces.startSocketServer()
+        controller.workspaces.refreshAllTraces()
         NSApp.activate()
         if let issue = runtime.configIssue {
             NSLog("glassmux: config issue: %@", issue)

@@ -12,6 +12,8 @@ final class WorkspaceController: NSViewController {
     static let resizeStep: CGFloat = 20
 
     let sidebar = SidebarModel()
+    let inspector = TraceInspectorModel()
+    let traces: TraceStore
     /// Called when the last workspace closes.
     var onEmpty: (() -> Void)?
 
@@ -38,6 +40,9 @@ final class WorkspaceController: NSViewController {
 
     init(runtime: GhosttyRuntime) {
         self.runtime = runtime
+        let (pricing, pricingWarning) = Pricing.load(overrides: paths.pricing)
+        if let pricingWarning { NSLog("glassmux: pricing: %@", pricingWarning) }
+        traces = TraceStore(pricing: pricing)
         do {
             store = try EventStore(path: paths.database)
         } catch {
@@ -46,11 +51,14 @@ final class WorkspaceController: NSViewController {
         }
         super.init(nibName: nil, bundle: nil)
         notifier.onOpen = { [weak self] name in self?.show(target: name) }
+        traces.onChange = { [weak self] in self?.renderSidebar() }
+        inspector.onAppear = { [weak self] in self?.refreshAllTraces() }
         // Ages in the sidebar ("working · 3m") need to tick.
         ageTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.renderSidebar()
                 self?.saveSession()
+                self?.refreshAllTraces()
             }
         }
         sidebar.onSelect = { [weak self] id in self?.selectWorkspace(id) }
@@ -132,7 +140,8 @@ final class WorkspaceController: NSViewController {
                                              age: age(a.status), needsAttention: a.status.needsAttention,
                                              branch: a.launch.workdir.branch,
                                              focused: list.selectedID == ws.id && ws.focused == pane,
-                                             resumes: a.resumeConversation != nil)
+                                             resumes: a.resumeConversation != nil,
+                                             usage: usageText(a.name).map { SidebarModel.Usage(cost: $0.cost, tokens: $0.tokens) })
             }
             return SidebarModel.Row(
                 id: ws.id, name: ws.name,
@@ -142,7 +151,8 @@ final class WorkspaceController: NSViewController {
                 statusDetail: ws.status?.detail ?? "",
                 age: ws.status.map(age) ?? "",
                 needsAttention: ws.needsAttention,
-                agents: agents
+                agents: agents,
+                cost: workspaceCost(ws)
             )
         }
         sidebar.selection = list.selectedID
@@ -152,6 +162,49 @@ final class WorkspaceController: NSViewController {
                 + (ws.status?.status == .waiting ? 1 : 0)
         }
         NSApp.dockTile.badgeLabel = waiting > 0 ? "\(waiting)" : nil
+        updateInspector()
+    }
+
+    // MARK: - Traces
+
+    /// Show or hide the trace inspector. Targeted explicitly so it works
+    /// from the menu even when nothing in the window has focus yet.
+    @objc func toggleTraceInspector(_ sender: Any?) {
+        (view.window?.contentViewController as? NSSplitViewController)?.toggleInspector(sender)
+    }
+
+    /// Re-read every Claude Code agent's transcripts (only new bytes).
+    func refreshAllTraces() {
+        for ws in list.workspaces {
+            for agent in ws.agents.values { traces.refresh(agent) }
+        }
+    }
+
+    /// Estimated cost for an agent's sidebar row (tokens go in the tooltip).
+    private func usageText(_ agent: String) -> (cost: String, tokens: String)? {
+        guard let trace = traces.traces[agent], !trace.usage.isZero else { return nil }
+        return (TraceFormat.cost(trace.cost), TraceFormat.tokens(trace.usage.total))
+    }
+
+    private func workspaceCost(_ ws: Workspace) -> String? {
+        let known = ws.agents.values.compactMap { traces.traces[$0.name] }.filter { !$0.usage.isZero }
+        return known.isEmpty ? nil : TraceFormat.cost(known.reduce(0) { $0 + $1.cost })
+    }
+
+    /// Point the inspector at the focused agent, or the workspace's first.
+    private func updateInspector() {
+        let content: TraceInspectorModel.Content
+        if let ws = list.selected,
+           let agent = ws.agents[ws.focused] ?? ws.agentPanes.first.flatMap({ ws.agents[$0] }) {
+            if AgentWorkspace.isClaude(agent.launch.agent) {
+                content = .agent(name: agent.name, trace: traces.traces[agent.name])
+            } else {
+                content = .notClaude(name: agent.name, command: agent.launch.agent)
+            }
+        } else {
+            content = .noAgent
+        }
+        if inspector.content != content { inspector.content = content }
     }
 
     private var dimColor: NSColor {

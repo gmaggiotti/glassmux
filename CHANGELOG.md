@@ -2,6 +2,15 @@
 
 Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/releases).
 
+## Unreleased
+
+- Trace inspector (⌥⌘I): the focused agent's prompts, tool calls (duration,
+  failures, subagents), tokens and estimated cost per turn, with totals per
+  model. The sidebar shows each agent's running cost. Read from Claude
+  Code's transcripts; prices can be overridden in `~/.glassmux/pricing.json`.
+- The close-agent dialog says whether the agent changed anything, counts the
+  commits only on its branch, and confirms your own checkout isn't affected.
+
 ## 0.1.0 (2026-11-27): first preview
 
 - Native macOS terminal on libghostty, with your Ghostty config and themes.

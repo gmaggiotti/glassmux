@@ -11,6 +11,10 @@ moment one needs you.
 - **Live status from Claude Code hooks.** Per-agent state (working, waiting,
   idle) with the current tool call, plus a pane ring, Dock badge and macOS
   notification on permission prompts.
+- **Traces and cost per agent.** Every prompt, tool call (with duration and
+  failures), token count and estimated cost, read from Claude Code's
+  transcripts into an inspector panel (⌥⌘I). No proxy, no API key, nothing
+  leaves your Mac.
 - **Session restore.** Workspaces, split layouts and working directories
   persist across restarts, and Claude Code agents reattach to their
   conversation via `claude --resume`.
@@ -70,6 +74,15 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
   their exact conversation** (`claude --resume`), waiting for you, with
   nothing re-run. Other agents reopen as shells in their worktrees with a
   one-click *Restart Agent*.
+- **Traces, tokens and cost.** The trace inspector (⌥⌘I, or the toolbar)
+  shows the focused agent's timeline: each prompt, the tool calls it led to
+  (command or file, duration, failures, subagent work), the reply, and tokens
+  and cost per turn. Totals split tokens into input, output, cache writes and
+  cache reads, per model. The sidebar shows each agent's running cost. It all
+  comes from the transcripts Claude Code already writes, read incrementally,
+  so there's no proxy and no API key. Cost is an estimate at Anthropic list
+  prices (Claude Code's own total is used when it records a higher one);
+  subscription plans aren't billed per token.
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
 
@@ -201,6 +214,7 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 | Select workspace 1–9 | ⌘1 … ⌘9 |
 | Next / previous workspace | ⇧⌘] / ⇧⌘[ |
 | Toggle sidebar | ⌘B |
+| Toggle trace inspector | ⌥⌘I |
 | Split right / down | ⌘D / ⇧⌘D |
 | Move focus | ⌥⌘ ← → ↑ ↓ |
 | Focus pane 1–9 | ⌃⌘1 … ⌃⌘9 |
@@ -293,6 +307,8 @@ worktree if it was kept. To clean up by hand:
 | glassmux state (worktrees, event log, saved session, socket) | `~/.glassmux`, or set `GLASSMUX_HOME` |
 | Socket path | `GLASSMUX_SOCKET` |
 | Appearance | View → Appearance (System / Light / Dark; default Dark) |
+| Trace prices (USD per million tokens) | `~/.glassmux/pricing.json` overrides or adds models: `{"claude-opus-5-5": {"input": 4, "output": 20, "cacheRead": 0.2}}` (optional `cacheWrite5m`, `cacheWrite1h`) |
+| Claude Code transcripts (read only) | `~/.claude/projects/…`, or `CLAUDE_CONFIG_DIR` |
 
 ## Architecture
 
@@ -315,9 +331,9 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Safe close: never discards uncommitted work or deletes a branch without asking
 - [x] Session restore: workspaces, splits, folders and agents come back after a restart
 - [x] Release `.app` and DMG (`make app`, `make dmg`), app icon
+- [x] Per-agent LLM traces: prompts, tool calls, tokens and estimated cost (Claude Code)
 - [ ] Developer ID signing and notarization
 - [ ] CI
-- [ ] Per-workspace LLM traces (prompts, tool calls, tokens, cost)
 - [ ] In-app browser that agents can drive
 - [ ] Voice control: push-to-talk with local speech recognition, and talking to a specific agent ("socket-api, run the tests"). Plain dictation into the terminal already works.
 - [ ] Later: full CLI and socket API (`new`, `ls`, `send-keys`, `capture`, `kill`, `focus`)

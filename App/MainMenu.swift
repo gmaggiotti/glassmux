@@ -41,6 +41,8 @@ enum MainMenu {
         let viewMenu = NSMenu(title: "View")
         viewMenu.add("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), key: "b",
                      icon: "sidebar.left")
+        viewMenu.add("Toggle Trace Inspector", #selector(WorkspaceController.toggleTraceInspector(_:)), key: "i",
+                     modifiers: [.command, .option], icon: "chart.bar.doc.horizontal", target: ws)
         viewMenu.addItem(.separator())
         let appearance = AppearanceController.shared
         viewMenu.add("Toggle Light/Dark", #selector(AppearanceController.toggleAppearance(_:)),

@@ -22,6 +22,8 @@ final class SidebarModel {
         var age: String
         var needsAttention: Bool
         var agents: [AgentRow]
+        /// Estimated cost of its agents, if any have done work.
+        var cost: String?
 
         /// A workspace that is just one agent of the same name: show the
         /// agent inline instead of as a child row.
@@ -42,6 +44,13 @@ final class SidebarModel {
         var branch: String?
         var focused: Bool
         var resumes: Bool
+        /// Set once the agent has used the model.
+        var usage: Usage?
+    }
+
+    struct Usage: Equatable {
+        var cost: String
+        var tokens: String
     }
 
     enum AgentAction { case reveal, copyBranch, restart, close }
@@ -161,6 +170,7 @@ private struct WorkspaceRow: View {
                     }
                     if !row.agents.isEmpty {
                         Text("· \(row.agents.count) agent\(row.agents.count == 1 ? "" : "s")")
+                        if let cost = row.cost { Text("· \(cost)") }
                     } else if row.paneCount > 1 {
                         Text("· \(row.paneCount) panes")
                     }
@@ -202,6 +212,11 @@ private struct AgentRowView: View {
                         Text(branch).lineLimit(1)
                     }
                     if paneCount > 1 { Text("· \(paneCount) panes") }
+                    if let usage = agent.usage {
+                        Spacer(minLength: 4)
+                        Text(usage.cost).monospacedDigit().lineLimit(1).layoutPriority(1)
+                            .help("\(usage.tokens) tokens, estimated cost. ⌥⌘I shows the trace.")
+                    }
                 }
                 .foregroundStyle(.tertiary)
             }

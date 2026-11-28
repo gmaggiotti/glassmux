@@ -41,7 +41,12 @@ extension WorkspaceController {
             let update = Hooks.interpret(json: payload.data)
             record(target, kind: update.kind, detail: update.detail)
             if let id = update.sessionID { list.setSessionID(id, forAgent: target) }
-            return apply(target, status: update.status, detail: update.detail)
+            let response = apply(target, status: update.status, detail: update.detail)
+            if let agent = list.agent(named: target)?.agent {
+                if let path = update.transcriptPath { traces.noteTranscript(path, forAgent: target) }
+                traces.refresh(agent)
+            }
+            return response
         case let .report(target, status, message):
             record(target, kind: "report", detail: "\(status.rawValue)\(message.map { ": \($0)" } ?? "")")
             return apply(target, status: status, detail: message ?? "")
@@ -304,6 +309,7 @@ extension WorkspaceController {
     /// An agent's pane is gone: clean up its worktree as the user chose, or
     /// keep everything if they weren't asked (the shell exited).
     func finishAgent(_ agent: PaneAgent, pane: PaneID) {
+        traces.forget(agent.name)
         let options = cleanupOnClose.removeValue(forKey: pane) ?? .init(keepWorktree: true)
         do {
             let notes = try AgentWorkspace.cleanup(agent.launch.workdir, options: options)

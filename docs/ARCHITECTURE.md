@@ -34,6 +34,9 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `InheritedEnvironment.swift` | Which inherited variables (a parent Claude Code session's markers) terminals must not get. | — |
 | `Session.swift` | `SessionSnapshot` (versioned JSON) and `WorkspaceList.restore`, which renumbers pane ids. | — |
 | `RelativeAge.swift` | "now", "42s", "5m"… for the sidebar. | — |
+| `Pricing.swift` | `TokenUsage` (input, output, 5m/1h cache writes, cache reads), the built-in list-price table, `~/.glassmux/pricing.json` overrides, cost per response. | — |
+| `Trace.swift` | `TraceBuilder` (one transcript → turns, tool calls, usage), `AgentTrace.merge` (sessions + subagents), `TraceFormat`. | — |
+| `TraceReader.swift` | Where Claude Code keeps transcripts, and incremental reading of an agent's files. | — |
 | `AgentWorkspace.swift` | Name validation, `prepare` (worktree + hooks + exclude), the agent's command line, safe `cleanup` (refuse when dirty unless forced; keep the branch unless asked). `CloseAgentText.swift` words the close dialog. | `workspace.rs` |
 
 Differences from the Rust code, all deliberate:
@@ -197,6 +200,46 @@ glassmux report ─────────────────────�
   `hdiutil` (UDZO). The placeholder icon is drawn by
   `Scripts/make-icon.swift` (`make icon`). Developer ID signing and
   notarization are a later step.
+
+## Traces
+
+The trace inspector (⌥⌘I) and the sidebar's cost come from the transcripts
+Claude Code already writes. There's no proxy, no telemetry endpoint and no
+API key, and nothing leaves the machine.
+
+- **Where.** `~/.claude/projects/<dir>/<session-id>.jsonl` (or under
+  `CLAUDE_CONFIG_DIR`), where `<dir>` is the session's working directory
+  with every non-alphanumeric character replaced by `-`. Subagents write to
+  `<session-id>/subagents/*.jsonl`. Hook payloads carry `transcript_path`,
+  and when one arrives its folder is used instead of the derived name.
+- **Which files are an agent's.** An agent with its own worktree owns every
+  session in that worktree's folder, so its history survives `/clear` and
+  restarts. An agent sharing a directory owns only its current session id.
+- **Format, as observed in Claude Code 2.1.** One JSON object per line.
+  `user` lines are prompts (string or text/image blocks) or `tool_result`
+  blocks (`tool_use_id`, `is_error`). `isMeta` lines and `<command-…>`
+  wrappers are bookkeeping, except a slash command becomes the prompt
+  `/name args`. Each content block of an `assistant` response is its own line,
+  and every one repeats `message.id` and `message.usage`, so usage is counted
+  once per id. `cost-state` lines hold Claude Code's own running total per
+  process (`startTime`, `totalCostUSD`). All other line types are ignored.
+- **Cost.** Each response is priced by model (longest matching id prefix,
+  `[1m]`-style suffixes stripped), with 5-minute and 1-hour cache writes
+  priced separately, ×2 for `speed: "fast"`, and Haiku 5.5's long-prompt
+  rate. Per session the total is the larger of that estimate and Claude
+  Code's recorded total, because Claude Code makes a few requests it doesn't
+  write to the transcript (title generation, retries). Checked against real
+  sessions: estimates match `totalCostUSD` exactly when nothing is missing.
+  Prices are Anthropic's list prices (table dated in
+  `Pricing.builtInAsOf`); subscription plans aren't billed per token.
+- **Reading.** `TraceStore` keeps one `TraceReader` per agent and reads on
+  a utility queue. Each file is read from the last offset, and only complete
+  lines are consumed (Claude Code may be mid-write). A refresh runs on every
+  hook event for the agent, every 15 seconds, at launch and when the
+  inspector opens; concurrent requests coalesce. A 44 MB session with
+  subagents takes about 0.4 s to read the first time.
+- **Other agents.** Codex and others write transcripts in other formats.
+  A reader per format would plug in at `TraceStore.scope(for:)`.
 
 ## libghostty integration
 

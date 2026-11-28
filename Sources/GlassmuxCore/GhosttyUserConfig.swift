@@ -137,6 +137,7 @@ public struct GhosttyUserConfig: Equatable, Sendable {
             "super+shift+a", // New Agent
             "super+shift+u", // Jump to Waiting Agent
             "super+b", // Toggle Sidebar
+            "super+alt+i", // Toggle Trace Inspector
             "super+d", // Split Right
             "super+shift+d", // Split Down
             "super+shift+enter", // Zoom Pane
