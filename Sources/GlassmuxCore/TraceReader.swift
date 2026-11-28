@@ -12,7 +12,9 @@ public enum ClaudeTranscripts {
 
     /// Claude Code names a project's folder after its directory with every
     /// character that isn't a letter or digit replaced by "-".
-    public static func projectDir(for dir: URL, environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
+    public static func projectDir(for dir: URL, environment: [String: String] = ProcessInfo.processInfo.environment)
+        -> URL
+    {
         let encoded = String(dir.standardizedFileURL.path.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
         return configDir(environment: environment)
             .appendingPathComponent("projects", isDirectory: true)
@@ -52,8 +54,9 @@ public final class TraceReader: @unchecked Sendable {
     public func refresh() -> AgentTrace {
         let (main, subagents) = transcriptFiles()
         for url in main + subagents { read(url) }
-        return AgentTrace.merge(main: main.compactMap { files[$0]?.builder },
-                                subagents: subagents.compactMap { files[$0]?.builder })
+        return AgentTrace.merge(
+            main: main.compactMap { files[$0]?.builder },
+            subagents: subagents.compactMap { files[$0]?.builder })
     }
 
     private func transcriptFiles() -> (main: [URL], subagents: [URL]) {
@@ -72,7 +75,8 @@ public final class TraceReader: @unchecked Sendable {
             let file = dir.appendingPathComponent(id + ".jsonl")
             if fm.fileExists(atPath: file.path) { main.append(file) }
             let subDir = dir.appendingPathComponent(id).appendingPathComponent("subagents")
-            for name in ((try? fm.contentsOfDirectory(atPath: subDir.path)) ?? []).sorted() where name.hasSuffix(".jsonl") {
+            for name in ((try? fm.contentsOfDirectory(atPath: subDir.path)) ?? []).sorted()
+            where name.hasSuffix(".jsonl") {
                 subagents.append(subDir.appendingPathComponent(name))
             }
         }
@@ -86,17 +90,21 @@ public final class TraceReader: @unchecked Sendable {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return }
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0
-        if size < state.offset { state = FileState(builder: TraceBuilder(pricing: pricing)) } // rewritten
-        guard size > state.offset else { files[url] = state; return }
+        if size < state.offset { state = FileState(builder: TraceBuilder(pricing: pricing)) }  // rewritten
+        guard size > state.offset else {
+            files[url] = state
+            return
+        }
         try? handle.seek(toOffset: state.offset)
         guard let data = try? handle.read(upToCount: Int(size - state.offset)),
-              let lastNewline = data.lastIndex(of: UInt8(ascii: "\n")) else {
+            let lastNewline = data.lastIndex(of: UInt8(ascii: "\n"))
+        else {
             files[url] = state
             return
         }
         var lineStart = data.startIndex
-        for i in data.startIndex ... lastNewline where data[i] == UInt8(ascii: "\n") {
-            if i > lineStart { state.builder.consume(line: data[lineStart ..< i]) }
+        for i in data.startIndex...lastNewline where data[i] == UInt8(ascii: "\n") {
+            if i > lineStart { state.builder.consume(line: data[lineStart..<i]) }
             lineStart = i + 1
         }
         state.offset += UInt64(lastNewline - data.startIndex + 1)

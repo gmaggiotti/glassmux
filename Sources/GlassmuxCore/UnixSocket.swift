@@ -127,15 +127,15 @@ struct LineReader {
         var chunk = [UInt8](repeating: 0, count: 64 * 1024)
         while true {
             if let newline = buffer.firstIndex(of: 0x0A) {
-                let line = buffer[buffer.startIndex ..< newline]
-                buffer.removeSubrange(buffer.startIndex ... newline)
+                let line = buffer[buffer.startIndex..<newline]
+                buffer.removeSubrange(buffer.startIndex...newline)
                 return Data(line)
             }
             // Cap a single message at 8 MiB so a broken client can't eat memory.
             guard buffer.count < 8 << 20 else { return nil }
             let n = read(fd, &chunk, chunk.count)
             guard n > 0 else { return nil }
-            buffer.append(contentsOf: chunk[0 ..< n])
+            buffer.append(contentsOf: chunk[0..<n])
         }
     }
 }
@@ -158,7 +158,8 @@ private func sockaddrUnix(_ path: URL) throws -> sockaddr_un {
     let bytes = Array(path.path.utf8)
     let capacity = MemoryLayout.size(ofValue: addr.sun_path)
     guard bytes.count < capacity else {
-        throw GlassmuxError("socket path \(path.path) is too long (max \(capacity - 1) bytes); set GLASSMUX_SOCKET to a shorter path")
+        throw GlassmuxError(
+            "socket path \(path.path) is too long (max \(capacity - 1) bytes); set GLASSMUX_SOCKET to a shorter path")
     }
     withUnsafeMutableBytes(of: &addr.sun_path) { buf in
         buf.copyBytes(from: bytes)

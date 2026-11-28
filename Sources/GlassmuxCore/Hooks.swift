@@ -75,9 +75,10 @@ public enum Hooks {
         default:
             (status, detail) = (nil, "")
         }
-        return HookUpdate(status: status, kind: kind, detail: oneLine(detail, max: 160),
-                          sessionID: (payload["session_id"] as? String).flatMap { $0.isEmpty ? nil : $0 },
-                          transcriptPath: (payload["transcript_path"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+        return HookUpdate(
+            status: status, kind: kind, detail: oneLine(detail, max: 160),
+            sessionID: (payload["session_id"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+            transcriptPath: (payload["transcript_path"] as? String).flatMap { $0.isEmpty ? nil : $0 })
     }
 
     /// "Bash: cargo test", "Edit: src/main.rs", or just the tool name.
@@ -105,7 +106,7 @@ public enum Hooks {
 
         var settings: Any = [String: Any]()
         if let data = try? Data(contentsOf: path),
-           !String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            !String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         {
             do {
                 settings = try JSONSerialization.jsonObject(with: data)

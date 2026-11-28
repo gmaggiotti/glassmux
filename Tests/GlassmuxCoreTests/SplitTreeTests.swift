@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import GlassmuxCore
 
 /// Ported from the Rust layout.rs tests, plus focus-after-close rules.
@@ -22,8 +23,9 @@ struct SplitTreeTests {
         #expect(n.panes == [1, 2, 3])
         let l = n.layout(in: area, gap: 1)
         #expect(l[1].frame == CGRect(x: 401, y: 0, width: 400, height: 300))
-        #expect(l[2].frame == CGRect(x: 401, y: 300, width: 400, height: 299)
-            || l[2].frame == CGRect(x: 401, y: 301, width: 400, height: 299))
+        #expect(
+            l[2].frame == CGRect(x: 401, y: 300, width: 400, height: 299)
+                || l[2].frame == CGRect(x: 401, y: 301, width: 400, height: 299))
         let missing = n.split(99, axis: .down, new: 4)
         #expect(!missing)
     }
@@ -73,7 +75,8 @@ struct SplitTreeTests {
         n.setRatio(0.25, at: [])
         n.setRatio(5, at: [true])
         guard case let .split(_, r0, _, second) = n, case let .split(_, r1, _, _) = second else {
-            Issue.record("shape changed"); return
+            Issue.record("shape changed")
+            return
         }
         #expect(r0 == 0.25)
         #expect(r1 == SplitNode.maxRatio)
@@ -103,7 +106,9 @@ struct WorkspaceListTests {
 
     @Test func selectByIndexAndWrap() {
         var list = WorkspaceList()
-        list.add(); list.add(); list.add()
+        list.add()
+        list.add()
+        list.add()
         let ok = list.select(index: 0)
         let outOfRange = list.select(index: 8)
         #expect(ok && !outOfRange)

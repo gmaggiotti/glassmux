@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import GlassmuxCore
 
 struct AgentWorkspaceTests {
@@ -55,34 +56,40 @@ struct AgentWorkspaceTests {
     @Test func prepareResumesAKeptWorktree() throws {
         let tmp = try TempDir()
         let repo = try makeRepo(in: tmp)
-        let first = try AgentWorkspace.prepare(name: "a", agent: "codex", from: repo, worktree: true,
-                                               paths: tmp.paths, cli: "g")
+        let first = try AgentWorkspace.prepare(
+            name: "a", agent: "codex", from: repo, worktree: true,
+            paths: tmp.paths, cli: "g")
         try "wip\n".write(to: first.dir.appendingPathComponent("wip.txt"), atomically: true, encoding: .utf8)
-        let again = try AgentWorkspace.prepare(name: "a", agent: "codex", from: repo, worktree: true,
-                                               paths: tmp.paths, cli: "g")
+        let again = try AgentWorkspace.prepare(
+            name: "a", agent: "codex", from: repo, worktree: true,
+            paths: tmp.paths, cli: "g")
         #expect(again == first)
-        #expect(FileManager.default.fileExists(atPath: again.dir.appendingPathComponent("wip.txt").path),
-                "uncommitted work is still there")
+        #expect(
+            FileManager.default.fileExists(atPath: again.dir.appendingPathComponent("wip.txt").path),
+            "uncommitted work is still there")
     }
 
     @Test func prepareFromInsideAnotherAgentsWorktreeUsesTheMainRepo() throws {
         let tmp = try TempDir()
         let repo = try makeRepo(in: tmp)
-        let first = try AgentWorkspace.prepare(name: "agent-1", agent: "claude", from: repo, worktree: true,
-                                               paths: tmp.paths, cli: "g")
+        let first = try AgentWorkspace.prepare(
+            name: "agent-1", agent: "claude", from: repo, worktree: true,
+            paths: tmp.paths, cli: "g")
         // Started from agent-1's pane: still the main repo's worktree folder,
         // branched from the main checkout's HEAD, not from glassmux/agent-1.
         try "x\n".write(to: first.dir.appendingPathComponent("only-in-agent-1"), atomically: true, encoding: .utf8)
         try git(first.dir, "add", "only-in-agent-1")
         try git(first.dir, "commit", "-q", "-m", "agent-1 work")
-        let second = try AgentWorkspace.prepare(name: "agent-2", agent: "claude", from: first.dir, worktree: true,
-                                                paths: tmp.paths, cli: "g")
+        let second = try AgentWorkspace.prepare(
+            name: "agent-2", agent: "claude", from: first.dir, worktree: true,
+            paths: tmp.paths, cli: "g")
         #expect(second.dir.path == tmp.paths.worktrees.appendingPathComponent("repo/agent-2").path)
         #expect(second.repo?.path == repo.path)
         #expect(!FileManager.default.fileExists(atPath: second.dir.appendingPathComponent("only-in-agent-1").path))
         // And again (e.g. a retry): resumes instead of failing.
-        let again = try AgentWorkspace.prepare(name: "agent-2", agent: "claude", from: first.dir, worktree: true,
-                                               paths: tmp.paths, cli: "g")
+        let again = try AgentWorkspace.prepare(
+            name: "agent-2", agent: "claude", from: first.dir, worktree: true,
+            paths: tmp.paths, cli: "g")
         #expect(again == second)
     }
 
@@ -92,8 +99,9 @@ struct AgentWorkspaceTests {
         let dest = tmp.paths.worktrees.appendingPathComponent("repo/b")
         try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
         #expect(throws: GlassmuxError.self) {
-            try AgentWorkspace.prepare(name: "b", agent: "codex", from: repo, worktree: true,
-                                       paths: tmp.paths, cli: "g")
+            try AgentWorkspace.prepare(
+                name: "b", agent: "codex", from: repo, worktree: true,
+                paths: tmp.paths, cli: "g")
         }
     }
 
@@ -102,16 +110,18 @@ struct AgentWorkspaceTests {
         let repo = try tmp.sub("empty")
         try git(repo, "init", "-q")
         #expect(throws: GlassmuxError.self) {
-            try AgentWorkspace.prepare(name: "a", agent: "codex", from: repo, worktree: true,
-                                       paths: tmp.paths, cli: "g")
+            try AgentWorkspace.prepare(
+                name: "a", agent: "codex", from: repo, worktree: true,
+                paths: tmp.paths, cli: "g")
         }
     }
 
     @Test func cleanupRefusesDirtyWorktreeAndKeepsBranch() throws {
         let tmp = try TempDir()
         let repo = try makeRepo(in: tmp)
-        let p = try AgentWorkspace.prepare(name: "w", agent: "codex", from: repo, worktree: true,
-                                           paths: tmp.paths, cli: "g")
+        let p = try AgentWorkspace.prepare(
+            name: "w", agent: "codex", from: repo, worktree: true,
+            paths: tmp.paths, cli: "g")
         try "change\n".write(to: p.dir.appendingPathComponent("README"), atomically: true, encoding: .utf8)
 
         #expect(throws: GlassmuxError.self) { try AgentWorkspace.cleanup(p, options: .init()) }
@@ -126,34 +136,39 @@ struct AgentWorkspaceTests {
     @Test func resumesExistingBranchAfterCleanup() throws {
         let tmp = try TempDir()
         let repo = try makeRepo(in: tmp)
-        var p = try AgentWorkspace.prepare(name: "r", agent: "codex", from: repo, worktree: true,
-                                           paths: tmp.paths, cli: "g")
+        var p = try AgentWorkspace.prepare(
+            name: "r", agent: "codex", from: repo, worktree: true,
+            paths: tmp.paths, cli: "g")
         try "agent work\n".write(to: p.dir.appendingPathComponent("work.txt"), atomically: true, encoding: .utf8)
         try git(p.dir, "add", "work.txt")
         try git(p.dir, "commit", "-q", "-m", "agent commit")
         _ = try AgentWorkspace.cleanup(p, options: .init())
 
-        p = try AgentWorkspace.prepare(name: "r", agent: "codex", from: repo, worktree: true,
-                                       paths: tmp.paths, cli: "g")
+        p = try AgentWorkspace.prepare(
+            name: "r", agent: "codex", from: repo, worktree: true,
+            paths: tmp.paths, cli: "g")
         #expect(FileManager.default.fileExists(atPath: p.dir.appendingPathComponent("work.txt").path))
     }
 
     @Test func resumesAfterWorktreeDeletedByHand() throws {
         let tmp = try TempDir()
         let repo = try makeRepo(in: tmp)
-        let p = try AgentWorkspace.prepare(name: "h", agent: "codex", from: repo, worktree: true,
-                                           paths: tmp.paths, cli: "g")
+        let p = try AgentWorkspace.prepare(
+            name: "h", agent: "codex", from: repo, worktree: true,
+            paths: tmp.paths, cli: "g")
         try FileManager.default.removeItem(at: p.dir)
         // `git worktree prune` runs first, so the branch can be checked out again.
-        _ = try AgentWorkspace.prepare(name: "h", agent: "codex", from: repo, worktree: true,
-                                       paths: tmp.paths, cli: "g")
+        _ = try AgentWorkspace.prepare(
+            name: "h", agent: "codex", from: repo, worktree: true,
+            paths: tmp.paths, cli: "g")
     }
 
     @Test func cleanupDeletesBranchOnlyWhenAsked() throws {
         let tmp = try TempDir()
         let repo = try makeRepo(in: tmp)
-        let p = try AgentWorkspace.prepare(name: "d", agent: "codex", from: repo, worktree: true,
-                                           paths: tmp.paths, cli: "g")
+        let p = try AgentWorkspace.prepare(
+            name: "d", agent: "codex", from: repo, worktree: true,
+            paths: tmp.paths, cli: "g")
         let notes = try AgentWorkspace.cleanup(p, options: .init(deleteBranch: true))
         #expect(notes.last == "deleted branch glassmux/d")
         #expect(!Git.branchExists(repo, "glassmux/d"))
@@ -162,8 +177,9 @@ struct AgentWorkspaceTests {
     @Test func cleanupCanKeepWorktree() throws {
         let tmp = try TempDir()
         let repo = try makeRepo(in: tmp)
-        let p = try AgentWorkspace.prepare(name: "k", agent: "codex", from: repo, worktree: true,
-                                           paths: tmp.paths, cli: "g")
+        let p = try AgentWorkspace.prepare(
+            name: "k", agent: "codex", from: repo, worktree: true,
+            paths: tmp.paths, cli: "g")
         let notes = try AgentWorkspace.cleanup(p, options: .init(keepWorktree: true, deleteBranch: true))
         #expect(notes == ["kept worktree \(p.dir.path)"])
         #expect(Git.branchExists(repo, "glassmux/k"))

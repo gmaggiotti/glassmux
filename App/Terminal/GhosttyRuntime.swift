@@ -31,7 +31,8 @@ struct GhosttyRuntime {
         }
         let files = config.files.map(\.path).joined(separator: ", ")
         NSLog("glassmux: ghostty config files: [%@], theme: %@", files, String(describing: config.theme))
-        return GhosttyRuntime(controller: controller, configIssue: issues.isEmpty ? nil : issues.joined(separator: "\n\n"))
+        return GhosttyRuntime(
+            controller: controller, configIssue: issues.isEmpty ? nil : issues.joined(separator: "\n\n"))
     }
 
     /// Light half used when the user's config sets no theme.
@@ -52,14 +53,16 @@ struct GhosttyRuntime {
             // No theme configured: Ghostty's default colors are dark-only, so
             // the terminal would ignore light mode. Keep them for dark and
             // supply a light theme, so the terminal follows the window.
-            return TerminalTheme(light: lookup(defaultLightTheme) ?? TerminalConfiguration(),
-                                 dark: TerminalConfiguration())
+            return TerminalTheme(
+                light: lookup(defaultLightTheme) ?? TerminalConfiguration(),
+                dark: TerminalConfiguration())
         case let .single(name):
             let config = lookup(name) ?? TerminalConfiguration()
             return TerminalTheme(light: config, dark: config)
         case let .lightDark(light, dark):
-            return TerminalTheme(light: lookup(light) ?? TerminalConfiguration(),
-                                 dark: lookup(dark) ?? TerminalConfiguration())
+            return TerminalTheme(
+                light: lookup(light) ?? TerminalConfiguration(),
+                dark: lookup(dark) ?? TerminalConfiguration())
         }
     }
 }

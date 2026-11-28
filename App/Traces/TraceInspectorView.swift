@@ -28,13 +28,17 @@ struct TraceInspectorView: View {
                 ContentUnavailableView {
                     Label("No agent here", systemImage: "chart.bar.xaxis")
                 } description: {
-                    Text("Start one with File → New Agent… (⇧⌘A). Its prompts, tool calls, tokens and cost show up here.")
+                    Text(
+                        "Start one with File → New Agent… (⇧⌘A). Its prompts, tool calls, tokens and cost show up here."
+                    )
                 }
             case let .notClaude(name, command):
                 ContentUnavailableView {
                     Label(name, systemImage: "sparkles")
                 } description: {
-                    Text("Traces come from Claude Code's transcripts. “\(command)” doesn't write any glassmux can read yet.")
+                    Text(
+                        "Traces come from Claude Code's transcripts. “\(command)” doesn't write any glassmux can read yet."
+                    )
                 }
             case let .agent(name, nil):
                 ContentUnavailableView {
@@ -101,8 +105,9 @@ private struct TraceDetail: View {
             }
             GridRow {
                 Stat(title: "Prompts", value: "\(trace.prompts)", symbol: "text.bubble")
-                Stat(title: "Tool calls", value: "\(trace.toolCalls)", symbol: "wrench.and.screwdriver",
-                     note: trace.failedTools > 0 ? "\(trace.failedTools) failed" : nil)
+                Stat(
+                    title: "Tool calls", value: "\(trace.toolCalls)", symbol: "wrench.and.screwdriver",
+                    note: trace.failedTools > 0 ? "\(trace.failedTools) failed" : nil)
             }
         }
     }
@@ -124,10 +129,14 @@ private struct TraceDetail: View {
 
     private var footnote: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Estimated at Anthropic list prices (\(Pricing.builtInAsOf))\(trace.usesReportedCost ? ", or Claude Code's own total where it's higher" : ""). Subscription plans aren't billed per token.")
+            Text(
+                "Estimated at Anthropic list prices (\(Pricing.builtInAsOf))\(trace.usesReportedCost ? ", or Claude Code's own total where it's higher" : ""). Subscription plans aren't billed per token."
+            )
             if !trace.unpricedModels.isEmpty {
-                Text("No price for \(trace.unpricedModels.joined(separator: ", ")); its tokens are counted but not its cost. Add it to ~/.glassmux/pricing.json.")
-                    .foregroundStyle(.orange)
+                Text(
+                    "No price for \(trace.unpricedModels.joined(separator: ", ")); its tokens are counted but not its cost. Add it to ~/.glassmux/pricing.json."
+                )
+                .foregroundStyle(.orange)
             }
         }
         .font(.caption2)

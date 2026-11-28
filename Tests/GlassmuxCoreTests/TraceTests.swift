@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import GlassmuxCore
 
 /// Builds transcript lines shaped like the ones Claude Code writes.
@@ -9,22 +10,32 @@ private enum T {
     }
 
     static func prompt(_ text: String, at time: String, session: String = "s1", meta: Bool = false) -> String {
-        var o: [String: Any] = ["type": "user", "uuid": "u-\(text.hashValue)", "timestamp": time, "sessionId": session,
-                                "message": ["role": "user", "content": text]]
+        var o: [String: Any] = [
+            "type": "user", "uuid": "u-\(text.hashValue)", "timestamp": time, "sessionId": session,
+            "message": ["role": "user", "content": text],
+        ]
         if meta { o["isMeta"] = true }
         return json(o)
     }
 
-    static func usage(input: Int = 10, output: Int = 100, read: Int = 1000, write: Int = 0, oneHour: Int = 0) -> [String: Any] {
-        ["input_tokens": input, "output_tokens": output, "cache_read_input_tokens": read,
-         "cache_creation_input_tokens": write,
-         "cache_creation": ["ephemeral_5m_input_tokens": write - oneHour, "ephemeral_1h_input_tokens": oneHour]]
+    static func usage(input: Int = 10, output: Int = 100, read: Int = 1000, write: Int = 0, oneHour: Int = 0)
+        -> [String: Any]
+    {
+        [
+            "input_tokens": input, "output_tokens": output, "cache_read_input_tokens": read,
+            "cache_creation_input_tokens": write,
+            "cache_creation": ["ephemeral_5m_input_tokens": write - oneHour, "ephemeral_1h_input_tokens": oneHour],
+        ]
     }
 
-    static func assistant(id: String, at time: String, model: String = "claude-opus-5-5",
-                          block: [String: Any], usage: [String: Any] = usage()) -> String {
-        json(["type": "assistant", "timestamp": time, "sessionId": "s1", "uuid": UUID().uuidString,
-              "message": ["id": id, "model": model, "role": "assistant", "content": [block], "usage": usage]])
+    static func assistant(
+        id: String, at time: String, model: String = "claude-opus-5-5",
+        block: [String: Any], usage: [String: Any] = usage()
+    ) -> String {
+        json([
+            "type": "assistant", "timestamp": time, "sessionId": "s1", "uuid": UUID().uuidString,
+            "message": ["id": id, "model": model, "role": "assistant", "content": [block], "usage": usage],
+        ])
     }
 
     static func toolUse(_ id: String, _ name: String, _ input: [String: Any]) -> [String: Any] {
@@ -34,8 +45,10 @@ private enum T {
     static func toolResult(_ id: String, at time: String, error: Bool? = nil) -> String {
         var block: [String: Any] = ["type": "tool_result", "tool_use_id": id, "content": "ok"]
         if let error { block["is_error"] = error }
-        return json(["type": "user", "timestamp": time, "sessionId": "s1", "uuid": UUID().uuidString,
-                     "message": ["role": "user", "content": [block]]])
+        return json([
+            "type": "user", "timestamp": time, "sessionId": "s1", "uuid": UUID().uuidString,
+            "message": ["role": "user", "content": [block]],
+        ])
     }
 
     static func build(_ lines: [String], pricing: Pricing = .builtIn) -> TraceBuilder {
@@ -48,8 +61,9 @@ private enum T {
 struct PricingTests {
     @Test func estimatesEachTokenKindAtItsRate() {
         // Opus 5.5: $4 in, $20 out, $0.20 cache read, writes 1.25x / 2x input.
-        let usage = TokenUsage(input: 1_000_000, output: 1_000_000, cacheWrite5m: 1_000_000,
-                               cacheWrite1h: 1_000_000, cacheRead: 1_000_000)
+        let usage = TokenUsage(
+            input: 1_000_000, output: 1_000_000, cacheWrite5m: 1_000_000,
+            cacheWrite1h: 1_000_000, cacheRead: 1_000_000)
         let cost = Pricing.builtIn.cost(usage, model: "claude-opus-5-5")!
         #expect(abs(cost - (4 + 20 + 5 + 8 + 0.2)) < 1e-9)
     }
@@ -79,7 +93,8 @@ struct PricingTests {
     @Test func overridesMergeOverTheBuiltInTable() throws {
         let tmp = try TempDir()
         let file = tmp.url.appendingPathComponent("pricing.json")
-        try #"{"claude-opus-5-5": {"input": 1, "output": 2, "cacheRead": 0}, "my-model": {"input": 3, "output": 3, "cacheRead": 3}}"#
+        try
+            #"{"claude-opus-5-5": {"input": 1, "output": 2, "cacheRead": 0}, "my-model": {"input": 3, "output": 3, "cacheRead": 3}}"#
             .write(to: file, atomically: true, encoding: .utf8)
         let (pricing, warning) = Pricing.load(overrides: file)
         #expect(warning == nil)
@@ -109,7 +124,8 @@ struct TraceBuilderTests {
             T.prompt("fix the tests", at: "2026-11-28T10:00:00.000Z"),
             T.assistant(id: "m1", at: "2026-11-28T10:00:01.000Z", block: ["type": "thinking", "thinking": ""]),
             T.assistant(id: "m1", at: "2026-11-28T10:00:02.000Z", block: ["type": "text", "text": "Running them."]),
-            T.assistant(id: "m1", at: "2026-11-28T10:00:03.000Z", block: T.toolUse("t1", "Bash", ["command": "swift test"])),
+            T.assistant(
+                id: "m1", at: "2026-11-28T10:00:03.000Z", block: T.toolUse("t1", "Bash", ["command": "swift test"])),
         ])
         #expect(b.turns.count == 1)
         let turn = b.turns[0]
@@ -142,7 +158,8 @@ struct TraceBuilderTests {
             T.prompt("first", at: "2026-11-28T10:00:00Z"),
             T.prompt("Caveat: injected context", at: "2026-11-28T10:00:00Z", meta: true),
             T.prompt("<local-command-stdout>ok</local-command-stdout>", at: "2026-11-28T10:00:01Z"),
-            T.prompt("<command-name>/model</command-name>\n<command-args>opus</command-args>", at: "2026-11-28T10:00:02Z"),
+            T.prompt(
+                "<command-name>/model</command-name>\n<command-args>opus</command-args>", at: "2026-11-28T10:00:02Z"),
             T.prompt("second", at: "2026-11-28T10:00:03Z"),
         ])
         #expect(b.turns.map(\.prompt) == ["first", "/model opus", "second"])
@@ -151,9 +168,11 @@ struct TraceBuilderTests {
     @Test func unknownModelsCountTokensButNotCost() {
         let b = T.build([
             T.prompt("hi", at: "2026-11-28T10:00:00Z"),
-            T.assistant(id: "m1", at: "2026-11-28T10:00:01Z", model: "mystery-1", block: ["type": "text", "text": "x"]),
-            T.assistant(id: "m2", at: "2026-11-28T10:00:02Z", model: "<synthetic>",
-                        block: ["type": "text", "text": "error"], usage: T.usage(input: 0, output: 0, read: 0)),
+            T.assistant(
+                id: "m1", at: "2026-11-28T10:00:01Z", model: "mystery-1", block: ["type": "text", "text": "x"]),
+            T.assistant(
+                id: "m2", at: "2026-11-28T10:00:02Z", model: "<synthetic>",
+                block: ["type": "text", "text": "error"], usage: T.usage(input: 0, output: 0, read: 0)),
         ])
         #expect(b.unpricedModels == ["mystery-1"])
         #expect(b.turns[0].cost == 0)
@@ -170,11 +189,21 @@ struct TraceBuilderTests {
     @Test func toolPathsAreShownRelativeToTheAgentsDirectory() {
         let home = "/Users/someone"
         let cwd = "/Users/someone/src/app"
-        #expect(TraceBuilder.toolSummary(name: "Read", input: ["file_path": "/Users/someone/src/app/Sources/a.swift"], cwd: cwd, home: home) == "Sources/a.swift")
-        #expect(TraceBuilder.toolSummary(name: "Read", input: ["file_path": "/Users/someone/.zshrc"], cwd: cwd, home: home) == "~/.zshrc")
-        #expect(TraceBuilder.toolSummary(name: "Read", input: ["file_path": "/etc/hosts"], cwd: cwd, home: home) == "/etc/hosts")
+        #expect(
+            TraceBuilder.toolSummary(
+                name: "Read", input: ["file_path": "/Users/someone/src/app/Sources/a.swift"], cwd: cwd, home: home)
+                == "Sources/a.swift")
+        #expect(
+            TraceBuilder.toolSummary(name: "Read", input: ["file_path": "/Users/someone/.zshrc"], cwd: cwd, home: home)
+                == "~/.zshrc")
+        #expect(
+            TraceBuilder.toolSummary(name: "Read", input: ["file_path": "/etc/hosts"], cwd: cwd, home: home)
+                == "/etc/hosts")
         // Commands are left alone, even when they contain paths.
-        #expect(TraceBuilder.toolSummary(name: "Bash", input: ["command": "cat /Users/someone/src/app/x"], cwd: cwd, home: home) == "cat /Users/someone/src/app/x")
+        #expect(
+            TraceBuilder.toolSummary(
+                name: "Bash", input: ["command": "cat /Users/someone/src/app/x"], cwd: cwd, home: home)
+                == "cat /Users/someone/src/app/x")
     }
 
     @Test func garbageLinesAreIgnored() {
@@ -187,13 +216,15 @@ struct AgentTraceTests {
     @Test func subagentWorkFoldsIntoTheTurnThatSpawnedIt() {
         let main = T.build([
             T.prompt("one", at: "2026-11-28T10:00:00Z"),
-            T.assistant(id: "m1", at: "2026-11-28T10:00:01Z", block: T.toolUse("t", "Agent", ["description": "explore"])),
+            T.assistant(
+                id: "m1", at: "2026-11-28T10:00:01Z", block: T.toolUse("t", "Agent", ["description": "explore"])),
             T.prompt("two", at: "2026-11-28T11:00:00Z"),
         ])
         let sub = T.build([
             T.prompt("explore the repo", at: "2026-11-28T10:00:02Z"),
-            T.assistant(id: "s1", at: "2026-11-28T10:00:03Z", model: "claude-haiku-5-5",
-                        block: T.toolUse("g", "Grep", ["pattern": "TODO"])),
+            T.assistant(
+                id: "s1", at: "2026-11-28T10:00:03Z", model: "claude-haiku-5-5",
+                block: T.toolUse("g", "Grep", ["pattern": "TODO"])),
         ])
         let trace = AgentTrace.merge(main: [main], subagents: [sub])
         #expect(trace.turns.map(\.prompt) == ["one", "two"])
@@ -215,17 +246,19 @@ struct AgentTraceTests {
         ]
         let estimate = T.build(lines).byModel.values.reduce(0) { $0 + $1.cost }
         // Two processes (a resume): the last record of each counts.
-        let reported = T.build(lines + [
-            T.json(["type": "cost-state", "sessionId": "s1", "startTime": 1, "totalCostUSD": 0.5]),
-            T.json(["type": "cost-state", "sessionId": "s1", "startTime": 1, "totalCostUSD": 1.0]),
-            T.json(["type": "cost-state", "sessionId": "s1", "startTime": 2, "totalCostUSD": 0.25]),
-        ])
+        let reported = T.build(
+            lines + [
+                T.json(["type": "cost-state", "sessionId": "s1", "startTime": 1, "totalCostUSD": 0.5]),
+                T.json(["type": "cost-state", "sessionId": "s1", "startTime": 1, "totalCostUSD": 1.0]),
+                T.json(["type": "cost-state", "sessionId": "s1", "startTime": 2, "totalCostUSD": 0.25]),
+            ])
         let withReport = AgentTrace.merge(main: [reported], subagents: [])
         #expect(withReport.cost == 1.25)
         #expect(withReport.usesReportedCost)
         #expect(abs(withReport.estimatedCost - estimate) < 1e-12)
 
-        let lower = T.build(lines + [T.json(["type": "cost-state", "sessionId": "s1", "startTime": 1, "totalCostUSD": 0.0])])
+        let lower = T.build(
+            lines + [T.json(["type": "cost-state", "sessionId": "s1", "startTime": 1, "totalCostUSD": 0.0])])
         let withoutReport = AgentTrace.merge(main: [lower], subagents: [])
         #expect(abs(withoutReport.cost - estimate) < 1e-12)
         #expect(!withoutReport.usesReportedCost)
@@ -265,13 +298,19 @@ struct TraceReaderTests {
     @Test func picksUpSubagentsAndCanLimitToSessions() throws {
         let tmp = try TempDir()
         let dir = try tmp.sub("project")
-        try (T.prompt("mine", at: "2026-11-28T10:00:00Z") + "\n").write(to: dir.appendingPathComponent("a.jsonl"), atomically: true, encoding: .utf8)
-        try (T.prompt("theirs", at: "2026-11-28T10:00:00Z") + "\n").write(to: dir.appendingPathComponent("b.jsonl"), atomically: true, encoding: .utf8)
+        try (T.prompt("mine", at: "2026-11-28T10:00:00Z") + "\n").write(
+            to: dir.appendingPathComponent("a.jsonl"), atomically: true, encoding: .utf8)
+        try (T.prompt("theirs", at: "2026-11-28T10:00:00Z") + "\n").write(
+            to: dir.appendingPathComponent("b.jsonl"), atomically: true, encoding: .utf8)
         let subDir = dir.appendingPathComponent("a/subagents")
         try FileManager.default.createDirectory(at: subDir, withIntermediateDirectories: true)
-        try ([T.prompt("sub", at: "2026-11-28T10:00:01Z"),
-              T.assistant(id: "x", at: "2026-11-28T10:00:02Z", block: T.toolUse("g", "Glob", ["pattern": "*.swift"]))]
-            .joined(separator: "\n") + "\n").write(to: subDir.appendingPathComponent("agent-1.jsonl"), atomically: true, encoding: .utf8)
+        try
+            ([
+                T.prompt("sub", at: "2026-11-28T10:00:01Z"),
+                T.assistant(id: "x", at: "2026-11-28T10:00:02Z", block: T.toolUse("g", "Glob", ["pattern": "*.swift"])),
+            ]
+            .joined(separator: "\n") + "\n").write(
+                to: subDir.appendingPathComponent("agent-1.jsonl"), atomically: true, encoding: .utf8)
 
         let all = TraceReader(scope: .allSessions(dir), pricing: .builtIn).refresh()
         #expect(all.turns.map(\.prompt).sorted() == ["mine", "theirs"])
@@ -282,10 +321,15 @@ struct TraceReaderTests {
 
     @Test func projectDirMatchesClaudeCodesNaming() {
         let env = ["CLAUDE_CONFIG_DIR": "/cfg"]
-        #expect(ClaudeTranscripts.projectDir(for: URL(fileURLWithPath: "/Users/me/.glassmux/worktrees/app/agent-1"), environment: env).path
-            == "/cfg/projects/-Users-me--glassmux-worktrees-app-agent-1")
-        #expect(ClaudeTranscripts.projectDir(for: URL(fileURLWithPath: "/tmp/claude-501/x_y"), environment: env).lastPathComponent
-            == "-tmp-claude-501-x-y")
+        #expect(
+            ClaudeTranscripts.projectDir(
+                for: URL(fileURLWithPath: "/Users/me/.glassmux/worktrees/app/agent-1"), environment: env
+            ).path
+                == "/cfg/projects/-Users-me--glassmux-worktrees-app-agent-1")
+        #expect(
+            ClaudeTranscripts.projectDir(for: URL(fileURLWithPath: "/tmp/claude-501/x_y"), environment: env)
+                .lastPathComponent
+                == "-tmp-claude-501-x-y")
     }
 }
 

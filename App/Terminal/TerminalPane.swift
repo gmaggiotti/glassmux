@@ -19,17 +19,19 @@ final class TerminalPane: NSObject {
     /// - Parameters:
     ///   - command: run this instead of the login shell (agents).
     ///   - environment: extra variables for the shell and everything it runs.
-    init(id: PaneID, controller: TerminalController, workingDirectory: String,
-         command: String? = nil, environment: [String: String] = [:])
-    {
+    init(
+        id: PaneID, controller: TerminalController, workingDirectory: String,
+        command: String? = nil, environment: [String: String] = [:]
+    ) {
         self.id = id
         view = GlassmuxTerminalView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         self.workingDirectory = workingDirectory
         super.init()
         view.delegate = self
         view.controller = controller
-        view.configuration = TerminalSurfaceOptions(backend: .exec, workingDirectory: workingDirectory,
-                                                    envVars: environment, command: command)
+        view.configuration = TerminalSurfaceOptions(
+            backend: .exec, workingDirectory: workingDirectory,
+            envVars: environment, command: command)
     }
 
     func focus() {
@@ -71,7 +73,7 @@ extension TerminalPane: TerminalSurfaceTitleDelegate, TerminalSurfaceCloseDelega
     /// so web links are opened here; anything else is left alone.
     func terminalShouldHandleOpenURL(_ url: String, kind _: TerminalOpenURLKind) -> Bool {
         guard let url = URL(string: url),
-              ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "")
+            ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "")
         else { return false }
         NSWorkspace.shared.open(url)
         return true

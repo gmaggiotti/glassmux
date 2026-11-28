@@ -1,4 +1,5 @@
 import Foundation
+
 @testable import GlassmuxCore
 
 /// A temporary directory removed when the test is done with it.
@@ -32,8 +33,12 @@ final class TempDir {
 /// Run git with a fixed identity, so tests don't depend on the user's config.
 @discardableResult
 func git(_ dir: URL, _ args: String...) throws -> String {
-    try Git.run(dir, ["-c", "user.name=glassmux-test", "-c", "user.email=test@example.invalid",
-                      "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"] + args)
+    try Git.run(
+        dir,
+        [
+            "-c", "user.name=glassmux-test", "-c", "user.email=test@example.invalid",
+            "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main",
+        ] + args)
 }
 
 /// A repository with one commit.

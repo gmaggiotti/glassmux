@@ -100,7 +100,9 @@ public indirect enum SplitNode: Equatable, Codable, Sendable {
 
     /// Divider frames (one per split), with the path to that split so a drag
     /// can update its ratio.
-    public func dividers(in rect: CGRect, gap: CGFloat) -> [(path: [Bool], axis: SplitAxis, frame: CGRect, parent: CGRect)] {
+    public func dividers(in rect: CGRect, gap: CGFloat) -> [(
+        path: [Bool], axis: SplitAxis, frame: CGRect, parent: CGRect
+    )] {
         var out: [([Bool], SplitAxis, CGRect, CGRect)] = []
         func walk(_ node: SplitNode, _ rect: CGRect, _ path: [Bool]) {
             guard case let .split(axis, ratio, first, second) = node else { return }
@@ -162,7 +164,7 @@ public indirect enum SplitNode: Equatable, Codable, Sendable {
         for depth in stride(from: leafPath.count - 1, through: 0, by: -1) {
             let ancestor = Array(leafPath.prefix(depth))
             guard let entry = splits.first(where: { $0.path == ancestor }), entry.axis == axis,
-                  case let .split(_, ratio, _, _)? = node(at: ancestor)
+                case let .split(_, ratio, _, _)? = node(at: ancestor)
             else { continue }
             let usable = max((axis == .right ? entry.parent.width : entry.parent.height) - gap, 1)
             setRatio(ratio + Double(sign * points / usable), at: ancestor)
@@ -255,7 +257,8 @@ public func neighbor(
         default:
             return nil
         }
-        let misalign = direction == .left || direction == .right
+        let misalign =
+            direction == .left || direction == .right
             ? abs(b.minY - a.minY) : abs(b.minX - a.minX)
         return (gap, misalign, pane)
     }

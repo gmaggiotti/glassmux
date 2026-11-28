@@ -46,9 +46,10 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
                 name: ws.name, tree: ws.tree, focused: ws.focused, zoomed: ws.zoomed,
                 directories: dirs,
                 agents: ws.agents.mapValues {
-                    AgentSnapshot(name: $0.name, launch: $0.launch,
-                                  lastStatus: $0.status.status, lastDetail: $0.status.detail,
-                                  sessionID: $0.sessionID)
+                    AgentSnapshot(
+                        name: $0.name, launch: $0.launch,
+                        lastStatus: $0.status.status, lastDetail: $0.status.detail,
+                        sessionID: $0.sessionID)
                 }
             )
         }
@@ -74,7 +75,7 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let snapshot = try? decoder.decode(SessionSnapshot.self, from: data),
-              snapshot.version == currentVersion, !snapshot.workspaces.isEmpty
+            snapshot.version == currentVersion, !snapshot.workspaces.isEmpty
         else { return nil }
         return snapshot
     }
@@ -89,11 +90,11 @@ public struct RestoredPane: Equatable, Sendable {
     public var agent: PaneAgent?
 }
 
-public extension WorkspaceList {
+extension WorkspaceList {
     /// Rebuild workspaces from a snapshot. Pane ids are renumbered (they're
     /// only unique within a run); layouts, ratios, focus and zoom are kept.
     /// Agents come back as *exited*: their process didn't survive.
-    mutating func restore(_ snapshot: SessionSnapshot, now: Date = Date()) -> [RestoredPane] {
+    public mutating func restore(_ snapshot: SessionSnapshot, now: Date = Date()) -> [RestoredPane] {
         var restored: [RestoredPane] = []
         for saved in snapshot.workspaces {
             // Skip names already in use (restoring twice, or a clash).
@@ -109,18 +110,22 @@ public extension WorkspaceList {
                 guard let new = mapping[old], !isNameTaken(agent.name) else { continue }
                 agents[new] = PaneAgent(
                     name: agent.name, launch: agent.launch,
-                    status: StatusInfo(status: .exited,
-                                       detail: "not running since the app restarted",
-                                       since: now, updated: now, needsAttention: false),
+                    status: StatusInfo(
+                        status: .exited,
+                        detail: "not running since the app restarted",
+                        since: now, updated: now, needsAttention: false),
                     sessionID: agent.sessionID
                 )
             }
-            let id = appendRestored(name: saved.name, tree: tree, focused: focused,
-                                    zoomed: saved.zoomed && tree.panes.count > 1, agents: agents)
+            let id = appendRestored(
+                name: saved.name, tree: tree, focused: focused,
+                zoomed: saved.zoomed && tree.panes.count > 1, agents: agents)
             for old in saved.tree.panes {
                 let new = mapping[old]!
-                restored.append(RestoredPane(workspace: id, pane: new,
-                                             directory: saved.directories[old], agent: agents[new]))
+                restored.append(
+                    RestoredPane(
+                        workspace: id, pane: new,
+                        directory: saved.directories[old], agent: agents[new]))
             }
         }
         if let index = snapshot.selectedIndex, workspaces.indices.contains(index) {

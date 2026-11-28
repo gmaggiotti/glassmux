@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import GlassmuxCore
 
 struct SocketProtocolTests {
@@ -10,7 +11,8 @@ struct SocketProtocolTests {
     }
 
     @Test func requestsRoundTrip() throws {
-        let payload = JSONValue.parse(Data(#"{"hook_event_name":"PreToolUse","tool_input":{"command":"ls"},"n":3,"ok":true,"x":null}"#.utf8))
+        let payload = JSONValue.parse(
+            Data(#"{"hook_event_name":"PreToolUse","tool_input":{"command":"ls"},"n":3,"ok":true,"x":null}"#.utf8))
         for r in [
             Request(.hook(workspace: "auth", payload: payload)),
             Request(.report(workspace: "auth", status: .waiting, message: "needs you")),
@@ -23,8 +25,9 @@ struct SocketProtocolTests {
 
     @Test func wireFormatIsStable() throws {
         let line = try LineCodec.encode(Request(.report(workspace: "a", status: .idle, message: "done")))
-        #expect(String(decoding: line, as: UTF8.self)
-            == #"{"cmd":"report","message":"done","status":"idle","v":1,"workspace":"a"}"# + "\n")
+        #expect(
+            String(decoding: line, as: UTF8.self)
+                == #"{"cmd":"report","message":"done","status":"idle","v":1,"workspace":"a"}"# + "\n")
     }
 
     @Test func rejectsUnknownVersionCommandAndStatus() {
@@ -39,7 +42,8 @@ struct SocketProtocolTests {
     }
 
     @Test func hookPayloadSurvivesForInterpretation() {
-        let payload = JSONValue.parse(Data(#"{"hook_event_name":"Notification","message":"Claude needs your permission"}"#.utf8))
+        let payload = JSONValue.parse(
+            Data(#"{"hook_event_name":"Notification","message":"Claude needs your permission"}"#.utf8))
         let u = Hooks.interpret(json: payload.data)
         #expect(u.status == .waiting)
         #expect(u.detail == "Claude needs your permission")
@@ -119,7 +123,7 @@ struct AgentStatusTests {
         var list = WorkspaceList()
         let (ws, p1) = list.add(name: "team", agent: launch(), now: t0)
         let p2 = list.splitFocused(.right, agent: launch(), agentName: "api", now: t0)!
-        let p3 = list.splitFocused(.down)! // a plain shell
+        let p3 = list.splitFocused(.down)!  // a plain shell
         #expect(list.selected?.agentPanes == [p1, p2])
         #expect(list.agent(in: p3) == nil)
         #expect(list.agent(named: "api")?.pane == p2)
@@ -137,7 +141,7 @@ struct AgentStatusTests {
     @Test func reportsTransitionsAndAttention() {
         var list = WorkspaceList()
         let a = list.add(name: "auth", agent: launch(), now: t0)
-        list.add() // select another workspace, so "auth" isn't being looked at
+        list.add()  // select another workspace, so "auth" isn't being looked at
         let t1 = list.report(target: "auth", status: .working, detail: "Bash: ls", now: t0 + 5)
         #expect(t1?.from == .starting && t1?.to == .working && t1?.pane == a.pane)
         // Same status: no transition, but the detail moves on.
@@ -163,10 +167,10 @@ struct AgentStatusTests {
         var list = WorkspaceList()
         let (_, p1) = list.add(name: "a", agent: launch(), now: t0)
         list.splitFocused(.right, agent: launch(), agentName: "b", now: t0)
-        list.toggleZoom() // "b" fills the workspace; "a" is hidden
+        list.toggleZoom()  // "b" fills the workspace; "a" is hidden
         list.report(target: "a", status: .waiting, detail: "needs you", now: t0)
         #expect(list.agent(named: "a")?.agent.status.needsAttention == true)
-        list.focus(pane: p1) // unzooms onto it
+        list.focus(pane: p1)  // unzooms onto it
         #expect(list.agent(named: "a")?.agent.status.needsAttention == false)
     }
 

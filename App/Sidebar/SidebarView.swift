@@ -85,16 +85,18 @@ struct SidebarView: View {
     let model: SidebarModel
 
     var body: some View {
-        List(selection: Binding(
-            get: { model.selectedItem },
-            set: { item in
-                switch item {
-                case let .workspace(id)?: model.onSelect?(id)
-                case let .agent(ws, pane)?: model.onFocusAgent?(ws, pane)
-                case nil: break
+        List(
+            selection: Binding(
+                get: { model.selectedItem },
+                set: { item in
+                    switch item {
+                    case let .workspace(id)?: model.onSelect?(id)
+                    case let .agent(ws, pane)?: model.onFocusAgent?(ws, pane)
+                    case nil: break
+                    }
                 }
-            }
-        )) {
+            )
+        ) {
             Section("Workspaces") {
                 ForEach(model.rows) { row in
                     WorkspaceRow(row: row)
@@ -119,7 +121,9 @@ struct SidebarView: View {
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom) {
             HStack {
-                Button { model.onNew?() } label: {
+                Button {
+                    model.onNew?()
+                } label: {
                     Label("New Workspace", systemImage: "plus")
                 }
                 .buttonStyle(.borderless)
