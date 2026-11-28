@@ -5,7 +5,7 @@
 CLT_TESTING_PLUGINS := /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
 SWIFT_TEST_FLAGS := $(if $(filter /Library/Developer/CommandLineTools,$(shell xcode-select -p 2>/dev/null)),-Xswiftc -plugin-path -Xswiftc $(CLT_TESTING_PLUGINS))
 
-.PHONY: bootstrap test core
+.PHONY: bootstrap test core lint format check
 
 ## Check the toolchain needed to build the app.
 bootstrap:
@@ -18,6 +18,16 @@ core:
 ## Run GlassmuxCore unit tests (no Xcode needed).
 test:
 	swift test $(SWIFT_TEST_FLAGS)
+
+SWIFT_SOURCES := App Sources Tests Scripts Package.swift
+
+## Check formatting and style with swift-format (ships with Xcode); see .swift-format.
+lint:
+	swift format lint --strict --recursive --parallel $(SWIFT_SOURCES)
+
+## Rewrite the sources in place to satisfy `make lint`.
+format:
+	swift format --in-place --recursive --parallel $(SWIFT_SOURCES)
 
 # ".noindex" keeps Spotlight from listing every intermediate Glassmux.app.
 DERIVED := build/DerivedData.noindex
@@ -33,6 +43,15 @@ project:
 ## Build the app (Debug).
 build: project
 	$(XCODEBUILD) -configuration Debug build -quiet
+
+## What CI runs: tests, lint, and a Debug build that fails on any warning.
+## With -quiet, xcodebuild prints only warnings and errors, so any line
+## containing "warning:" fails the check (AGENTS.md asks for zero warnings).
+check: test lint project
+	@mkdir -p build
+	set -o pipefail; $(XCODEBUILD) -configuration Debug build -quiet 2>&1 | tee build/check.log
+	@if grep -q 'warning:' build/check.log; then echo "✗ build has warnings (see above)"; exit 1; fi
+	@echo "✓ make check passed"
 
 ## Build and launch the app.
 run: build

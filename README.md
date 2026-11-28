@@ -198,6 +198,8 @@ make run         # generates the Xcode project, builds (Debug) and launches
 | `make app` | Optimized build to `build/release/Glassmux.app` |
 | `make dmg` | `make app`, then an unsigned DMG in `build/` |
 | `make test` | Unit tests (no Xcode needed) |
+| `make check` | Tests, `swift-format` lint and a build with zero warnings (what CI runs) |
+| `make format` | Fix formatting in place |
 | `make clean` | Delete all build outputs |
 
 Signing with a Developer ID and notarization are planned. Until then builds
@@ -347,8 +349,8 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Session restore: workspaces, splits, folders and agents come back after a restart
 - [x] Release `.app` and DMG (`make app`, `make dmg`), app icon
 - [x] Per-agent LLM traces: prompts, tool calls, tokens and estimated cost (Claude Code)
+- [x] CI: tests, lint and a zero-warning build on every PR
 - [ ] Developer ID signing and notarization
-- [ ] CI
 - [ ] In-app browser that agents can drive
 - [ ] Voice control: push-to-talk with local speech recognition, and talking to a specific agent ("socket-api, run the tests"). Plain dictation into the terminal already works.
 - [ ] Later: full CLI and socket API (`new`, `ls`, `send-keys`, `capture`, `kill`, `focus`)
@@ -357,8 +359,8 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 glassmux is built to be developed with coding agents. Point yours at
 [AGENTS.md](AGENTS.md) for the commands, code map, conventions and how to
-verify changes headlessly. Run `make test` and `make build` (zero warnings)
-before opening a PR.
+verify changes headlessly. Run `make check` (tests, lint, zero-warning
+build) before opening a PR; CI runs the same thing.
 
 ## License
 

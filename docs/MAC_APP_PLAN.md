@@ -181,6 +181,10 @@ tests cover the protocol encoding.
 - `make check` = `swift test` + `xcodebuild build` + `swiftformat --lint`
   (or `swift-format lint`) with zero warnings.
 - CI: GitHub Actions on `macos-latest` running `make check`.
+
+> **Done (2026-11-28):** `make check` runs tests, `swift-format` lint
+> (config in `.swift-format`) and a Debug build that fails on any warning.
+> CI uses `macos-26` rather than `macos-latest`, because it needs Xcode 26+.
 - README: install (DMG and build from source), shortcuts, CLI, roadmap.
 
 ### M7: In-app browser that agents can drive

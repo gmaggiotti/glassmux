@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # libghostty-spm needs Swift 6.2 (Xcode 26+), which macos-latest may lag behind.
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Use the newest Xcode on the image: swift-format ships with Xcode, and
+      # an older formatter can disagree with the one contributors run locally.
+      - name: Select Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Check toolchain
+        run: make bootstrap
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build
+            build/DerivedData.noindex/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved', 'project.yml') }}
+
+      - name: make check
+        run: make check
