@@ -4,6 +4,8 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+## 0.2.0 (2026-11-29)
+
 - A finished agent no longer turns orange after a minute: Claude Code's
   "waiting for your input" reminder (`idle_prompt`) is logged but doesn't
   count as blocked. Only permission prompts and questions do.
