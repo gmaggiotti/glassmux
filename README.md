@@ -393,6 +393,7 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] In-app browser that agents can drive (`glassmux browser`, ⇧⌘B)
 - [ ] Voice control: push-to-talk with local speech recognition, and talking to a specific agent ("socket-api, run the tests"). Plain dictation into the terminal already works.
 - [x] `glassmux ls` and `glassmux focus`
+- [ ] Later: remote agents over SSH, starting with live status (sidebar and notifications) from a forwarded socket that only accepts status reports
 - [ ] Later: the rest of the CLI and socket API (`new`, `send-keys`, `capture`, `kill`)
 
 ## Contributing
