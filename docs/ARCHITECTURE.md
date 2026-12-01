@@ -215,8 +215,10 @@ glassmux report ─────────────────────�
   (ad-hoc signed, hook helper in `Contents/MacOS`, icon from
   `App/Assets.xcassets`). `make dmg` wraps it with an Applications link using
   `hdiutil` (UDZO). The placeholder icon is drawn by
-  `Scripts/make-icon.swift` (`make icon`). Developer ID signing and
-  notarization are a later step.
+  `Scripts/make-icon.swift` (`make icon`). `make signed-dmg` re-signs a
+  copy with the Developer ID and hardened runtime (CLI first, then the app),
+  and notarizes and staples both the app and the DMG. `make release` publishes
+  that DMG.
 
 ## Traces
 

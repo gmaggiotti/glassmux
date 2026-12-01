@@ -32,7 +32,7 @@ one needs you.
 
 Free and open source (MIT).
 
-**[Download the preview build](https://github.com/gmaggiotti/glassmux/releases/latest)** (unsigned, macOS 14+, Apple Silicon)
+**[Download for Mac](https://github.com/gmaggiotti/glassmux/releases/latest)** (signed and notarized, macOS 14+, Apple Silicon)
 or **[build from source](#build-from-source)** · [install notes](#install) ·
 [website](https://gmaggiotti.github.io/glassmux/)
 
@@ -155,37 +155,25 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
 
 ## Install
 
-### Preview build (unsigned)
+### Download
 
 **[Download the latest DMG from GitHub Releases](https://github.com/gmaggiotti/glassmux/releases/latest)** (macOS 14+ on Apple
 Silicon).
 
-The preview isn't signed with an Apple Developer ID or notarized yet, so macOS
-blocks it the first time and says it can't verify the app. To open it:
+Open the DMG, drag **Glassmux** to **Applications**, and open it normally. The
+current release is signed with an Apple Developer ID and notarized by Apple
+(0.1.0 wasn't).
 
-1. Open the DMG and drag **Glassmux** to **Applications**.
-2. Open Glassmux once. When macOS warns that it can't verify it, click
-   **Done**.
-3. Go to **System Settings → Privacy & Security**, scroll to the message
-   about Glassmux, and click **Open Anyway**, then confirm. After that it
-   opens normally.
-
-Or, from Terminal: `xattr -dr com.apple.quarantine /Applications/Glassmux.app`.
-
-**Verify before you open it.** Each release has a SHA-256 checksum, and the
-DMG is built from the tagged source ([v0.1.0](https://github.com/gmaggiotti/glassmux/tree/v0.1.0)), so you can check it or
-rebuild it yourself:
+Each release has a SHA-256 checksum. To check a download, put both files in
+one folder and run:
 
 ```bash
-shasum -a 256 -c Glassmux-0.1.0.dmg.sha256
+shasum -a 256 -c Glassmux-0.2.0.dmg.sha256
 ```
-
-Signed, notarized builds will replace the preview once there's a Developer ID;
-then it opens with a normal double-click.
 
 ### Build from source
 
-Building it yourself needs no Gatekeeper steps (about 30 seconds):
+Building it yourself takes about 30 seconds:
 
 ```bash
 git clone https://github.com/gmaggiotti/glassmux.git
@@ -211,14 +199,17 @@ make run         # generates the Xcode project, builds (Debug) and launches
 | --- | --- |
 | `make run` | Debug build, then launch |
 | `make app` | Optimized build to `build/release/Glassmux.app` |
-| `make dmg` | `make app`, then an unsigned DMG in `build/` |
+| `make dmg` | `make app`, then an ad-hoc signed DMG in `build/` |
+| `make signed-dmg` | `make app`, then a signed, notarized DMG in `build/signed/` (maintainers) |
 | `make test` | Unit tests (no Xcode needed) |
 | `make check` | Tests, `swift-format` lint and a build with zero warnings (what CI runs) |
 | `make format` | Fix formatting in place |
 | `make clean` | Delete all build outputs |
 
-Signing with a Developer ID and notarization are planned. Until then builds
-are ad-hoc signed, which is why Gatekeeper asks on first open.
+`make signed-dmg` (and `make release`, which uses it) needs a Developer ID
+Application certificate and a notarytool keychain profile, created once with
+`xcrun notarytool store-credentials glassmux-notary`. Override them with
+`SIGN_IDENTITY=…` and `NOTARY_PROFILE=…`.
 
 ## Quick start
 
@@ -398,7 +389,7 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Release `.app` and DMG (`make app`, `make dmg`), app icon
 - [x] Per-agent LLM traces: prompts, tool calls, tokens and estimated cost (Claude Code)
 - [x] CI: tests, lint and a zero-warning build on every PR
-- [ ] Developer ID signing and notarization
+- [x] Developer ID signing and notarization
 - [x] In-app browser that agents can drive (`glassmux browser`, ⇧⌘B)
 - [ ] Voice control: push-to-talk with local speech recognition, and talking to a specific agent ("socket-api, run the tests"). Plain dictation into the terminal already works.
 - [x] `glassmux ls` and `glassmux focus`

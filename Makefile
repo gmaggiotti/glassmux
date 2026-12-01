@@ -34,7 +34,7 @@ DERIVED := build/DerivedData.noindex
 APP := $(DERIVED)/Build/Products/Debug/Glassmux.app
 XCODEBUILD := xcodebuild -project glassmux.xcodeproj -scheme Glassmux -destination 'platform=macOS,arch=arm64' -derivedDataPath $(DERIVED)
 
-.PHONY: project build run app dmg icon clean release
+.PHONY: project build run app dmg signed-dmg icon clean release-check release
 
 ## Generate glassmux.xcodeproj from project.yml.
 project:
@@ -85,11 +85,53 @@ icon:
 clean:
 	rm -rf build
 
-## Publish a GitHub release for the current version: builds the DMG, writes
-## its checksum, and uploads both with that version's CHANGELOG section as
-## notes. Needs the GitHub CLI (brew install gh; gh auth login) and main pushed.
-release: dmg
-	cd build && shasum -a 256 Glassmux-$(VERSION).dmg > Glassmux-$(VERSION).dmg.sha256
+SIGN_IDENTITY ?= Developer ID Application
+NOTARY_PROFILE ?= glassmux-notary
+# Kept apart from `make dmg`'s output, so neither can overwrite the other.
+SIGNED := build/signed
+SIGNED_DMG := $(SIGNED)/Glassmux-$(VERSION).dmg
+NOTARIZE := xcrun notarytool submit --keychain-profile "$(NOTARY_PROFILE)" --wait
+
+## Build a Developer ID signed, notarized and stapled DMG in build/signed.
+## Uploads the app and the DMG to Apple. If Apple rejects one there is no
+## ticket, so stapling fails and stops the build.
+signed-dmg: app
+	rm -rf $(SIGNED) && mkdir -p $(SIGNED)/dmg
+	ditto build/release/Glassmux.app $(SIGNED)/dmg/Glassmux.app
+	codesign --force --options runtime --timestamp --sign "$(SIGN_IDENTITY)" \
+		$(SIGNED)/dmg/Glassmux.app/Contents/MacOS/glassmux-cli
+	codesign --force --options runtime --timestamp --sign "$(SIGN_IDENTITY)" $(SIGNED)/dmg/Glassmux.app
+	codesign --verify --deep --strict $(SIGNED)/dmg/Glassmux.app
+	ditto -c -k --keepParent $(SIGNED)/dmg/Glassmux.app $(SIGNED)/app.zip
+	$(NOTARIZE) $(SIGNED)/app.zip
+	xcrun stapler staple $(SIGNED)/dmg/Glassmux.app
+	ln -s /Applications $(SIGNED)/dmg/Applications
+	hdiutil create -volname "Glassmux $(VERSION)" -srcfolder $(SIGNED)/dmg -ov -format UDZO $(SIGNED_DMG) -quiet
+	codesign --force --timestamp --sign "$(SIGN_IDENTITY)" $(SIGNED_DMG)
+	$(NOTARIZE) $(SIGNED_DMG)
+	xcrun stapler staple $(SIGNED_DMG)
+	spctl -a -t exec $(SIGNED)/dmg/Glassmux.app
+	spctl -a -t open --context context:primary-signature $(SIGNED_DMG)
+	rm -rf $(SIGNED)/dmg $(SIGNED)/app.zip
+	@echo "built $(SIGNED_DMG) (signed and notarized)"
+
+## Refuse to release anything but pushed, unpublished source, before the slow
+## build: the DMG should match its tag, and a published version is never replaced.
+release-check:
+	@test -z "$$(git status --porcelain)" || { echo "✗ uncommitted changes: commit them first"; exit 1; }
+	@git fetch --quiet origin main
+	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse FETCH_HEAD)" || { echo "✗ HEAD isn't origin/main: push or pull first"; exit 1; }
+	@grep -qF 'CFBundleShortVersionString: "$(VERSION)"' project.yml || { echo "✗ App/Info.plist is stale: run make project"; exit 1; }
+	@grep -q '^## $(VERSION) ' CHANGELOG.md || { echo "✗ CHANGELOG.md has no $(VERSION) section: add one"; exit 1; }
+	@gh auth status >/dev/null 2>&1 || { echo "✗ not logged in to GitHub: run gh auth login"; exit 1; }
+	@if gh release view v$(VERSION) >/dev/null 2>&1; then echo "✗ v$(VERSION) is already published: bump the version in project.yml"; exit 1; fi
+
+## Publish a GitHub release for the current version: builds the signed DMG,
+## writes its checksum, and uploads both with that version's CHANGELOG section
+## as notes. Needs the GitHub CLI (brew install gh; gh auth login) and main pushed.
+release: release-check
+	$(MAKE) signed-dmg
+	cd $(SIGNED) && shasum -a 256 Glassmux-$(VERSION).dmg > Glassmux-$(VERSION).dmg.sha256
 	awk '/^## $(VERSION) /{on=1; next} /^## /{on=0} on' CHANGELOG.md > build/release-notes.md
-	gh release create v$(VERSION) build/Glassmux-$(VERSION).dmg build/Glassmux-$(VERSION).dmg.sha256 \
+	gh release create v$(VERSION) $(SIGNED_DMG) $(SIGNED_DMG).sha256 \
 		--title "Glassmux $(VERSION)" --notes-file build/release-notes.md --target main
