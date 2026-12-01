@@ -32,7 +32,7 @@ one needs you.
 
 Free and open source (MIT).
 
-**[Download for Mac](https://github.com/gmaggiotti/glassmux/releases/latest)** (signed and notarized, macOS 14+, Apple Silicon)
+**[Download for Mac](https://github.com/gmaggiotti/glassmux/releases/latest/download/Glassmux.dmg)** (signed and notarized, macOS 14+, Apple Silicon)
 or **[build from source](#build-from-source)** · [install notes](#install) ·
 [website](https://gmaggiotti.github.io/glassmux/)
 
@@ -157,7 +157,7 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
 
 ### Download
 
-**[Download the latest DMG from GitHub Releases](https://github.com/gmaggiotti/glassmux/releases/latest)** (macOS 14+ on Apple
+**[Download Glassmux.dmg](https://github.com/gmaggiotti/glassmux/releases/latest/download/Glassmux.dmg)** ([all releases](https://github.com/gmaggiotti/glassmux/releases)) (macOS 14+ on Apple
 Silicon).
 
 Open the DMG, drag **Glassmux** to **Applications**, and open it normally. The

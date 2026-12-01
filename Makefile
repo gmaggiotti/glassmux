@@ -135,3 +135,5 @@ release: release-check
 	awk '/^## $(VERSION) /{on=1; next} /^## /{on=0} on' CHANGELOG.md > build/release-notes.md
 	gh release create v$(VERSION) $(SIGNED_DMG) $(SIGNED_DMG).sha256 \
 		--title "Glassmux $(VERSION)" --notes-file build/release-notes.md --target main
+	cp $(SIGNED_DMG) $(SIGNED)/Glassmux.dmg
+	gh release upload v$(VERSION) $(SIGNED)/Glassmux.dmg
