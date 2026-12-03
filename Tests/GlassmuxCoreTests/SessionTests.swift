@@ -173,3 +173,117 @@ struct InheritedEnvironmentTests {
             ])
     }
 }
+
+/// The shell left open after an agent exits loads libghostty's shell
+/// integration the way libghostty would. Runs the real snippet under
+/// /bin/sh with a fake shell that prints what it was started with.
+struct FallbackShellTests {
+    let tmp: TempDir
+    let resources: URL
+
+    init() throws {
+        tmp = try TempDir()
+        resources = try tmp.sub("resources")
+    }
+
+    /// Fake integration scripts, so the snippet finds them.
+    func installScripts() throws {
+        let si = resources.appendingPathComponent("shell-integration")
+        for file in ["bash/ghostty.bash", "zsh/.zshenv"] {
+            let url = si.appendingPathComponent(file)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try "".write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+
+    /// Runs the tail of `agentCommand` with `$SHELL` set to a fake shell
+    /// named `shell`, and returns what that shell saw.
+    func run(shell: String, env: [String: String] = [:]) throws -> [String: String] {
+        let bin = try tmp.sub("bin-\(shell)")
+        let fake = bin.appendingPathComponent(shell)
+        let vars = [
+            "ENV", "HISTFILE", "ZDOTDIR", "GHOSTTY_BASH_INJECT", "GHOSTTY_BASH_ENV",
+            "GHOSTTY_BASH_UNEXPORT_HISTFILE", "GHOSTTY_ZSH_ZDOTDIR",
+        ]
+        // As bash, it answers the version check: 5, or 3 when FAKE_OLD_BASH is set.
+        let script =
+            "#!/bin/sh\nif [ \"$1\" = -c ]; then [ -z \"$FAKE_OLD_BASH\" ]; exit; fi\necho \"args=$*\"\n"
+            + vars.map { "printenv \($0) >/dev/null && echo \"\($0)=$(printenv \($0))\"\n" }.joined()
+        try script.write(to: fake, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", AgentWorkspace.fallbackShell]
+        process.environment = [
+            "PATH": "/usr/bin:/bin", "HOME": "/home/u", "SHELL": fake.path,
+            "GHOSTTY_RESOURCES_DIR": resources.path,
+        ].merging(env) { $1 }
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        try process.run()
+        process.waitUntilExit()
+        let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        return Dictionary(
+            out.split(separator: "\n").compactMap { line in
+                line.firstIndex(of: "=").map { (String(line[..<$0]), String(line[line.index(after: $0)...])) }
+            }, uniquingKeysWith: { $1 })
+    }
+
+    var si: String { resources.appendingPathComponent("shell-integration").path }
+
+    @Test func agentCommandEndsWithTheFallbackShell() {
+        let c = AgentWorkspace.agentCommand(agent: "codex", prompt: nil, cli: "g")
+        #expect(c.hasSuffix("exited 'agent exited' >/dev/null 2>&1; " + AgentWorkspace.fallbackShell))
+    }
+
+    @Test func bashStartsInjectedInPOSIXMode() throws {
+        try installScripts()
+        let seen = try run(shell: "bash")
+        #expect(seen["args"] == "--posix -l")
+        #expect(seen["GHOSTTY_BASH_INJECT"] == "1")
+        #expect(seen["ENV"] == "\(si)/bash/ghostty.bash")
+        #expect(seen["GHOSTTY_BASH_ENV"] == nil)
+        // History stays in ~/.bash_history, not POSIX mode's ~/.sh_history.
+        #expect(seen["HISTFILE"] == "/home/u/.bash_history")
+        #expect(seen["GHOSTTY_BASH_UNEXPORT_HISTFILE"] == "1")
+    }
+
+    @Test func bashKeepsTheUsersENVAndHISTFILE() throws {
+        try installScripts()
+        let seen = try run(shell: "bash", env: ["ENV": "/home/u/.envrc", "HISTFILE": "/h/custom"])
+        #expect(seen["GHOSTTY_BASH_ENV"] == "/home/u/.envrc")
+        #expect(seen["HISTFILE"] == "/h/custom")
+        #expect(seen["GHOSTTY_BASH_UNEXPORT_HISTFILE"] == nil)
+    }
+
+    @Test func zshStartsWithTheIntegrationZDOTDIR() throws {
+        try installScripts()
+        let plain = try run(shell: "zsh")
+        #expect(plain["args"] == "-l")
+        #expect(plain["ZDOTDIR"] == "\(si)/zsh")
+        #expect(plain["GHOSTTY_ZSH_ZDOTDIR"] == nil)
+
+        let custom = try run(shell: "zsh", env: ["ZDOTDIR": "/home/u/.config/zsh"])
+        #expect(custom["ZDOTDIR"] == "\(si)/zsh")
+        #expect(custom["GHOSTTY_ZSH_ZDOTDIR"] == "/home/u/.config/zsh")
+    }
+
+    @Test func otherShellsOldBashAndMissingScriptsStartPlain() throws {
+        let noScripts = try run(shell: "bash")
+        #expect(noScripts["args"] == "-l")
+        #expect(noScripts["GHOSTTY_BASH_INJECT"] == nil)
+        #expect(noScripts["ENV"] == nil)
+
+        try installScripts()
+        // macOS's bash 3.2 ignores ENV under --posix.
+        let old = try run(shell: "bash", env: ["FAKE_OLD_BASH": "1"])
+        #expect(old["args"] == "-l")
+        #expect(old["GHOSTTY_BASH_INJECT"] == nil && old["HISTFILE"] == nil)
+
+        let fish = try run(shell: "fish")
+        #expect(fish["args"] == "-l")
+        #expect(fish["ZDOTDIR"] == nil && fish["ENV"] == nil)
+    }
+}
