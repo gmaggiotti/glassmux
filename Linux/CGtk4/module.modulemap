@@ -1,0 +1,6 @@
+// Only gives GlassmuxGtkShims GTK 4's compiler flags (pkg-config gtk4).
+// Swift code reaches GTK through swift-cross-ui's Gtk module instead.
+module CGtk4 [system] {
+    header "shim.h"
+    export *
+}

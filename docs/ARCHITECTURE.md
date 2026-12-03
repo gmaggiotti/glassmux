@@ -17,7 +17,9 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `Tests/GlassmuxCoreTests/` | Swift Testing unit tests. Git tests use real repos in temp dirs. |
 | `project.yml` | XcodeGen spec for the `Glassmux` app target (`make project` → `glassmux.xcodeproj`, gitignored). |
 | `App/` | The AppKit app: `AppDelegate`, `MainMenu`, `MainWindowController`, `Workspaces/`, `Sidebar/`, `Terminal/`. |
-| `Scripts/bootstrap.sh` | Toolchain check behind `make bootstrap`. |
+| `Scripts/bootstrap.sh` | Toolchain check behind `make bootstrap`; on Linux it also builds libghostty. |
+| `Linux/` | The GTK 4 app ([LINUX_APP_PLAN.md](LINUX_APP_PLAN.md)); see [libghostty on Linux](#libghostty-on-linux). |
+| `Scripts/build-libghostty.sh`, `patches/ghostty/` | Builds `vendor/libghostty-linux/` (gitignored) from the pinned Ghostty commit, with our patch. |
 
 ### GlassmuxCore today
 
@@ -516,3 +518,163 @@ So `glassmux send-keys <ws> <text> -e` = `paste(text:)` then `sendKey(.enter)`.
 - `terminalDidClose(processAlive:)` fires when the shell exits; for now that
   closes the window.
 
+
+## libghostty on Linux
+
+`libghostty-spm` is macOS-only, so on Linux we build libghostty from
+Ghostty's source and embed it in GTK 4 ourselves. Everything here was read
+from Ghostty at the same commit the macOS package wraps (`56de3f0f6786`)
+and checked with the M1 test window (`Linux/GhosttyTestWindow`).
+
+### Building it
+
+`Scripts/build-libghostty.sh` (run by `make bootstrap` on Linux):
+
+- Downloads Zig **0.17.1** (sha256-checked) and a shallow Ghostty checkout
+  into `vendor/`, resets it, applies `patches/ghostty/*.patch` in order,
+  and runs `zig build -Dapp-runtime=none -Doptimize=Debug -j2`.
+- Installs `vendor/libghostty-linux/lib/libghostty.so` (Ghostty's
+  `ghostty-internal.so`, whose SONAME is already `libghostty.so`) and
+  `include/ghostty.h`. A stamp of commit, mode and patch hash skips
+  rebuilds; editing a patch rebuilds.
+- **Memory:** a `ReleaseFast` build runs one LLVM step of over 10 GB and
+  can get a desktop OOM-killed. Debug with 2 jobs peaks around 3 GB in
+  about 70 s. Release builds for packaging are an M7 question. While
+  developing, cap heavy builds:
+  `systemd-run --user --scope -p MemoryMax=7G -p MemorySwapMax=0 <cmd>`.
+- System packages: `libgtk-4-dev`, `libegl-dev`, `libsqlite3-dev`,
+  `pkg-config`, `curl`.
+
+### The patch (`patches/ghostty/0001-embed-on-linux.patch`)
+
+Ghostty's embedded apprt only knows macOS and iOS. On Linux its OpenGL
+renderer already draws headless on its own EGL context and exports each
+frame (`renderer.takeFrame()`), but only Ghostty's own GTK app consumes
+them, and there's no C API. The patch (about 180 lines) adds:
+
+- `GHOSTTY_PLATFORM_LINUX` and `ghostty_platform_linux_s { void *egl_display; }`.
+  The union member is **`egl`**, not `linux`: `linux` is a predefined
+  macro in GNU C. Pass GDK's EGL display so frames are allocated on the
+  GPU GTK composites with; `NULL` means a surfaceless Mesa display.
+- `bool ghostty_surface_take_frame(surface, ghostty_frame_s *out)` and
+  `void ghostty_frame_free(ghostty_frame_s *)`. A frame is either
+  `GHOSTTY_FRAME_DMABUF` (fourcc, modifier, up to 4 planes of
+  fd/offset/stride) or `GHOSTTY_FRAME_MEMORY` (premultiplied RGBA8,
+  stride `width * 4`). Only the latest frame is kept; take frames until it
+  returns false. Every frame taken must be freed (that closes its fds).
+- `ghostty_surface_report_presentation_health(surface, health)`. Report
+  `GHOSTTY_RENDERER_HEALTH_UNHEALTHY` when a DMA-BUF import fails, and the
+  renderer switches to memory frames.
+- `src/build/SharedDeps.zig`: Ghostty links glad and EGL only into its
+  executable; the patch also links them into the library.
+
+No redraw callback was needed: a new frame is announced with
+`GHOSTTY_ACTION_RENDER` through the normal action callback.
+
+`make test-libghostty` (`Scripts/libghostty-smoke.c`) checks the patch
+headlessly: a surface renders, frames arrive, and reporting unhealthy
+brings CPU frames. It needs no display; without a GPU it should get
+Mesa's software renderer, which M5's CI job will confirm.
+
+Keep the patch minimal and rebase it with every Ghostty bump (and bump the
+macOS package in the same change).
+
+### Embedding API (as used by the test window)
+
+- **Startup:** `ghostty_init(argc, argv)`; `ghostty_config_new()`,
+  `ghostty_config_load_default_files()` (the user's
+  `$XDG_CONFIG_HOME/ghostty/config.ghostty` and legacy `config`), then
+  `ghostty_config_finalize()`; `ghostty_app_new(&runtime, config)`.
+- **Runtime callbacks** (`ghostty_runtime_config_s`): `wakeup_cb` can come
+  from any thread, so it only schedules `ghostty_app_tick(app)` on the GTK
+  main loop (`g_idle_add`). `action_cb` runs during the tick: handle
+  `RENDER` (take and present frames), `SET_TITLE`, and, from M2,
+  `PWD` (`ghostty_action_pwd_s.pwd`, the shell's OSC 7 working
+  directory). The clipboard callbacks (`read`, `confirm_read`, `write`)
+  are M2. `close_surface_cb` fires when the shell exits.
+- **Surface:** `ghostty_surface_config_new()`, set
+  `platform_tag = GHOSTTY_PLATFORM_LINUX`, `platform.egl.egl_display`,
+  `scale_factor` and `working_directory` (and `userdata`, to tell
+  surfaces apart from M3 on); then `ghostty_surface_new(app, &config)`. With no `command`, Ghostty runs the
+  user's login shell.
+- **Size:** `ghostty_surface_set_content_scale(s, scale, scale)` then
+  `ghostty_surface_set_size(s, width_px, height_px)`, in **device pixels**
+  (widget size × `gdk_surface_get_scale`, which can be fractional;
+  `gtk_widget_get_scale_factor` rounds up).
+- **Keys:** `ghostty_surface_key` with `keycode` = GDK's hardware keycode
+  (Linux native keycodes are XKB keycodes, which is what Ghostty expects),
+  mods from the event state, `consumed_mods` from
+  `gdk_key_event_get_consumed_modifiers`, `unshifted_codepoint` from
+  `gdk_keyval_to_lower`, and `text` only for printable presses. IME and
+  compose are M2 (`GtkIMContext`).
+- **Mouse:** `ghostty_surface_mouse_pos` takes **points** (widget
+  coordinates), unlike `set_size`. `ghostty_surface_mouse_scroll` takes
+  GTK's `dx` as is and `-dy` (GTK's `dy` grows downwards).
+- **Focus:** `ghostty_surface_set_focus` from a
+  `GtkEventControllerFocus`.
+
+### Presenting frames (`Linux/GlassmuxGtkShims`)
+
+A small C target, because a `GtkWidget` subclass is GObject macros and the
+DMA-BUF builder needs C destroy callbacks. `GlassmuxTerminalView`:
+
+- Wraps DMA-BUF frames in a `GdkDmabufTextureBuilder` texture (zero copy;
+  the frame is freed in the texture's destroy notify) and memory frames in
+  a `GdkMemoryTexture` (`GDK_MEMORY_R8G8B8A8_PREMULTIPLIED`).
+- Draws the texture **flipped**: OpenGL frames are bottom-up. It sizes it
+  from the texture's pixels ÷ scale, not from the widget, so a resize in
+  flight doesn't stretch the old frame.
+- Logs `glassmux: presenting DMA-BUF frames` (or `CPU frames`) when the
+  path changes: the first thing to check when a terminal is slow or blank.
+- `glassmux_gdk_egl_display()` returns the Wayland or X11 GDK display's
+  EGL display. The X11 accessor is deprecated without replacement (X11 is
+  best effort).
+
+Its header uses `void *` for GTK and Ghostty types on purpose: Swift sees
+GTK through swift-cross-ui's `CGtk` and Ghostty through `CLibghostty`, and
+a second declaration of either would give Swift two incompatible types.
+
+### GTK binding
+
+**swift-cross-ui's `Gtk` product**, pinned to exactly `0.11.0` (MIT): a
+generated GTK 4 binding (`Application`, `ApplicationWindow`, widgets and
+signals) plus its raw `CGtk` C module. We use only `Gtk`, not the
+SwiftCrossUI framework. Chosen over rhx/SwiftGtk (GTK 4 lives on a side
+branch and its own dependencies follow `main`, so it can't be pinned) and
+Adwaita for Swift (archived). Gaps are filled by calling the C API
+directly: controller types are opaque (`OpaquePointer`), and signals are
+connected with `g_signal_connect_data` and `@convention(c)` closures.
+
+### SwiftPM on Linux
+
+- The Linux targets are in `Package.swift` only with
+  **`GLASSMUX_LINUX_APP=1`**, so the core-only build (CI's linux job, a
+  fresh clone) needs neither GTK nor Zig. It's an environment variable and
+  not a check for the built library because SwiftPM caches the manifest's
+  result keyed on its environment, not on other files.
+- `Package.resolved` is gitignored: a core-only build deletes it.
+- SwiftPM prints three warnings that aren't from our code: `prohibited
+  flag(s): -pthread` (GTK's pkg-config flags, for our `CGtk4` and
+  swift-cross-ui's `CGtk`) and a hint to install `gtk+-3.0` (for
+  swift-cross-ui's unused `Gtk3` target). The compiler itself is clean.
+  M5's zero-warning check has to allow those lines.
+
+Try the test window:
+
+```bash
+make bootstrap
+GLASSMUX_LINUX_APP=1 swift build --product GhosttyTestWindow
+.build/debug/GhosttyTestWindow
+```
+
+### Known gaps (for M2)
+
+- **Ghostty's resources dir** (themes, terminfo, shell integration) isn't
+  built or found by us: `-Dapp-runtime=none` doesn't install it, and
+  libghostty looks for it via `GHOSTTY_RESOURCES_DIR` or a `share/ghostty`
+  next to the executable. The M1 check used the resources of the user's
+  installed Ghostty, inherited from the terminal it was started in.
+  Launched from the desktop, `theme =` and `TERM=xterm-ghostty` would
+  break. M2 must ship and point at them. Mind the license: the
+  shell-integration scripts are GPL.
+- Clipboard, IME/compose, scale changes on a live window, OSC 7.
