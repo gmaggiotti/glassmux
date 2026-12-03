@@ -9,7 +9,8 @@ glassmux is a native macOS app (Swift + AppKit) for running coding agents
 in parallel. Terminals are rendered by libghostty through the
 `libghostty-spm` package. The build plan is
 [docs/MAC_APP_PLAN.md](docs/MAC_APP_PLAN.md): work through its milestones in
-order and don't change its decisions without asking. Read
+order and don't change its decisions without asking. The Linux port
+follows [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md) the same way. Read
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before touching anything that
 talks to libghostty. It records the package's real API. **Don't guess
 libghostty symbol names; check the package source.**
