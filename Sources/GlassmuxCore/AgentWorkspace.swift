@@ -145,8 +145,40 @@ public enum AgentWorkspace {
         if let prompt, agent != "shell", sendPrompt {
             agentCmd += " " + shellQuote(prompt)
         }
-        return "\(agentCmd); \(shellQuote(cli)) report exited 'agent exited' >/dev/null 2>&1; exec \"${SHELL:-sh}\" -l"
+        return "\(agentCmd); \(shellQuote(cli)) report exited 'agent exited' >/dev/null 2>&1; \(fallbackShell)"
     }
+
+    /// The shell left open after the agent exits. libghostty only injects
+    /// its shell integration into shells it starts itself, and this one is
+    /// started by our command, so it follows libghostty-spm's injection
+    /// contract by hand (see the headers of `shell-integration/bash/ghostty.bash`
+    /// and `shell-integration/zsh/.zshenv`). Without the integration the
+    /// prompt garbles when the window resizes.
+    ///
+    /// POSIX sh, because it runs inside whatever login shell the user has.
+    /// ENV, HISTFILE and ZDOTDIR are read with `printenv`: what matters is
+    /// what the new shell inherits, not the running shell's own variables
+    /// (an interactive bash always has a non-exported HISTFILE).
+    /// Helper variables carry a `_glassmux_` prefix.
+    static let fallbackShell = [
+        #"_glassmux_si="${GHOSTTY_RESOURCES_DIR:-}/shell-integration";"#,
+        #"case "${SHELL:-}" in"#,
+        // macOS's /bin/bash 3.2 ignores ENV under --posix, so it would skip the
+        // user's startup files and load nothing: it keeps the plain shell.
+        #"*/bash|bash) if [ -n "${GHOSTTY_RESOURCES_DIR:-}" ] && [ -r "$_glassmux_si/bash/ghostty.bash" ]"#,
+        #"&& "$SHELL" -c '[ "${BASH_VERSINFO:-0}" -ge 4 ]' 2>/dev/null; then"#,
+        #"if _glassmux_v=$(printenv ENV) && [ -n "$_glassmux_v" ]; then export GHOSTTY_BASH_ENV="$_glassmux_v"; fi;"#,
+        // POSIX mode would otherwise switch history to ~/.sh_history.
+        #"if ! printenv HISTFILE >/dev/null; then export HISTFILE="$HOME/.bash_history" GHOSTTY_BASH_UNEXPORT_HISTFILE=1; fi;"#,
+        #"export GHOSTTY_BASH_INJECT=1 ENV="$_glassmux_si/bash/ghostty.bash"; exec "$SHELL" --posix -l;"#,
+        #"fi;;"#,
+        #"*/zsh|zsh) if [ -n "${GHOSTTY_RESOURCES_DIR:-}" ] && [ -r "$_glassmux_si/zsh/.zshenv" ]; then"#,
+        #"if _glassmux_v=$(printenv ZDOTDIR) && [ "$_glassmux_v" != "$_glassmux_si/zsh" ]; then export GHOSTTY_ZSH_ZDOTDIR="$_glassmux_v"; else unset GHOSTTY_ZSH_ZDOTDIR; fi;"#,
+        #"export ZDOTDIR="$_glassmux_si/zsh"; exec "$SHELL" -l;"#,
+        #"fi;;"#,
+        #"esac;"#,
+        #"exec "${SHELL:-sh}" -l"#,
+    ].joined(separator: " ")
 
     /// Remove a workspace's worktree. The branch is kept unless asked.
     /// Returns notes for the user describing what was done.

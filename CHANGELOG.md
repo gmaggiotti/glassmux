@@ -4,6 +4,9 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+- Fixed: prompt garbling on resize in an agent's pane after the agent exits
+  (shell integration now loads there).
+
 ## 0.2.0 (2026-11-29)
 
 - A finished agent no longer turns orange after a minute: Claude Code's
