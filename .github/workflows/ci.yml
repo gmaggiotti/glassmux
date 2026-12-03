@@ -41,3 +41,32 @@ jobs:
 
       - name: make check
         run: make check
+
+  linux:
+    # GlassmuxCore and the CLI on Linux (docs/LINUX_APP_PLAN.md). Lint runs in
+    # the macOS job only: the sources are the same, and two swift-format
+    # versions could disagree.
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system packages
+        run: apt-get update -qq && apt-get install -y -qq make libsqlite3-dev
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: .build
+          key: spm-linux-${{ hashFiles('Package.swift', 'Package.resolved') }}
+
+      - name: Build with zero warnings
+        shell: bash
+        run: |
+          set -o pipefail
+          swift build --build-tests 2>&1 | tee build.log
+          if grep -q 'warning:' build.log; then echo "✗ build has warnings (see above)"; exit 1; fi
+
+      - name: make test
+        run: make test

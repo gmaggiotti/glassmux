@@ -213,18 +213,29 @@ struct FallbackShellTests {
         try script.write(to: fake, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
 
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", AgentWorkspace.fallbackShell]
-        process.environment = [
-            "PATH": "/usr/bin:/bin", "HOME": "/home/u", "SHELL": fake.path,
-            "GHOSTTY_RESOURCES_DIR": resources.path,
-        ].merging(env) { $1 }
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        try process.run()
-        process.waitUntilExit()
-        let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        // On Linux, a process another test spawns at the same moment can
+        // inherit the fake shell's write handle for a moment, and exec then
+        // fails with "Text file busy". Try again; it clears quickly.
+        var out = ""
+        for attempt in 0..<10 {
+            if attempt > 0 { Thread.sleep(forTimeInterval: 0.05) }
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", AgentWorkspace.fallbackShell]
+            process.environment = [
+                "PATH": "/usr/bin:/bin", "HOME": "/home/u", "SHELL": fake.path,
+                "GHOSTTY_RESOURCES_DIR": resources.path,
+            ].merging(env) { $1 }
+            let stdout = Pipe()
+            let stderr = Pipe()
+            process.standardOutput = stdout
+            process.standardError = stderr
+            try process.run()
+            process.waitUntilExit()
+            out = String(decoding: stdout.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            let err = String(decoding: stderr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            if !err.contains("Text file busy") { break }
+        }
         return Dictionary(
             out.split(separator: "\n").compactMap { line in
                 line.firstIndex(of: "=").map { (String(line[..<$0]), String(line[line.index(after: $0)...])) }

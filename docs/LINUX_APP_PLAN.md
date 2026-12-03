@@ -97,6 +97,16 @@ Scripts/build-libghostty.sh pinned Zig + Ghostty build
 **Done when** every existing GlassmuxCore test passes on Linux with zero
 warnings, and the macOS job is still green.
 
+> **Done (2026-12-03):** core and tests build on Linux with zero warnings
+> under Swift 6.2 and 6.4. Besides the imports, Linux needed a `CSQLite`
+> system library, `MSG_NOSIGNAL` instead of `SO_NOSIGPIPE`, and a portable
+> boolean check in `JSONValue(any:)`. Two thread-safety bugs only Linux
+> showed: a shared `ISO8601DateFormatter` in trace parsing crashed under
+> parallel tests (now `Date.ISO8601FormatStyle`), and a test helper's
+> freshly written fake shell could fail with "Text file busy" (it retries).
+> Lint runs only in the macOS job: same sources, and two swift-format
+> versions could disagree. The CI job uses the `swift:6.2-noble` image.
+
 ### M1: libghostty on Linux (3–5 days; do this early, it's the main risk)
 - `Scripts/build-libghostty.sh`: install the pinned Zig, build libghostty
   from the pinned Ghostty commit, and put `libghostty.so` and `ghostty.h`

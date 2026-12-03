@@ -22,7 +22,7 @@ The retired Rust TUI is on the `rust-tui` branch, for reference only.
 | Task | Command |
 | --- | --- |
 | Check the toolchain (Xcode 26+, xcodegen) | `make bootstrap` |
-| Core unit tests (no Xcode needed) | `make test` |
+| Core unit tests (no Xcode needed; also runs on Linux) | `make test` |
 | Everything CI runs: tests, lint, zero-warning build | `make check` |
 | Lint / fix formatting (`swift-format`, config in `.swift-format`) | `make lint` / `make format` |
 | Build the app (Debug) | `make build` |

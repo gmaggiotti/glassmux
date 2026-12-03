@@ -135,7 +135,12 @@ struct TraceBuilderTests {
         #expect(turn.reply == "Running them.")
         #expect(turn.tools.map(\.summary) == ["swift test"])
         #expect(turn.tools[0].failed == nil)
-        #expect(abs(turn.cost - (10 * 4 + 100 * 20 + 1000 * 0.2) / 1_000_000) < 1e-12)
+        // Separate steps, so Swift 6.2 on Linux can type-check them in time.
+        let input: Double = 10 * 4
+        let output: Double = 100 * 20
+        let cacheRead: Double = 1000 * 0.2
+        let expected = (input + output + cacheRead) / 1_000_000
+        #expect(abs(turn.cost - expected) < 1e-12)
     }
 
     @Test func toolResultsCloseCallsWithDurationAndErrors() {
@@ -360,5 +365,29 @@ struct TraceFormatTests {
         #expect(TraceFormat.duration(3600) == "1h 00m")
         #expect(TraceFormat.duration(7384) == "2h 03m")
         #expect(TraceFormat.duration(90000) == "25h 00m")
+    }
+}
+
+struct TraceDateTests {
+    @Test func parsesTimestampsWithAndWithoutFractionalSeconds() {
+        let withFraction = TraceBuilder.parseDate("2026-11-20T10:00:00.250Z")
+        let plain = TraceBuilder.parseDate("2026-11-20T10:00:00Z")
+        #expect(plain != nil)
+        #expect(withFraction?.timeIntervalSince(plain!) == 0.25)
+        #expect(TraceBuilder.parseDate("not a date") == nil)
+    }
+
+    // Traces are read off the main thread. A shared ISO8601DateFormatter
+    // crashed here on Linux.
+    @Test func parsesSafelyFromManyThreadsAtOnce() async {
+        let parsed = await withTaskGroup(of: Bool.self) { group in
+            for i in 0..<200 {
+                group.addTask {
+                    TraceBuilder.parseDate("2026-11-20T10:00:\(String(format: "%02d", i % 60)).5Z") != nil
+                }
+            }
+            return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+        #expect(parsed == 200)
     }
 }

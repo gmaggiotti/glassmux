@@ -131,8 +131,7 @@ extension JSONValue {
         case nil, is NSNull:
             self = .null
         case let n as NSNumber:
-            // Booleans arrive as NSNumber too; CFBoolean tells them apart.
-            self = CFGetTypeID(n) == CFBooleanGetTypeID() ? .bool(n.boolValue) : .number(n.doubleValue)
+            self = n.isBoolean ? .bool(n.boolValue) : .number(n.doubleValue)
         case let s as String:
             self = .string(s)
         case let d as Date:
@@ -152,6 +151,19 @@ extension JSONValue {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "null"
+    }
+}
+
+extension NSNumber {
+    /// Booleans arrive as NSNumber too. Darwin marks them as CFBoolean;
+    /// Linux Foundation has no CoreFoundation API, but gives them the C type
+    /// code of `BOOL` ("c"), and JSON integers never get that code there.
+    fileprivate var isBoolean: Bool {
+        #if canImport(Darwin)
+            CFGetTypeID(self) == CFBooleanGetTypeID()
+        #else
+            String(cString: objCType) == "c"
+        #endif
     }
 }
 

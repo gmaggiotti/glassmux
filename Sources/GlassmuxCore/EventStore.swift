@@ -1,5 +1,10 @@
 import Foundation
-import SQLite3
+
+#if canImport(SQLite3)
+    import SQLite3
+#else
+    import CSQLite
+#endif
 
 /// Persistent event log (SQLite, same schema as the Rust version). Live
 /// state lives in the app; this keeps the history of what each agent did,

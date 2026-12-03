@@ -12,7 +12,16 @@ let package = Package(
         .executable(name: "glassmux", targets: ["glassmux"]),
     ],
     targets: [
-        .target(name: "GlassmuxCore"),
+        // macOS's SDK has an SQLite3 module; Linux needs the system library.
+        .systemLibrary(
+            name: "CSQLite",
+            pkgConfig: "sqlite3",
+            providers: [.apt(["libsqlite3-dev"])]
+        ),
+        .target(
+            name: "GlassmuxCore",
+            dependencies: [.target(name: "CSQLite", condition: .when(platforms: [.linux]))]
+        ),
         // The CLI agents and hooks use to talk to the app. Bundled inside the
         // app as Contents/MacOS/glassmux-cli.
         .executableTarget(name: "glassmux", dependencies: ["GlassmuxCore"]),
