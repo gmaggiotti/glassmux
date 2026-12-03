@@ -168,7 +168,7 @@ Each release has a SHA-256 checksum. To check a download, put both files in
 one folder and run:
 
 ```bash
-shasum -a 256 -c Glassmux-0.2.0.dmg.sha256
+shasum -a 256 -c Glassmux-0.2.1.dmg.sha256
 ```
 
 ### Build from source

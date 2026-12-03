@@ -4,6 +4,8 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+## 0.2.1 (2026-12-02)
+
 - Fixed: prompt garbling on resize in an agent's pane after the agent exits
   (shell integration now loads there).
 
