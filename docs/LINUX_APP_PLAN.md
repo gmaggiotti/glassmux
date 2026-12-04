@@ -147,6 +147,21 @@ the user** (VTE is the fallback, at a cost in parity).
 **Done when** `make run` opens a usable terminal, and the Ghostty config and
 theme apply.
 
+> **Done (2026-12-04):** `make run` opens the GTK app with the user's
+> Ghostty config and theme. Checked by hand: keys, compose and input
+> methods, the clipboard (with paste confirmation), resize and scale, light
+> and dark, OSC 7, and closing. Three changes from the plan:
+> - The Ghostty patch also installs Ghostty's resources (themes, terminfo,
+>   shell integration), and the app points libghostty at its own copy.
+> - The full libghostty loads the Ghostty config itself, so Linux doesn't
+>   use `GhosttyUserConfig`.
+> - The shell runs as `sh -c $SHELL`, as in Ghostty on Linux, not as a
+>   login shell.
+>
+> Input-method and resources logic is unit-tested in GlassmuxCore.
+> `make build`, `make run` and `make check` work on Linux. Details are in
+> ARCHITECTURE.md → "The Linux app".
+
 ### M3: Workspaces, splits and sidebar (1–2 weeks)
 - A pane container that lays out the `SplitTree` from GlassmuxCore, with
   draggable dividers and dim overlays. **Don't re-parent terminal widgets**;

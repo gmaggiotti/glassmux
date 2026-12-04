@@ -63,15 +63,15 @@ let package = Package(
                 path: "Linux/GlassmuxGtkShims",
                 cSettings: [.headerSearchPath("../../vendor/libghostty-linux/include")]
             ),
-            // Throwaway M1 check: one libghostty surface in a GTK window.
             .executableTarget(
-                name: "GhosttyTestWindow",
+                name: "GlassmuxLinux",
                 dependencies: [
+                    "GlassmuxCore",
                     "CLibghostty",
                     "GlassmuxGtkShims",
                     .product(name: "Gtk", package: "swift-cross-ui"),
                 ],
-                path: "Linux/GhosttyTestWindow",
+                path: "Linux/GlassmuxLinux",
                 linkerSettings: [
                     .unsafeFlags(["-L\(libghostty)/lib", "-Xlinker", "-rpath", "-Xlinker", "\(libghostty)/lib"])
                 ]

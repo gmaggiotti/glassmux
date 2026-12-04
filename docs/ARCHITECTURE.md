@@ -524,7 +524,7 @@ So `glassmux send-keys <ws> <text> -e` = `paste(text:)` then `sendKey(.enter)`.
 `libghostty-spm` is macOS-only, so on Linux we build libghostty from
 Ghostty's source and embed it in GTK 4 ourselves. Everything here was read
 from Ghostty at the same commit the macOS package wraps (`56de3f0f6786`)
-and checked with the M1 test window (`Linux/GhosttyTestWindow`).
+and checked in the app (`Linux/GlassmuxLinux`, M2).
 
 ### Building it
 
@@ -534,8 +534,9 @@ and checked with the M1 test window (`Linux/GhosttyTestWindow`).
   into `vendor/`, resets it, applies `patches/ghostty/*.patch` in order,
   and runs `zig build -Dapp-runtime=none -Doptimize=Debug -j2`.
 - Installs `vendor/libghostty-linux/lib/libghostty.so` (Ghostty's
-  `ghostty-internal.so`, whose SONAME is already `libghostty.so`) and
-  `include/ghostty.h`. A stamp of commit, mode and patch hash skips
+  `ghostty-internal.so`, whose SONAME is already `libghostty.so`),
+  `include/ghostty.h`, and Ghostty's resources: `share/ghostty/` (themes,
+  shell integration) and `share/terminfo/`. A stamp of commit, mode and patch hash skips
   rebuilds; editing a patch rebuilds.
 - **Memory:** a `ReleaseFast` build runs one LLVM step of over 10 GB and
   can get a desktop OOM-killed. Debug with 2 jobs peaks around 3 GB in
@@ -567,6 +568,8 @@ them, and there's no C API. The patch (about 180 lines) adds:
   renderer switches to memory frames.
 - `src/build/SharedDeps.zig`: Ghostty links glad and EGL only into its
   executable; the patch also links them into the library.
+- `build.zig`: install Ghostty's resources with the Linux library, as the
+  macOS xcframework build does. `-Dapp-runtime=none` skipped them.
 
 No redraw callback was needed: a new frame is announced with
 `GHOSTTY_ACTION_RENDER` through the normal action callback.
@@ -579,39 +582,96 @@ Mesa's software renderer, which M5's CI job will confirm.
 Keep the patch minimal and rebase it with every Ghostty bump (and bump the
 macOS package in the same change).
 
-### Embedding API (as used by the test window)
+### Embedding API
 
-- **Startup:** `ghostty_init(argc, argv)`; `ghostty_config_new()`,
-  `ghostty_config_load_default_files()` (the user's
-  `$XDG_CONFIG_HOME/ghostty/config.ghostty` and legacy `config`), then
-  `ghostty_config_finalize()`; `ghostty_app_new(&runtime, config)`.
+- **Startup:** set `GHOSTTY_RESOURCES_DIR` (below), `ghostty_init(argc, argv)`,
+  `ghostty_config_new()`, `ghostty_config_load_default_files()`,
+  `ghostty_config_finalize()`, then `ghostty_app_new(&runtime, config)`.
 - **Runtime callbacks** (`ghostty_runtime_config_s`): `wakeup_cb` can come
   from any thread, so it only schedules `ghostty_app_tick(app)` on the GTK
-  main loop (`g_idle_add`). `action_cb` runs during the tick: handle
-  `RENDER` (take and present frames), `SET_TITLE`, and, from M2,
-  `PWD` (`ghostty_action_pwd_s.pwd`, the shell's OSC 7 working
-  directory). The clipboard callbacks (`read`, `confirm_read`, `write`)
-  are M2. `close_surface_cb` fires when the shell exits.
+  main loop (`g_idle_add`). `action_cb` runs during the tick, on the main
+  thread; a surface's actions find their `TerminalPane` through
+  `ghostty_surface_userdata`. Return false for actions we don't handle, so
+  libghostty can fall back (it prints "Process exited" in the terminal
+  for `SHOW_CHILD_EXITED`, for one). `close_surface_cb` fires when the
+  shell exits or a close binding runs.
 - **Surface:** `ghostty_surface_config_new()`, set
   `platform_tag = GHOSTTY_PLATFORM_LINUX`, `platform.egl.egl_display`,
-  `scale_factor` and `working_directory` (and `userdata`, to tell
-  surfaces apart from M3 on); then `ghostty_surface_new(app, &config)`. With no `command`, Ghostty runs the
-  user's login shell.
+  `userdata`, `scale_factor` and `working_directory`; then
+  `ghostty_surface_new(app, &config)`. With no `command`, libghostty runs
+  the user's `$SHELL` as `sh -c $SHELL`, not a login shell, exactly like
+  Ghostty on Linux. The child gets `TERM=xterm-ghostty`, `TERMINFO`
+  pointing at our `share/terminfo`, and shell integration.
 - **Size:** `ghostty_surface_set_content_scale(s, scale, scale)` then
   `ghostty_surface_set_size(s, width_px, height_px)`, in **device pixels**
   (widget size × `gdk_surface_get_scale`, which can be fractional;
-  `gtk_widget_get_scale_factor` rounds up).
-- **Keys:** `ghostty_surface_key` with `keycode` = GDK's hardware keycode
-  (Linux native keycodes are XKB keycodes, which is what Ghostty expects),
-  mods from the event state, `consumed_mods` from
-  `gdk_key_event_get_consumed_modifiers`, `unshifted_codepoint` from
-  `gdk_keyval_to_lower`, and `text` only for printable presses. IME and
-  compose are M2 (`GtkIMContext`).
+  `gtk_widget_get_scale_factor` rounds up). Moving a window to a monitor
+  with another scale changes no allocation, so the view also watches its
+  `GdkSurface`'s `scale`.
 - **Mouse:** `ghostty_surface_mouse_pos` takes **points** (widget
-  coordinates), unlike `set_size`. `ghostty_surface_mouse_scroll` takes
-  GTK's `dx` as is and `-dy` (GTK's `dy` grows downwards).
-- **Focus:** `ghostty_surface_set_focus` from a
-  `GtkEventControllerFocus`.
+  coordinates), unlike `set_size`; `(-1, -1)` on leave. Scrolling follows
+  Ghostty's GTK app: both axes inverted and multiplied by the scale, and
+  touchpad scrolls (`GDK_SCROLL_UNIT_SURFACE`) ×10 and marked precise
+  (scroll mods bit 0).
+- **Focus:** `ghostty_surface_set_focus` from a `GtkEventControllerFocus`;
+  `ghostty_app_set_focus` from the window's `is-active`.
+
+### The Linux app (`Linux/GlassmuxLinux`, M2)
+
+One `GtkApplication` (`dev.glassmux.app`, single instance: a second launch
+brings the window forward) with one window and one `TerminalPane`.
+
+- **Resources.** `GhosttyRuntime` sets `GHOSTTY_RESOURCES_DIR` to the
+  `share/ghostty` next to the libghostty it loaded (`dladdr`, then
+  `GhosttyResources.directory(forLibraryAt:)` in GlassmuxCore). It
+  overrides any inherited value on purpose: launched from a Ghostty
+  window, the app would otherwise use that Ghostty's resources, of another
+  version. Logged as `glassmux: ghostty resources: …`.
+- **Config.** The full libghostty loads the user's Ghostty files itself
+  (`$XDG_CONFIG_HOME/ghostty/config.ghostty` and legacy `config`),
+  resolves `theme =` from the resources' 900-odd themes, and skips bad
+  lines with a diagnostic, exactly as Ghostty does. So the Linux app
+  doesn't use `GhosttyUserConfig` (that exists for the macOS package's
+  limits). Diagnostics are logged and shown once in a dialog. Linux will
+  need its own reserved-keys list once it has shortcuts (M3).
+- **Keys and input methods.** Every key event goes through a
+  `GtkIMMulticontext` first. `InputMethodState` (GlassmuxCore, tested)
+  decides what reaches libghostty: text committed during a plain press
+  travels with that key; a commit from finishing a composition or an
+  on-screen keyboard is sent alone; a press the input method consumed
+  (dead key, composition) is swallowed. Preedit text goes to
+  `ghostty_surface_preedit`, and `ghostty_surface_ime_point` (points)
+  places the candidate window. Key events carry the XKB keycode, mods with
+  sides (GTK omits the modifier whose own key is pressed),
+  `consumed_mods`, and `unshifted_codepoint` from the layout's level 0
+  (`gdk_display_map_keycode`). Same logic as Ghostty's GTK surface.
+- **Clipboard.** `supports_selection_clipboard = true`: Ghostty's
+  `SELECTION` and `PRIMARY` map to GDK's primary clipboard, `STANDARD` to
+  the regular one. Reads are async (`gdk_clipboard_read_text_async`) and
+  complete with `ghostty_surface_complete_clipboard_request`; `state` is
+  libghostty's until completed or denied. Text only for now: requests for
+  other MIME types complete empty. `confirm_read_clipboard_cb` (unsafe
+  paste, OSC 52 read) and writes with `confirm` ask with a `GtkAlertDialog`.
+- **Light/dark.** `Appearance` reads GTK's `gtk-interface-color-scheme`
+  (GTK 4.20+, the desktop's setting) or `gtk-application-prefer-dark-theme`
+  (older GTK), passes it to `ghostty_app_set_color_scheme` and each
+  surface, and follows changes. That picks the half of a
+  `theme = light:A,dark:B`.
+- **Other actions:** title, OSC 7 working directory (`glassmux: pwd: …`),
+  mouse shape and visibility, bell (`gtk_widget_error_bell`), open URL
+  (`GtkUriLauncher`), fullscreen, maximize, quit. Splits, tabs and new
+  windows are ignored until M3.
+- **Closing.** `close_surface_cb` runs inside libghostty's handling of
+  that surface, so the pane closes the window from an idle callback, not
+  in place. The window asks first if `ghostty_surface_needs_confirm_quit`.
+  **swift-cross-ui gotcha:** its `Window` connects a `close-request`
+  handler that returns `void`, so the signal's `gboolean` result is
+  garbage and usually reads as "handled". Our handler always handles it
+  and destroys the window itself. The window is destroyed before the pane
+  is freed, because destruction sends the pane focus-leave.
+- C callbacks and GTK signal handlers run on the main thread; they enter
+  the main actor with `MainActor.assumeIsolated`, and raw pointers cross
+  in as `nonisolated(unsafe)` locals.
 
 ### Presenting frames (`Linux/GlassmuxGtkShims`)
 
@@ -657,24 +717,25 @@ connected with `g_signal_connect_data` and `@convention(c)` closures.
   flag(s): -pthread` (GTK's pkg-config flags, for our `CGtk4` and
   swift-cross-ui's `CGtk`) and a hint to install `gtk+-3.0` (for
   swift-cross-ui's unused `Gtk3` target). The compiler itself is clean.
-  M5's zero-warning check has to allow those lines.
+  `make check` on Linux allows exactly those lines
+  (`KNOWN_SWIFTPM_WARNINGS` in the Makefile) and fails on any other
+  warning.
 
-Try the test window:
+Run it:
 
 ```bash
-make bootstrap
-GLASSMUX_LINUX_APP=1 swift build --product GhosttyTestWindow
-.build/debug/GhosttyTestWindow
+make bootstrap   # once: system packages, then libghostty
+make run         # GLASSMUX_LINUX_APP=1 swift build --product GlassmuxLinux, then launch
+make check       # tests, lint, test-libghostty, zero-warning build
 ```
 
-### Known gaps (for M2)
+### Known gaps
 
-- **Ghostty's resources dir** (themes, terminfo, shell integration) isn't
-  built or found by us: `-Dapp-runtime=none` doesn't install it, and
-  libghostty looks for it via `GHOSTTY_RESOURCES_DIR` or a `share/ghostty`
-  next to the executable. The M1 check used the resources of the user's
-  installed Ghostty, inherited from the terminal it was started in.
-  Launched from the desktop, `theme =` and `TERM=xterm-ghostty` would
-  break. M2 must ship and point at them. Mind the license: the
-  shell-integration scripts are GPL.
-- Clipboard, IME/compose, scale changes on a live window, OSC 7.
+- Clipboard MIME types other than text (images, Kitty's clipboard
+  protocol beyond text).
+- Desktop notifications (M4), splits and tabs (M3), Linux reserved keys
+  (M3).
+- The resources ship Ghostty's shell-integration scripts, which are GPL.
+  The macOS app ships the same scripts through libghostty-spm, unmodified
+  and as separate files, and so does the Linux app; we don't copy their
+  code into ours.

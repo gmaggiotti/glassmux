@@ -26,9 +26,9 @@ The retired Rust TUI is on the `rust-tui` branch, for reference only.
 | Check the toolchain (Xcode 26+, xcodegen; on Linux GTK 4, EGL, and build libghostty) | `make bootstrap` |
 | Core unit tests (no Xcode needed; also runs on Linux) | `make test` |
 | Linux: headless check of the patched libghostty | `make test-libghostty` |
-| Everything CI runs: tests, lint, zero-warning build | `make check` |
+| Everything CI runs: tests, lint, zero-warning build (on Linux also `test-libghostty`) | `make check` |
 | Lint / fix formatting (`swift-format`, config in `.swift-format`) | `make lint` / `make format` |
-| Build the app (Debug) | `make build` |
+| Build the app (Debug; on Linux the GTK app) | `make build` |
 | Build and launch | `make run` |
 | Release app / DMG | `make app` / `make dmg` |
 | Regenerate the placeholder icon | `make icon` |
@@ -110,7 +110,8 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/Terminal/GhosttyRuntime.swift` | The one `TerminalController`: user config, theme, rejected-line fallback. |
 | `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |
 | `App/Terminal/GlassmuxTerminalView.swift` | Subclass of the package's view, with input fixes (dictation). |
-| `Linux/` | The GTK 4 app (in `Package.swift` only with `GLASSMUX_LINUX_APP=1`). M1: `GhosttyTestWindow`, `GlassmuxGtkShims` (terminal widget in C), `CLibghostty`, `CGtk4`. |
+| `Linux/GlassmuxLinux/` | The GTK 4 app (in `Package.swift` only with `GLASSMUX_LINUX_APP=1`): `main.swift`, `MainWindow`, `Appearance`, `Terminal/` (`GhosttyRuntime`, `TerminalPane` with keys and input methods, `Clipboard`). |
+| `Linux/GlassmuxGtkShims/` | C: the terminal widget (presents libghostty's frames), EGL display, libghostty's path. `CLibghostty`, `CGtk4` expose the headers. |
 | `Scripts/build-libghostty.sh`, `patches/ghostty/` | Builds libghostty for Linux from the pinned Ghostty commit plus our patch (ARCHITECTURE.md → libghostty on Linux). |
 
 ## Conventions

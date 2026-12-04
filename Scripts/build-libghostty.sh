@@ -9,7 +9,7 @@
 # Ghostty's embedded API doesn't support Linux, so we carry a small patch
 # (patches/ghostty/*.patch, applied in order). See ARCHITECTURE.md.
 #
-# Output: vendor/libghostty-linux/{lib/libghostty.so,include/ghostty.h}.
+# Output: vendor/libghostty-linux/{lib/libghostty.so,include/ghostty.h,share/}.
 # Re-running is cheap: it skips work whose output is already there.
 set -euo pipefail
 
@@ -88,5 +88,9 @@ rm -rf "$out"
 mkdir -p "$out/lib" "$out/include"
 cp "$src/zig-out/lib/ghostty-internal.so" "$out/lib/libghostty.so"
 cp "$src/zig-out/include/ghostty.h" "$out/include/ghostty.h"
+# Resources libghostty looks for at runtime: share/ghostty (themes, shell
+# integration) and share/terminfo, which Ghostty expects as its sibling.
+mkdir -p "$out/share"
+cp -R "$src/zig-out/share/ghostty" "$src/zig-out/share/terminfo" "$out/share/"
 echo "$want" > "$stamp"
 echo "Built $out/lib/libghostty.so"
