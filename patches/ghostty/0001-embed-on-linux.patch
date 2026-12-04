@@ -1,0 +1,318 @@
+Embed libghostty on Linux.
+
+Ghostty's embedded apprt only knows macOS and iOS. On Linux the OpenGL
+renderer already draws off-screen and exports each frame (DMA-BUF or CPU
+RGBA), but only the GTK apprt can take them. This adds:
+
+- GHOSTTY_PLATFORM_LINUX, carrying the host's EGL display so DMA-BUFs come
+  from the same GPU (NULL: surfaceless display).
+- ghostty_surface_take_frame / ghostty_frame_free: hand the latest frame to
+  the host, which composites it when it gets GHOSTTY_ACTION_RENDER.
+- ghostty_surface_report_presentation_health: lets the host fall back to
+  CPU frames when it can't import a DMA-BUF.
+- The Linux library compiles in glad and links EGL, as the GTK app does,
+  and the build installs Ghostty's resources (terminfo, themes, shell
+  integration) next to it, as the xcframework build does.
+
+Applies to Ghostty 56de3f0f6786a3ff4f971d075a28f73409212983. Keep it small,
+and rebase it whenever Scripts/build-libghostty.sh bumps the commit.
+
+diff --git a/build.zig b/build.zig
+index 9e0559c..274bd7d 100644
+--- a/build.zig
++++ b/build.zig
+@@ -294,6 +294,10 @@ pub fn build(b: *std.Build) !void {
+             } else {
+                 lib_shared.install("ghostty-internal.so");
+                 lib_static.install("ghostty-internal.a");
++
++                // An embedder on Linux needs terminfo, themes and shell
++                // integration too, as the xcframework build installs them.
++                resources.?.install();
+             }
+         }
+     }
+diff --git a/include/ghostty.h b/include/ghostty.h
+index 439195c..16d2891 100644
+--- a/include/ghostty.h
++++ b/include/ghostty.h
+@@ -86,6 +86,7 @@ typedef enum {
+   GHOSTTY_PLATFORM_INVALID,
+   GHOSTTY_PLATFORM_MACOS,
+   GHOSTTY_PLATFORM_IOS,
++  GHOSTTY_PLATFORM_LINUX,
+ } ghostty_platform_e;
+ 
+ typedef enum {
+@@ -510,11 +511,44 @@ typedef struct {
+   void* GHOSTTY_NULLABLE uiview;
+ } ghostty_platform_ios_s;
+ 
++typedef struct {
++  // The host toolkit's EGL display, or NULL for a surfaceless one.
++  void* GHOSTTY_NULLABLE egl_display;
++} ghostty_platform_linux_s;
++
+ typedef union {
+   ghostty_platform_macos_s macos;
+   ghostty_platform_ios_s ios;
++  ghostty_platform_linux_s egl;  // GHOSTTY_PLATFORM_LINUX (`linux` is a GNU C macro)
+ } ghostty_platform_u;
+ 
++// Linux: a finished frame from ghostty_surface_take_frame.
++typedef enum {
++  GHOSTTY_FRAME_DMABUF,
++  GHOSTTY_FRAME_MEMORY,
++} ghostty_frame_kind_e;
++
++typedef struct {
++  ghostty_frame_kind_e kind;
++  uint32_t width;
++  uint32_t height;
++
++  // GHOSTTY_FRAME_MEMORY: RGBA8, premultiplied, rows of width * 4 bytes.
++  const uint8_t* GHOSTTY_NULLABLE pixels;
++  size_t pixels_len;
++
++  // GHOSTTY_FRAME_DMABUF. The frame owns the fds until it is freed.
++  uint32_t fourcc;
++  uint64_t modifier;
++  bool premultiplied;
++  uint32_t n_planes;
++  int fds[4];
++  uint32_t offsets[4];
++  uint32_t strides[4];
++
++  void* GHOSTTY_NULLABLE handle;
++} ghostty_frame_s;
++
+ typedef enum {
+   GHOSTTY_SURFACE_CONTEXT_WINDOW = 0,
+   GHOSTTY_SURFACE_CONTEXT_TAB = 1,
+@@ -1212,6 +1246,13 @@ GHOSTTY_API bool ghostty_surface_needs_confirm_quit(ghostty_surface_t);
+ GHOSTTY_API bool ghostty_surface_process_exited(ghostty_surface_t);
+ GHOSTTY_API void ghostty_surface_refresh(ghostty_surface_t);
+ GHOSTTY_API void ghostty_surface_draw(ghostty_surface_t);
++#ifdef __linux__
++GHOSTTY_API bool ghostty_surface_take_frame(ghostty_surface_t, ghostty_frame_s*);
++GHOSTTY_API void ghostty_frame_free(ghostty_frame_s*);
++GHOSTTY_API void ghostty_surface_report_presentation_health(
++    ghostty_surface_t,
++    ghostty_action_renderer_health_e);
++#endif
+ GHOSTTY_API void ghostty_surface_set_content_scale(ghostty_surface_t, double, double);
+ GHOSTTY_API void ghostty_surface_set_focus(ghostty_surface_t, bool);
+ GHOSTTY_API void ghostty_surface_set_occlusion(ghostty_surface_t, bool);
+diff --git a/src/apprt/embedded.zig b/src/apprt/embedded.zig
+index 548169b..087a40d 100644
+--- a/src/apprt/embedded.zig
++++ b/src/apprt/embedded.zig
+@@ -382,6 +382,7 @@ pub const App = struct {
+ pub const Platform = union(PlatformTag) {
+     macos: MacOS,
+     ios: IOS,
++    linux: Linux,
+ 
+     // If our build target for libghostty is not darwin then we do
+     // not include macos support at all.
+@@ -395,6 +396,15 @@ pub const Platform = union(PlatformTag) {
+         uiview: objc.Object,
+     } else void;
+ 
++    /// Linux hosts draw the frames the OpenGL renderer exports (see
++    /// `ghostty_surface_take_frame`) instead of handing us a view.
++    pub const Linux = if (builtin.target.os.tag == .linux) struct {
++        /// The host toolkit's EGL display (for example from
++        /// `gdk_wayland_display_get_egl_display`), so exported DMA-BUFs
++        /// come from the same GPU. Null uses a surfaceless display.
++        egl_display: ?*anyopaque,
++    } else void;
++
+     // The C ABI compatible version of this union. The tag is expected
+     // to be stored elsewhere.
+     pub const C = extern union {
+@@ -405,6 +415,10 @@ pub const Platform = union(PlatformTag) {
+         ios: extern struct {
+             uiview: ?*anyopaque,
+         },
++
++        linux: extern struct {
++            egl_display: ?*anyopaque,
++        },
+     };
+ 
+     /// Initialize a Platform a tag and configuration from the C ABI.
+@@ -424,6 +438,11 @@ pub const Platform = union(PlatformTag) {
+                     break :ios error.UIViewMustBeSet);
+                 break :ios .{ .ios = .{ .uiview = uiview } };
+             } else error.UnsupportedPlatform,
++
++            .linux => if (Linux != void)
++                .{ .linux = .{ .egl_display = c_platform.linux.egl_display } }
++            else
++                error.UnsupportedPlatform,
+         };
+     }
+ };
+@@ -434,6 +453,7 @@ pub const PlatformTag = enum(c_int) {
+ 
+     macos = 1,
+     ios = 2,
++    linux = 3,
+ };
+ 
+ pub const EnvVar = extern struct {
+@@ -1251,9 +1271,12 @@ pub const Surface = struct {
+     }
+ 
+     pub fn renderDeviceOptions(self: *const Surface) !renderer.Device.Options {
+-        // The Metal renderer currently does not have any options
+-        _ = self;
+-        return .{};
++        // The Metal renderer currently does not have any options.
++        if (comptime Platform.Linux == void) return .{};
++        return switch (self.platform) {
++            .linux => |v| .{ .display = @ptrCast(v.egl_display) },
++            else => .{},
++        };
+     }
+ };
+ 
+@@ -1698,6 +1721,9 @@ pub const CAPI = struct {
+         if (builtin.target.os.tag.isDarwin()) {
+             _ = Darwin;
+         }
++        if (builtin.target.os.tag == .linux) {
++            _ = Linux;
++        }
+     }
+ 
+     /// Create a new app.
+@@ -2458,6 +2484,98 @@ pub const CAPI = struct {
+     extern "c" fn CGSSetWindowBackgroundBlurRadius(*anyopaque, usize, c_int) i32;
+     extern "c" fn CGSDefaultConnectionForThread() *anyopaque;
+ 
++    // Linux-only C APIs. The OpenGL renderer draws off-screen on its own
++    // thread and exports each finished frame; the host takes the latest
++    // one when it gets GHOSTTY_ACTION_RENDER and composites it.
++    const Linux = struct {
++        const ExportedFrame = renderer.Renderer.ExportedFrame;
++        const max_planes = @import("../renderer/Dmabuf.zig").max_planes;
++
++        /// C mirror of `ExportedFrame`. Must match ghostty_frame_s.
++        pub const Frame = extern struct {
++            kind: Kind,
++            width: u32,
++            height: u32,
++
++            // GHOSTTY_FRAME_MEMORY: RGBA8, premultiplied, rows of width * 4.
++            pixels: ?[*]const u8,
++            pixels_len: usize,
++
++            // GHOSTTY_FRAME_DMABUF. The frame owns the fds until it is freed.
++            fourcc: u32,
++            modifier: u64,
++            premultiplied: bool,
++            n_planes: u32,
++            fds: [max_planes]c_int,
++            offsets: [max_planes]u32,
++            strides: [max_planes]u32,
++
++            /// Owns the frame's memory; freed by ghostty_frame_free.
++            handle: ?*ExportedFrame,
++
++            pub const Kind = enum(c_int) { dmabuf, memory };
++        };
++
++        /// Take the most recent finished frame, if there is one newer than
++        /// the last one taken. Main thread only. The caller must pass a
++        /// frame filled here to ghostty_frame_free when done with it.
++        export fn ghostty_surface_take_frame(ptr: *Surface, out: *Frame) bool {
++            const exported = ptr.core_surface.renderer.takeFrame() orelse return false;
++            const owned = global.alloc().create(ExportedFrame) catch {
++                exported.deinit();
++                return false;
++            };
++            owned.* = exported;
++
++            out.* = std.mem.zeroes(Frame);
++            out.handle = owned;
++            switch (owned.*) {
++                .memory => |m| {
++                    out.kind = .memory;
++                    out.width = m.width;
++                    out.height = m.height;
++                    out.pixels = m.pixels.ptr;
++                    out.pixels_len = m.pixels.len;
++                },
++                .dmabuf => |d| {
++                    out.kind = .dmabuf;
++                    out.width = d.width;
++                    out.height = d.height;
++                    out.fourcc = d.fourcc;
++                    out.modifier = d.modifier;
++                    out.premultiplied = d.premultiplied;
++                    out.n_planes = d.planes.count;
++                    out.fds = @splat(-1);
++                    for (0..d.planes.count) |i| {
++                        out.fds[i] = d.planes.fds[i];
++                        out.offsets[i] = @intCast(d.planes.offsets[i]);
++                        out.strides[i] = @intCast(d.planes.strides[i]);
++                    }
++                },
++            }
++            return true;
++        }
++
++        /// Release a frame from ghostty_surface_take_frame: frees its pixels
++        /// or closes its DMA-BUF fds. Safe to call from any thread.
++        export fn ghostty_frame_free(frame: *Frame) void {
++            const owned = frame.handle orelse return;
++            owned.deinit();
++            global.alloc().destroy(owned);
++            frame.handle = null;
++        }
++
++        /// Tell the renderer whether the host managed to present the
++        /// frames it exports. After UNHEALTHY (for example a DMA-BUF the
++        /// toolkit couldn't import) it exports CPU frames instead.
++        export fn ghostty_surface_report_presentation_health(
++            ptr: *Surface,
++            health: renderer.Health,
++        ) void {
++            ptr.core_surface.reportPresentationHealth(health);
++        }
++    };
++
+     // Darwin-only C APIs.
+     const Darwin = struct {
+         export fn ghostty_surface_set_display_id(ptr: *Surface, display_id: u32) void {
+diff --git a/src/build/SharedDeps.zig b/src/build/SharedDeps.zig
+index f0a789b..35620b7 100644
+--- a/src/build/SharedDeps.zig
++++ b/src/build/SharedDeps.zig
+@@ -661,6 +661,24 @@ pub fn add(
+         }
+     }
+ 
++    // libghostty embedded on Linux renders with OpenGL over EGL, like the
++    // GTK app, so it needs glad and EGL too (macOS libs use Metal).
++    if (step.kind == .lib and
++        target.result.os.tag == .linux and
++        self.config.renderer == .opengl)
++    {
++        step.root_module.addIncludePath(b.path("vendor/glad/include/"));
++        step.root_module.addCSourceFile(.{
++            .file = b.path("vendor/glad/src/gl.c"),
++            .flags = &.{},
++        });
++        step.root_module.addCSourceFile(.{
++            .file = b.path("vendor/glad/src/glad_egl.c"),
++            .flags = &.{},
++        });
++        step.root_module.linkSystemLibrary("egl", dynamic_link_opts);
++    }
++
+     // If we're building an exe then we have additional dependencies.
+     if (step.kind != .lib) {
+         // We always statically compile glad

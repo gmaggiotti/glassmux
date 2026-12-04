@@ -33,3 +33,49 @@ let package = Package(
     ],
     swiftLanguageModes: [.v6]
 )
+
+// The Linux app (docs/LINUX_APP_PLAN.md). It can't live under App/, which
+// project.yml compiles into the macOS app. It's added only with
+// GLASSMUX_LINUX_APP=1, after Scripts/build-libghostty.sh has built
+// vendor/libghostty-linux, so the core-only build (CI's linux job, a fresh
+// clone) needs no GTK or Zig. An environment variable, not a check for the
+// built library: SwiftPM caches the manifest's result, keyed on its
+// environment but not on other files.
+// The whole block is Linux-only, so macOS never sees an always-false branch.
+#if os(Linux)
+    if Context.environment["GLASSMUX_LINUX_APP"] == "1" {
+        let libghostty = "\(Context.packageDirectory)/vendor/libghostty-linux"
+        package.dependencies += [
+            // GTK 4 bindings (only the Gtk product, not the SwiftCrossUI framework).
+            .package(url: "https://github.com/moreSwift/swift-cross-ui", exact: "0.11.0")
+        ]
+        package.targets += [
+            .systemLibrary(name: "CLibghostty", path: "Linux/CLibghostty"),
+            .systemLibrary(
+                name: "CGtk4",
+                path: "Linux/CGtk4",
+                pkgConfig: "gtk4",
+                providers: [.apt(["libgtk-4-dev"])]
+            ),
+            .target(
+                name: "GlassmuxGtkShims",
+                dependencies: ["CGtk4"],
+                path: "Linux/GlassmuxGtkShims",
+                cSettings: [.headerSearchPath("../../vendor/libghostty-linux/include")]
+            ),
+            .executableTarget(
+                name: "GlassmuxLinux",
+                dependencies: [
+                    "GlassmuxCore",
+                    "CLibghostty",
+                    "GlassmuxGtkShims",
+                    .product(name: "Gtk", package: "swift-cross-ui"),
+                ],
+                path: "Linux/GlassmuxLinux",
+                linkerSettings: [
+                    .unsafeFlags(["-L\(libghostty)/lib", "-Xlinker", "-rpath", "-Xlinker", "\(libghostty)/lib"])
+                ]
+            ),
+        ]
+    }
+#endif

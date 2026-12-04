@@ -5,6 +5,40 @@ ok=1
 fail() { echo "✗ $1"; echo "  → $2"; ok=0; }
 pass() { echo "✓ $1"; }
 
+# Linux (docs/LINUX_APP_PLAN.md): system packages, then libghostty, which
+# Scripts/build-libghostty.sh builds from source with a pinned Zig.
+if [ "$(uname -s)" = Linux ]; then
+    if swift --version >/dev/null 2>&1; then
+        pass "$(swift --version 2>/dev/null | grep --color=never -o 'Swift version [0-9.]*')"
+    else
+        fail "swift not found" "install Swift 6.2 or later from https://swift.org/install/linux"
+    fi
+    for tool in git curl make pkg-config; do
+        if command -v "$tool" >/dev/null 2>&1; then
+            pass "$tool"
+        else
+            fail "$tool not found" "sudo apt install $tool"
+        fi
+    done
+    # pkg-config module → Debian/Ubuntu package.
+    for pair in sqlite3:libsqlite3-dev gtk4:libgtk-4-dev egl:libegl-dev; do
+        module=${pair%%:*} package=${pair#*:}
+        if pkg-config --exists "$module" 2>/dev/null; then
+            pass "$module $(pkg-config --modversion "$module")"
+        else
+            fail "$module not found" "sudo apt install $package"
+        fi
+    done
+    [ "$ok" = 1 ] || { echo "toolchain incomplete"; exit 1; }
+    "$(dirname "$0")/build-libghostty.sh" || {
+        echo "✗ libghostty build failed"
+        echo "  → see the output above; with little free memory, try JOBS=1"
+        exit 1
+    }
+    echo "toolchain ready"
+    exit 0
+fi
+
 # libghostty-spm needs Swift 6.2, i.e. Xcode 26 or later; the app is built
 # with xcodebuild, which the Command Line Tools alone don't provide.
 if xcodebuild -version >/dev/null 2>&1; then
