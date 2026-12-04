@@ -4,6 +4,8 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+## 0.3.0 (2026-12-04)
+
 - Agents and terminals are easier to tell apart: agents show a robot icon
   and shells a terminal icon, in the sidebar and in pane headers. Plain
   shell panes now get a header too (icon, title and directory). An agent's
