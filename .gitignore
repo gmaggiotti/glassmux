@@ -7,3 +7,6 @@ build/
 xcuserdata/
 .DS_Store
 /target/
+/vendor/
+# Linux app only: a core-only build deletes it (see Package.swift).
+/Package.resolved

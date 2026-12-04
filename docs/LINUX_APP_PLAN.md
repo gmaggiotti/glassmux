@@ -123,6 +123,18 @@ warnings, and the macOS job is still green.
 user's Ghostty theme. **If libghostty can't be embedded in GTK, stop and ask
 the user** (VTE is the fallback, at a cost in parity).
 
+> **Done (2026-12-03):** the test window runs `vim` and `htop` with the
+> user's Ghostty config and theme, rendering through zero-copy DMA-BUF
+> frames. libghostty couldn't be embedded as is: Ghostty's embedded API is
+> macOS/iOS only. The user chose to carry a small Ghostty patch
+> (`patches/ghostty/`) over VTE: a Linux platform tag and a C API to take
+> the renderer's frames. GTK binding: swift-cross-ui's `Gtk` product
+> (0.11.0), with a small C target for the terminal widget. Debug builds
+> only for now: a ReleaseFast Zig build needs over 10 GB of memory. The
+> Linux targets build with `GLASSMUX_LINUX_APP=1`. Details, and the gaps
+> left for M2 (Ghostty's resources dir above all), are in ARCHITECTURE.md
+> → "libghostty on Linux".
+
 ### M2: One window, one terminal (1 week)
 - `GlassmuxLinux`: `GtkApplication` (app id `dev.glassmux.app`),
   `GtkApplicationWindow`, one terminal pane running the login shell in
@@ -228,10 +240,9 @@ and the old key reaches the terminal again.
 
 ## Open questions
 
-1. **Which GTK binding?** Candidates: a maintained Swift GTK 4 binding,
-   Adwaita for Swift, or our own thin C shims over the GTK C API. Decide in
-   M1 from what the panes, sidebar and dialogs need; ask the user before
-   adding a large dependency.
+1. ~~**Which GTK binding?**~~ Decided in M1: a Swift GTK 4 binding,
+   swift-cross-ui's `Gtk` product pinned to 0.11.0, plus C shims where
+   GObject or C callbacks need them. See ARCHITECTURE.md → "GTK binding".
 2. **Desktop targets for V1.** GNOME and KDE on Wayland are assumed; X11
    and tiling window managers are best effort.
 

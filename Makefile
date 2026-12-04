@@ -5,7 +5,7 @@
 CLT_TESTING_PLUGINS := /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
 SWIFT_TEST_FLAGS := $(if $(filter /Library/Developer/CommandLineTools,$(shell xcode-select -p 2>/dev/null)),-Xswiftc -plugin-path -Xswiftc $(CLT_TESTING_PLUGINS))
 
-.PHONY: bootstrap test core lint format check
+.PHONY: bootstrap test test-libghostty core lint format check
 
 ## Check the toolchain needed to build the app.
 bootstrap:
@@ -19,7 +19,11 @@ core:
 test:
 	swift test $(SWIFT_TEST_FLAGS)
 
-SWIFT_SOURCES := App Sources Tests Scripts Package.swift
+## Linux: check the patched libghostty headlessly (needs make bootstrap).
+test-libghostty:
+	@Scripts/test-libghostty.sh
+
+SWIFT_SOURCES := App Sources Tests Scripts Linux Package.swift
 
 ## Check formatting and style with swift-format (ships with Xcode); see .swift-format.
 lint:
