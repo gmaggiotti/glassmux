@@ -36,8 +36,12 @@ Free and open source (MIT).
 or **[build from source](#build-from-source)** · [install notes](#install) ·
 [website](https://gmaggiotti.github.io/glassmux/)
 
+**Linux:** a native Linux port is in progress. The core library and CLI
+already build and pass their tests on Linux; the Linux app is not ready to
+use yet. Follow along in [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey)
+![Platform](https://img.shields.io/badge/platform-macOS%2014%2B%20%7C%20Linux%20(in%20progress)-lightgrey)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
 
 <p align="center">
@@ -149,6 +153,7 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
 ## Requirements
 
 - macOS 14 or later (Apple Silicon)
+- Linux: in progress, see [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md)
 - Xcode 26 or later, to build from source
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
 - Optional: [Claude Code](https://docs.anthropic.com/en/docs/claude-code) for live agent status

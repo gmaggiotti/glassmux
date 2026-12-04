@@ -5,8 +5,10 @@ glassmux. Humans: this is a good summary for you too.
 
 ## What this is
 
-glassmux is a native macOS app (Swift + AppKit) for running coding agents
-in parallel. Terminals are rendered by libghostty through the
+glassmux is a native app for running coding agents in parallel: a macOS
+app (Swift + AppKit) today, with a native Linux port (GTK 4) in progress.
+`Sources/GlassmuxCore` and the CLI are shared and must keep building and
+passing tests on both platforms (CI runs a macOS and a Linux job). Terminals are rendered by libghostty through the
 `libghostty-spm` package. The build plan is
 [docs/MAC_APP_PLAN.md](docs/MAC_APP_PLAN.md): work through its milestones in
 order and don't change its decisions without asking. The Linux port
