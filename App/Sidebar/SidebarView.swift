@@ -161,7 +161,8 @@ private struct WorkspaceRow: View {
         } else {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    StatusIcon(status: row.status, isAgent: !row.agents.isEmpty, attention: row.attention)
+                    // The workspace itself is a shell; its agents get robot rows.
+                    StatusIcon(status: nil, isAgent: false)
                     Text(row.name).fontWeight(.medium).lineLimit(1)
                     if let attention = row.attention { AttentionDot(attention: attention) }
                     Spacer(minLength: 4)
@@ -245,28 +246,27 @@ private struct AttentionDot: View {
     }
 }
 
-/// Terminal icon for shells; a colored status symbol for agents.
+/// What a row or pane is: a robot for agents, a terminal for shells. The
+/// icon is tinted with the agent's status color (blue working, orange
+/// blocked, green done), so it shows what it is and what it's doing.
 struct StatusIcon: View {
     let status: AgentStatus?
     let isAgent: Bool
     var attention: Attention? = nil
 
     var body: some View {
-        Image(systemName: Self.symbol(status, isAgent: isAgent))
-            .foregroundStyle(Self.color(status, attention: attention))
-            .frame(width: 16)
-            .help(attention == .done ? "done" : status?.label ?? "shell")
-    }
-
-    static func symbol(_ status: AgentStatus?, isAgent: Bool) -> String {
-        switch status {
-        case nil: isAgent ? "sparkles" : "terminal"
-        case .starting: "hourglass"
-        case .working: "bolt.fill"
-        case .waiting: "exclamationmark.bubble.fill"
-        case .idle: "checkmark.circle.fill"
-        case .exited: "stop.circle"
+        Group {
+            if isAgent {
+                // A template asset (Tabler's "robot" icon, MIT), tinted like a symbol.
+                Image("Robot").renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: 14, height: 14)
+            } else {
+                Image(systemName: "terminal")
+            }
         }
+        .foregroundStyle(Self.color(status, attention: attention))
+        .frame(width: 16)
+        .help(isAgent ? "Agent: \(attention == .done ? "done" : status?.label ?? "starting")" : "Terminal")
     }
 
     /// Idle is green only while the finished work is unseen; after that

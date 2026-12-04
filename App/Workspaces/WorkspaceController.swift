@@ -113,7 +113,8 @@ final class WorkspaceController: NSViewController {
         updateWindowTitle()
     }
 
-    /// Header contents for each agent pane of a workspace.
+    /// Header contents for each terminal pane of a workspace: agents get
+    /// their status bar, plain shells a terminal icon, title and directory.
     private func headers(for ws: Workspace) -> [PaneID: PaneHeaderInfo] {
         let now = Date()
         var out: [PaneID: PaneHeaderInfo] = [:]
@@ -129,6 +130,16 @@ final class WorkspaceController: NSViewController {
                 checkout: agent.launch.workdir.repo.map { abbreviate($0.path) },
                 focused: pane == ws.focused,
                 resumes: agent.resumeConversation != nil)
+        }
+        for pane in ws.panes where ws.agents[pane] == nil && ws.kind(of: pane) == .terminal {
+            guard let shell = panes[pane] else { continue }
+            let dir = abbreviate(shell.workingDirectory)
+            let title = shell.title.isEmpty ? dir : shell.title
+            out[pane] = PaneHeaderInfo(
+                name: title, status: .idle, label: "", attention: nil,
+                detail: title == dir ? "" : dir, age: "", branch: nil,
+                worktree: dir, checkout: nil, focused: pane == ws.focused,
+                resumes: false, kind: .shell)
         }
         return out
     }
@@ -280,6 +291,7 @@ final class WorkspaceController: NSViewController {
         pane.onExit = { [weak self] in self?.closePane(id) }
         pane.onTitleChange = { [weak self] in
             if self?.list.focusedPane == id { self?.updateWindowTitle() }
+            self?.renderSidebar()  // refreshes the shell headers' titles
         }
         pane.onWorkingDirectoryChange = { [weak self] in self?.render() }
         panes[id] = pane

@@ -3,8 +3,9 @@ import GhosttyTerminal
 import GlassmuxCore
 import SwiftUI
 
-/// Contents of an agent pane's header bar.
+/// Contents of a pane's header bar: an agent's, or a plain shell's.
 struct PaneHeaderInfo: Equatable {
+    enum Kind: Equatable { case agent, shell }
     var name: String
     var status: AgentStatus
     var label: String
@@ -18,6 +19,8 @@ struct PaneHeaderInfo: Equatable {
     var focused: Bool
     /// Claude Code agents resume their conversation; others restart.
     var resumes: Bool
+    /// A shell's header shows just its icon, title and directory.
+    var kind: Kind = .agent
 }
 
 /// Shows one workspace's panes. Every terminal view is a direct subview, and
@@ -117,7 +120,8 @@ final class PaneContainerView: NSView {
             let paneFrame = workspace.zoomed ? bounds : (frames[id] ?? .zero)
             var terminalFrame = paneFrame
 
-            // Agent panes: a header bar on top, the terminal below it.
+            // Terminal panes (agents and shells): a header bar on top, the
+            // terminal below it.
             if let info = headers[id] {
                 let header =
                     headerViews[id]
@@ -200,8 +204,9 @@ final class PaneHeaderModel {
     init(info: PaneHeaderInfo) { self.info = info }
 }
 
-/// The bar on top of an agent pane: who it is, what it's doing, its branch.
-/// Click to focus; right-click (or the ⋯ menu) for worktree actions.
+/// The bar on top of a terminal pane. An agent's shows who it is, what it's
+/// doing and its branch; right-click (or the ⋯ menu) for worktree actions.
+/// A shell's shows a terminal icon, its title and directory. Click to focus.
 struct PaneHeaderBar: View {
     let model: PaneHeaderModel
     private var info: PaneHeaderInfo { model.info }
@@ -210,33 +215,11 @@ struct PaneHeaderBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            StatusIcon(status: info.status, isAgent: true, attention: info.attention)
-            Text(info.name).fontWeight(.semibold)
-            Text("\(info.label) · \(info.age)")
-                .foregroundStyle(StatusIcon.labelStyle(info.status, attention: info.attention))
-            if !info.detail.isEmpty {
-                Text(info.detail)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .layoutPriority(-1)
+            if info.kind == .shell {
+                shellContent
+            } else {
+                agentContent
             }
-            Spacer(minLength: 8)
-            if let branch = info.branch {
-                Label(branch, systemImage: "arrow.triangle.branch")
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
-                    .help(workingCopyHelp)
-            }
-            Menu {
-                actions
-            } label: {
-                Image(systemName: "ellipsis.circle")
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Agent actions")
         }
         .font(.caption)
         .padding(.horizontal, 8)
@@ -245,7 +228,53 @@ struct PaneHeaderBar: View {
         .overlay(alignment: .bottom) { Divider() }
         .contentShape(Rectangle())
         .onTapGesture { onClick() }
-        .contextMenu { actions }
+        .contextMenu {
+            if info.kind == .agent { actions }
+        }
+    }
+
+    /// A plain shell: terminal icon, its title, and its directory.
+    @ViewBuilder private var shellContent: some View {
+        StatusIcon(status: nil, isAgent: false)
+        Text(info.name).fontWeight(.semibold).lineLimit(1).truncationMode(.head)
+        if !info.detail.isEmpty {
+            Text(info.detail)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.head)
+                .layoutPriority(-1)
+        }
+        Spacer(minLength: 8)
+    }
+
+    @ViewBuilder private var agentContent: some View {
+        StatusIcon(status: info.status, isAgent: true, attention: info.attention)
+        Text(info.name).fontWeight(.semibold)
+        Text("\(info.label) · \(info.age)")
+            .foregroundStyle(StatusIcon.labelStyle(info.status, attention: info.attention))
+        if !info.detail.isEmpty {
+            Text(info.detail)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(-1)
+        }
+        Spacer(minLength: 8)
+        if let branch = info.branch {
+            Label(branch, systemImage: "arrow.triangle.branch")
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
+                .help(workingCopyHelp)
+        }
+        Menu {
+            actions
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Agent actions")
     }
 
     private var workingCopyHelp: String {

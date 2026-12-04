@@ -4,6 +4,11 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+- Agents and terminals are easier to tell apart: agents show a robot icon
+  and shells a terminal icon, in the sidebar and in pane headers. Plain
+  shell panes now get a header too (icon, title and directory). An agent's
+  robot keeps its status color (blue working, orange blocked, green done).
+
 ## 0.2.1 (2026-12-02)
 
 - Fixed: prompt garbling on resize in an agent's pane after the agent exits
