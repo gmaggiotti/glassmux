@@ -16,7 +16,8 @@ for the terminals: GPU rendering, and it reads the user's
 - a socket API and a `glassmux` CLI, so agents can drive the app.
 
 Later milestones (not in this plan): voice. LLM traces shipped; the in-app
-browser is M7.
+browser is M7; shortcut customization is M8. The Linux port has its own
+plan: [LINUX_APP_PLAN.md](LINUX_APP_PLAN.md).
 
 ## Decisions (already made — don't revisit without asking)
 
@@ -254,6 +255,35 @@ but **write everything from scratch: cmux is AGPL**.
 and a real Claude Code agent, using only the skill, can open its dev server
 and fill in and submit a form while the user keeps typing in another pane.
 GlassmuxCore tests cover pane kinds and the browser protocol encoding.
+
+### M8: Shortcut customization
+
+> **Decision (user, 2026-12-02):** users can rebind shortcuts. The Linux
+> app needs this (its defaults collide with more of the system), and both
+> apps share one format, so it is built in GlassmuxCore once. On Linux it is
+> that plan's M6 (see [LINUX_APP_PLAN.md](LINUX_APP_PLAN.md)). The
+> Cmd-based defaults above stay the defaults.
+
+- **Keybinding table in GlassmuxCore.** Every shortcut becomes a named
+  action (the same names the socket and CLI use where they exist, for
+  example `split-right`, `focus-workspace`), with default bindings per
+  platform. Unit tests cover the parser, defaults, conflicts and overrides.
+- **Overrides** in a `config` file next to `pricing.json`
+  (`~/.glassmux/config` on macOS, `GLASSMUX_HOME` respected). One
+  `keybind = <trigger>=<action>` line per binding, in Ghostty's trigger
+  syntax, so users already know it. `<trigger>=unbind` frees a key.
+- **The menu and the terminal follow the table.** Menu items take their
+  key equivalents from it. `GhosttyUserConfig.reservedKeys` is built from
+  the live table, so a rebound shortcut isn't swallowed by the terminal and
+  a freed one reaches it again.
+- **Errors tell the user what to do.** A bad line or a conflict keeps the
+  default for that action and shows a `GlassmuxError` naming the line and
+  the fix.
+- README lists every action and its default on each platform.
+
+**Done when** rebinding Cmd-D in the config file works after a restart, Cmd-D
+itself reaches the terminal again, and GlassmuxCore tests cover the parser
+and the reserved-key list.
 
 ## Working rules for the agent
 

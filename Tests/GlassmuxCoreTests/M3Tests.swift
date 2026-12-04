@@ -80,7 +80,7 @@ struct SocketTests {
 
     @Test func staleSocketFileIsReplaced() throws {
         let path = shortPath()
-        FileManager.default.createFile(atPath: path.path, contents: Data())
+        _ = FileManager.default.createFile(atPath: path.path, contents: Data())
         let server = SocketServer(path: path) { _ in .ok }
         try server.start()
         defer { server.stop() }

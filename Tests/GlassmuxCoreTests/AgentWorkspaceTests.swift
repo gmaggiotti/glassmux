@@ -216,7 +216,7 @@ struct GitTests {
 struct PathsAndStatusTests {
     @Test func pathsHonorOverrides() {
         let p = Paths(environment: ["GLASSMUX_HOME": "/tmp/gh", "GLASSMUX_SOCKET": "/tmp/s.sock"])
-        #expect(p.home.path == "/tmp/gh")
+        #expect(p.stateDirectory.path == "/tmp/gh")
         #expect(p.socket.path == "/tmp/s.sock")
         #expect(p.worktrees.path == "/tmp/gh/worktrees")
         #expect(Paths(environment: ["GLASSMUX_HOME": "/tmp/gh"]).socket.path == "/tmp/gh/glassmux.sock")

@@ -326,16 +326,14 @@ public struct TraceBuilder: Sendable {
         return path
     }
 
-    nonisolated(unsafe) private static let dateFormatter: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f
-    }()
-
-    nonisolated(unsafe) private static let plainDateFormatter = ISO8601DateFormatter()
+    // Format styles are Sendable values. A shared ISO8601DateFormatter is
+    // safe on macOS but not on Linux, where traces parsed on several threads
+    // crashed in its lazy setup.
+    private static let dateStyle = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    private static let plainDateStyle = Date.ISO8601FormatStyle()
 
     static func parseDate(_ text: String) -> Date? {
-        dateFormatter.date(from: text) ?? plainDateFormatter.date(from: text)
+        (try? dateStyle.parse(text)) ?? (try? plainDateStyle.parse(text))
     }
 }
 

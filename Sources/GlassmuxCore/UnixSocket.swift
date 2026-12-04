@@ -1,5 +1,10 @@
-import Darwin
 import Foundation
+
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
 
 /// Listens on a Unix socket and answers newline-delimited JSON requests.
 /// Each connection is served on its own thread, so a slow client can't
@@ -31,7 +36,7 @@ public final class SocketServer: @unchecked Sendable {
             }
             unlink(path.path)
         }
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        let fd = socket(AF_UNIX, streamSocketType, 0)
         guard fd >= 0 else { throw GlassmuxError("could not create a socket: \(errnoString())") }
         var addr = try sockaddrUnix(path)
         let bound = withUnsafePointer(to: &addr) {
@@ -89,7 +94,7 @@ public final class SocketServer: @unchecked Sendable {
 /// One-shot client: send a request, wait for its response.
 public enum SocketClient {
     public static func send(_ request: Request, to path: URL, timeout: TimeInterval = 5) throws -> Response {
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        let fd = socket(AF_UNIX, streamSocketType, 0)
         guard fd >= 0 else { throw GlassmuxError("could not create a socket: \(errnoString())") }
         defer { close(fd) }
         noSigPipe(fd)
@@ -115,6 +120,17 @@ public enum SocketClient {
 }
 
 // MARK: - POSIX helpers
+
+#if canImport(Darwin)
+    private let streamSocketType = SOCK_STREAM
+    // Darwin turns SIGPIPE off per socket (`noSigPipe`).
+    private let sendFlags: Int32 = 0
+#else
+    private let streamSocketType = Int32(SOCK_STREAM.rawValue)
+    // Linux has no SO_NOSIGPIPE; each send asks for no SIGPIPE instead, so a
+    // client that hangs up can't kill the app.
+    private let sendFlags = Int32(MSG_NOSIGNAL)
+#endif
 
 /// Reads newline-terminated lines from a blocking socket.
 struct LineReader {
@@ -144,7 +160,7 @@ private func writeAll(_ fd: Int32, _ data: Data) -> Bool {
     data.withUnsafeBytes { raw in
         var offset = 0
         while offset < raw.count {
-            let n = write(fd, raw.baseAddress! + offset, raw.count - offset)
+            let n = send(fd, raw.baseAddress! + offset, raw.count - offset, sendFlags)
             if n <= 0 { return false }
             offset += n
         }
@@ -169,12 +185,14 @@ private func sockaddrUnix(_ path: URL) throws -> sockaddr_un {
 }
 
 private func noSigPipe(_ fd: Int32) {
-    var on: Int32 = 1
-    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+    #if canImport(Darwin)
+        var on: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+    #endif
 }
 
 private func setTimeout(_ fd: Int32, seconds: TimeInterval) {
-    var tv = timeval(tv_sec: Int(seconds), tv_usec: Int32((seconds - floor(seconds)) * 1_000_000))
+    var tv = timeval(tv_sec: .init(seconds), tv_usec: .init((seconds - floor(seconds)) * 1_000_000))
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
 }

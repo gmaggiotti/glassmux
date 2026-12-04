@@ -15,36 +15,88 @@ public struct GlassmuxError: LocalizedError, Equatable, CustomStringConvertible,
     public var description: String { message }
 }
 
-/// Where glassmux keeps its state on disk.
+/// Where glassmux keeps its files on disk.
+///
+/// On macOS everything lives in `~/.glassmux`. On Linux the files follow the
+/// XDG Base Directory spec. `GLASSMUX_HOME` puts everything in one directory
+/// on either platform, and `GLASSMUX_SOCKET` moves the socket.
 ///
 /// The environment is injectable so tests (and agents verifying changes)
-/// never touch the user's real `~/.glassmux`.
+/// never touch the user's real files.
 public struct Paths: Sendable {
-    /// Root directory for glassmux state. Override with `GLASSMUX_HOME`.
-    public let home: URL
-    public let socket: URL
+    public enum Layout: Sendable {
+        /// Everything in one directory: `~/.glassmux`.
+        case singleDirectory
+        /// State, config and data in their XDG directories (Linux).
+        case xdg
 
-    public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
-        let home: URL
-        if let custom = environment["GLASSMUX_HOME"], !custom.isEmpty {
-            home = URL(fileURLWithPath: custom, isDirectory: true)
-        } else {
-            home = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent(".glassmux", isDirectory: true)
-        }
-        self.home = home
-        if let custom = environment["GLASSMUX_SOCKET"], !custom.isEmpty {
-            socket = URL(fileURLWithPath: custom)
-        } else {
-            socket = home.appendingPathComponent("glassmux.sock")
+        public static var current: Layout {
+            #if os(Linux)
+                .xdg
+            #else
+                .singleDirectory
+            #endif
         }
     }
 
-    public var database: URL { home.appendingPathComponent("state.db") }
-    public var session: URL { home.appendingPathComponent("session.json") }
+    /// Holds `state.db` and `session.json`.
+    public let stateDirectory: URL
+    public let socket: URL
+    public let database: URL
+    public let session: URL
     /// Optional price overrides for the trace inspector's cost estimates.
-    public var pricing: URL { home.appendingPathComponent("pricing.json") }
+    public let pricing: URL
+    /// Worktrees live under `<worktrees>/<repo-name>/<workspace>`.
+    public let worktrees: URL
 
-    /// Worktrees live under `<home>/worktrees/<repo-name>/<workspace>`.
-    public var worktrees: URL { home.appendingPathComponent("worktrees", isDirectory: true) }
+    public init(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
+        layout: Layout = .current
+    ) {
+        func value(_ name: String) -> String? {
+            environment[name].flatMap { $0.isEmpty ? nil : $0 }
+        }
+        // The spec says relative paths in XDG variables are invalid and must
+        // be ignored.
+        func xdg(_ name: String, default relative: String) -> URL {
+            let base =
+                value(name).flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0, isDirectory: true) : nil }
+                ?? homeDirectory.appendingPathComponent(relative, isDirectory: true)
+            return base.appendingPathComponent("glassmux", isDirectory: true)
+        }
+
+        let state: URL
+        let config: URL
+        let data: URL
+        var runtime: URL?
+        if let custom = value("GLASSMUX_HOME") {
+            state = URL(fileURLWithPath: custom, isDirectory: true)
+            (config, data) = (state, state)
+        } else {
+            switch layout {
+            case .singleDirectory:
+                state = homeDirectory.appendingPathComponent(".glassmux", isDirectory: true)
+                (config, data) = (state, state)
+            case .xdg:
+                state = xdg("XDG_STATE_HOME", default: ".local/state")
+                config = xdg("XDG_CONFIG_HOME", default: ".config")
+                data = xdg("XDG_DATA_HOME", default: ".local/share")
+                runtime = value("XDG_RUNTIME_DIR").flatMap {
+                    $0.hasPrefix("/") ? URL(fileURLWithPath: $0, isDirectory: true) : nil
+                }
+            }
+        }
+
+        stateDirectory = state
+        database = state.appendingPathComponent("state.db")
+        session = state.appendingPathComponent("session.json")
+        pricing = config.appendingPathComponent("pricing.json")
+        worktrees = data.appendingPathComponent("worktrees", isDirectory: true)
+        if let custom = value("GLASSMUX_SOCKET") {
+            socket = URL(fileURLWithPath: custom)
+        } else {
+            socket = (runtime ?? state).appendingPathComponent("glassmux.sock")
+        }
+    }
 }

@@ -1,4 +1,9 @@
-import CoreGraphics
+// Foundation on Linux defines CGRect and CGFloat itself.
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#else
+    import Foundation
+#endif
 
 public typealias PaneID = Int
 

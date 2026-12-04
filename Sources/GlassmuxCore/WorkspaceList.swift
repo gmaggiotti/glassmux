@@ -1,5 +1,9 @@
-import CoreGraphics
 import Foundation
+
+// Foundation on Linux defines CGRect and CGFloat itself.
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 
 public typealias WorkspaceID = Int
 
