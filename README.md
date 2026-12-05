@@ -36,12 +36,13 @@ Free and open source (MIT).
 or **[build from source](#build-from-source)** · [install notes](#install) ·
 [website](https://gmaggiotti.github.io/glassmux/)
 
-**Linux:** a native Linux port is in progress. The core library and CLI
-already build and pass their tests on Linux; the Linux app is not ready to
-use yet. Follow along in [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
+**Linux (developer preview):** a native GTK 4 port is under way. Today it
+opens a terminal window with your Ghostty config; workspaces, agents and
+status come next. There's no package yet: [build it from source](#linux-developer-preview).
+Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Platform](https://img.shields.io/badge/platform-macOS%2014%2B%20%7C%20Linux%20(in%20progress)-lightgrey)
+![Platform](https://img.shields.io/badge/platform-macOS%2014%2B%20%7C%20Linux%20(preview)-lightgrey)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
 
 <p align="center">
@@ -153,7 +154,7 @@ use yet. Follow along in [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
 ## Requirements
 
 - macOS 14 or later (Apple Silicon)
-- Linux: in progress, see [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md)
+- Linux: developer preview, built from source (see [below](#linux-developer-preview))
 - Xcode 26 or later, to build from source
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
 - Optional: [Claude Code](https://docs.anthropic.com/en/docs/claude-code) for live agent status
@@ -215,6 +216,27 @@ make run         # generates the Xcode project, builds (Debug) and launches
 Application certificate and a notarytool keychain profile, created once with
 `xcrun notarytool store-credentials glassmux-notary`. Override them with
 `SIGN_IDENTITY=…` and `NOTARY_PROFILE=…`.
+
+
+### Linux (developer preview)
+
+The Linux app is early: one window running your shell through libghostty,
+with your Ghostty config, theme, clipboard and input methods. Workspaces,
+splits and agents aren't there yet ([roadmap](docs/LINUX_APP_PLAN.md)).
+It's for trying it out and contributing, not daily use.
+
+Needs Swift 6.2 or later ([swift.org/install/linux](https://swift.org/install/linux)),
+and on Debian/Ubuntu:
+
+```bash
+sudo apt install git curl make pkg-config libsqlite3-dev libgtk-4-dev libegl-dev
+git clone https://github.com/gmaggiotti/glassmux.git
+cd glassmux
+make bootstrap   # once: checks packages, then builds libghostty (Zig, ~3 GB RAM)
+make run         # builds and opens the Linux app
+```
+
+`make check` runs the tests, lint and a zero-warning build, as CI does.
 
 ## Quick start
 
