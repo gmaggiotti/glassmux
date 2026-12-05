@@ -187,6 +187,7 @@
       <a href="#features">Features</a>
       <a href="#traces">Traces</a>
       <a href="#browser">Browser</a>
+      <a href="#voice">Voice</a>
       <a href="#how" class="hide-sm">How it works</a>
       <a href="#shortcuts" class="hide-sm">Shortcuts</a>
       <a href="#faq">FAQ</a>
@@ -200,7 +201,7 @@
   <div class="wrap">
     <span class="pill"><span class="dots"><i></i><i></i><i></i></span> Free and open source · <span class="version">v0.3.0</span> preview</span>
     <h1>Run a team of <span class="accent">coding agents</span> from one native macOS terminal</h1>
-    <p class="lede">Claude Code, Codex or any agent, side by side, each on its own git branch and worktree. glassmux shows what every agent is doing, traces every prompt, tool call and token with a live cost estimate, gives agents a browser they can drive while you watch, and taps you on the shoulder the moment one needs you.</p>
+    <p class="lede">Claude Code, Codex or any agent, side by side, each on its own git branch and worktree. glassmux shows what every agent is doing, traces every prompt, tool call and token with a live cost estimate, gives agents a browser they can drive while you watch, lets you talk to any agent by name, and taps you on the shoulder the moment one needs you.</p>
     <div class="ctas">
       <a class="btn primary" href="https://github.com/gmaggiotti/glassmux/releases/download/v0.3.0/Glassmux-0.3.0.dmg">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.6c-.02-2.25 1.84-3.33 1.92-3.38-1.05-1.53-2.68-1.74-3.25-1.76-1.38-.14-2.7.81-3.4.81-.71 0-1.79-.79-2.94-.77-1.51.02-2.91.88-3.69 2.24-1.58 2.73-.4 6.77 1.13 8.99.75 1.08 1.64 2.3 2.81 2.25 1.13-.05 1.55-.73 2.92-.73 1.36 0 1.75.73 2.94.71 1.22-.02 1.99-1.1 2.73-2.19.86-1.25 1.21-2.47 1.23-2.53-.03-.01-2.36-.9-2.4-3.64zM14.13 6c.62-.76 1.04-1.8.93-2.85-.9.04-1.99.6-2.63 1.35-.58.66-1.08 1.73-.95 2.75 1 .08 2.03-.51 2.65-1.25z"/></svg>
@@ -306,7 +307,7 @@
 
 <section id="browser">
   <div class="wrap">
-    <div class="eyebrow">New · Browser</div>
+    <div class="eyebrow">Browser</div>
     <h2>Let agents check their own work in a real page.</h2>
     <p class="sub">An agent opens its dev server in a browser pane next to its terminal, reads the page as text, fills in the form and submits it, and you see every step. You keep typing in your own pane the whole time.</p>
 <pre class="flow"><span class="t">$ glassmux browser open localhost:3000</span>
@@ -335,6 +336,37 @@
       </div>
     </div>
     <p class="caption">It's a WebKit view, not Chrome: there's no Playwright, network mocking or tracing, and those commands say so.</p>
+  </div>
+</section>
+
+<section id="voice">
+  <div class="wrap">
+    <div class="eyebrow">New · Voice</div>
+    <h2>Talk to each agent by name.</h2>
+    <p class="sub">Hold <kbd>⌥Space</kbd> and say "socket-api, run the tests and commit". It goes to <code>socket-api</code>, whichever pane you happen to be looking at. You review one agent's diff and hand the next task to another without touching the mouse or switching panes.</p>
+    <div class="shot"><img src="images/voice.png" alt="Three agents in one workspace with docs focused. Holding ⌥Space, the user says socket api, run the tests and commit; the voice panel shows → socket-api and the text, and the toolbar mic is red while listening" loading="lazy"></div>
+    <p class="caption">Looking at <code>docs</code>, talking to <code>socket-api</code>. The name picks the agent; the rest is the prompt.</p>
+<pre class="flow">you say                                         it goes to
+<span class="t">"socket api, run the tests and commit"</span>     ──▶  <span class="b">socket-api</span>   run the tests and commit
+<span class="t">"ui, make the button blue"</span>                 ──▶  <span class="b">ui</span>           make the button blue
+<span class="t">"agent one, rebase on main"</span>                ──▶  <span class="b">agent-1</span>      rebase on main
+<span class="t">"git status"</span>                               ──▶  <span class="g">the focused pane</span>
+<span class="t">"yes" to an agent on a permission prompt</span>   ──▶  <span class="o">refused: answer it in the app</span></pre>
+    <div class="steps" style="margin-top: 28px">
+      <div class="step">
+        <h3>Hold, speak, let go</h3>
+        <p>Releasing the key sends it, as if you'd typed it and pressed Enter. With no name it goes to the focused pane, agent or shell. Names match the way speech writes them: "socket api" is <code>socket-api</code>, "agent one" is <code>agent-1</code>.</p>
+      </div>
+      <div class="step">
+        <h3>Stays on your Mac</h3>
+        <p>Apple's on-device speech recognizer, with your agents' names as hints so it spells them right. No audio leaves the machine, and there's no fallback to a server.</p>
+      </div>
+      <div class="step">
+        <h3>Never approves by accident</h3>
+        <p>If an agent is waiting on a permission prompt, nothing is typed into it, and a panel says why. Prefer to check first? Turn off Send on Release and press Enter yourself. Scripts get the same path with <code>glassmux send</code>.</p>
+      </div>
+    </div>
+    <p class="caption">Coming in the next release. To try it now, <a href="https://github.com/gmaggiotti/glassmux#build-from-source">build from source</a>. The toolbar mic does the same: click, speak, click again.</p>
   </div>
 </section>
 
@@ -385,6 +417,7 @@
       <div class="key">Close pane / workspace <span><kbd>⌘W</kbd> / <kbd>⇧⌘W</kbd></span></div>
       <div class="key">Trace inspector <span><kbd>⌥⌘I</kbd></span></div>
       <div class="key">Open browser / address bar <span><kbd>⇧⌘B</kbd> / <kbd>⌘L</kbd></span></div>
+      <div class="key">Talk to an agent (hold) <span><kbd>⌥Space</kbd></span></div>
       <div class="key">Next / previous workspace <span><kbd>⇧⌘]</kbd> / <kbd>⇧⌘[</kbd></span></div>
     </div>
   </div>
@@ -425,6 +458,10 @@
     <details>
       <summary>Does it send any data anywhere?</summary>
       <p>No. glassmux has no telemetry and no cloud component. Status travels over a local Unix socket, history stays in a SQLite file in <code>~/.glassmux</code>, and traces are read from Claude Code's transcripts on your disk.</p>
+    </details>
+    <details>
+      <summary>Does voice send my audio anywhere?</summary>
+      <p>No. Speech is recognized on your Mac by Apple's on-device recognizer, and glassmux requires it to stay on the device: if your language has no on-device model, it tells you instead of using Apple's servers. Only the text is typed into your terminal.</p>
     </details>
     <details>
       <summary>Can agents use the browser with my logins?</summary>

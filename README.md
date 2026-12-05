@@ -4,8 +4,8 @@
 Codex or any agent, side by side, each on its own git branch and worktree.
 glassmux shows what every agent is doing, **traces every prompt, tool call
 and token it spends, with a live cost estimate**, gives agents **a browser
-they can drive** while you watch, and taps you on the shoulder the moment
-one needs you.
+they can drive** while you watch, lets you **talk to any agent by name**,
+and taps you on the shoulder the moment one needs you.
 
 - **Parallel agents, isolated by git.** One worktree and branch per agent
   (`glassmux/<name>`), several per window in split panes. Agents never touch
@@ -19,6 +19,10 @@ one needs you.
   terminals, where agents open their dev server, read the page, fill in forms
   and click through flows with `glassmux browser`, in a private session that
   never sees your logins and never takes your keyboard focus.
+- **Talk to any agent by name.** Hold ⌥Space and say "socket-api, run the
+  tests and commit": it goes to that agent, even while you're looking at
+  another one. No name, and it goes to the focused pane. Speech recognition
+  runs on your Mac; no audio leaves it.
 - **Live status from Claude Code hooks.** Per-agent state (working, blocked,
   idle) with the current tool call, plus a pane ring, Dock badge and macOS
   notification on permission prompts.
@@ -98,16 +102,6 @@ Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
   one-click *Restart Agent*.
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
-- **Talk to your terminals.** Hold ⌥Space, speak, release: it's typed into
-  the focused pane (agent or shell) and submitted. (Or click the toolbar
-  mic, speak, and click it again.) Start with an agent's
-  name ("socket-api, run the tests") to send it there instead. Recognition
-  runs on your Mac (Apple's on-device recognizer); no audio leaves it. An
-  agent blocked on a permission prompt is never typed into: a panel says so
-  instead. To check the text before it goes, turn off Edit → Voice → Send on
-  Release; then Enter sends and Esc cancels. The first time, macOS asks for
-  microphone and speech recognition access.
-
 <table>
 <tr>
 <td width="50%"><img src="docs/images/new-agent.png" alt="The New Agent sheet: name, agent, open in a new workspace or a split, folder, git worktree, prompt"></td>
@@ -118,6 +112,39 @@ Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
 <td><sub><b>Safe close.</b> Uncommitted work is never discarded without an explicit choice, and the branch is kept unless you tick the box.</sub></td>
 </tr>
 </table>
+
+### Talk to your agents
+
+<p align="center">
+  <img src="docs/images/voice.png" alt="Three agents in one workspace with docs focused. Holding ⌥Space, the user says &quot;socket api, run the tests and commit&quot;; the voice panel shows → socket-api and the text, and the toolbar mic is red while listening" width="100%">
+</p>
+<p align="center"><sub>Looking at <code>docs</code>, talking to <code>socket-api</code>: the name picks the agent, the rest is the prompt.</sub></p>
+
+Hold **⌥Space**, speak, let go. What you said is typed into the focused
+pane and submitted, like you typed it yourself.
+
+- **Talk to any agent by name.** Start with its name, like "socket-api,
+  run the tests and commit", and it goes to `socket-api` without the name,
+  wherever that agent is and whatever you're looking at. Give one agent a
+  task while you read another one's diff. Names match the way speech
+  writes them: "socket api" is `socket-api`, and "agent one" is `agent-1`.
+- **Or just the pane in front of you.** With no name, it goes to the
+  focused pane: an agent, or a plain shell ("git status").
+- **On your Mac only.** Apple's on-device recognizer, with your agents'
+  names as hints so it spells them right. No audio leaves the machine, and
+  there's no fallback to a server.
+- **Never into a prompt by accident.** If the agent is waiting on a
+  permission prompt, nothing is typed. A panel says why, so a stray "yes"
+  never approves anything.
+- **Check first, if you like.** Turn off Edit → Voice → Send on Release to
+  see the text before it goes: edit it, or change the target from the
+  menu, then press Enter (Esc cancels). The toolbar mic does the same as
+  ⌥Space: click, speak, click again.
+- **Scriptable.** It's the same path as `glassmux send` (see
+  [Command line](#command-line)), so scripts and other agents can do it too.
+
+The first time, macOS asks for microphone and speech recognition access.
+Plain macOS dictation still works (Edit → Start Dictation).
 
 ### Traces and cost
 
