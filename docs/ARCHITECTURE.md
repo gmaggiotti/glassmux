@@ -363,7 +363,9 @@ refused and the panel shows why. Closing the panel makes the main window
 key again, so focus returns to the pane it was in. The toolbar mic calls
 `toggleListening` (click to start, click to stop), which runs the same
 session but ignores Space key-ups, and shows a red `mic.fill` while
-listening.
+listening. The item is an `NSButton` view: the toolbar doesn't redraw a
+plain item when its `image` changes. The red is a non-template palette
+image, because a `contentTintColor` turns grey when the window is inactive.
 
 The engine is `AppleSpeechEngine` (`-voiceEngine stub -voiceStubText …`
 swaps in `StubSpeechEngine` for testing without a microphone). It asks for

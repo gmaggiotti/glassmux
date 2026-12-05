@@ -71,7 +71,7 @@ struct VoicePanelView: View {
                 Toggle("Send on release", isOn: $model.autoSend)
                     .toggleStyle(.checkbox)
                 Spacer()
-                Text("↩ send · esc cancel")
+                Text(listening ? "esc cancel" : "↩ send · esc cancel")
                     .foregroundStyle(.secondary)
             }
             .font(.caption)

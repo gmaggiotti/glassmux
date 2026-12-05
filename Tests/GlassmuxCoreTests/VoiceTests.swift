@@ -9,11 +9,11 @@ struct StubSpeechEngineTests {
         let engine = StubSpeechEngine(text: "run the tests")
         var events: [SpeechEvent] = []
         engine.start(vocabulary: ["socket-api"]) { events.append($0) }
-        #expect(events.isEmpty)
+        #expect(events == [.partial("run the tests")])
         engine.stop()
-        #expect(events == [.final("run the tests")])
+        #expect(events == [.partial("run the tests"), .final("run the tests")])
         engine.stop()  // nothing is listening any more
-        #expect(events.count == 1)
+        #expect(events.count == 2)
     }
 
     @Test func cancelDropsTheResult() {
@@ -22,7 +22,7 @@ struct StubSpeechEngineTests {
         engine.start(vocabulary: []) { events.append($0) }
         engine.cancel()
         engine.stop()
-        #expect(events.isEmpty)
+        #expect(events == [.partial("hi")])
     }
 }
 

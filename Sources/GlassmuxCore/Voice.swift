@@ -26,7 +26,8 @@ public protocol SpeechEngine: AnyObject {
 }
 
 /// Hears the same text every time, so the panel can be built and tested
-/// without a microphone.
+/// without a microphone. It "hears" it at once, as a partial, so the panel
+/// shows it while the key is still held.
 @MainActor
 public final class StubSpeechEngine: SpeechEngine {
     public var text: String
@@ -38,6 +39,7 @@ public final class StubSpeechEngine: SpeechEngine {
 
     public func start(vocabulary _: [String], onEvent: @escaping @MainActor (SpeechEvent) -> Void) {
         self.onEvent = onEvent
+        onEvent(.partial(text))
     }
 
     public func stop() {

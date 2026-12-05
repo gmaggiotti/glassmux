@@ -175,14 +175,27 @@ extension MainWindowController: NSToolbarDelegate {
                 "Trace", "Show the agent's prompts, tool calls, tokens and cost (⌥⌘I)", "chart.bar.doc.horizontal",
                 workspaces, #selector(WorkspaceController.toggleTraceInspector(_:)))
         case .dictation:
-            // Glassmux's own transcriber (macOS dictation stays in Edit).
-            let mic = item(
-                "Talk", "Talk to the focused pane: click, speak, click again to send (or hold ⌥Space)", "mic",
-                voice, #selector(VoiceController.toggleListening(_:)))
-            voice.onListeningChange = { [weak mic] listening in
-                let image = NSImage(
-                    systemSymbolName: listening ? "mic.fill" : "mic", accessibilityDescription: "Talk")
-                mic?.image = listening ? image?.withSymbolConfiguration(.init(paletteColors: [.systemRed])) : image
+            // Glassmux's own transcriber (macOS dictation stays in Edit). A
+            // button of our own, because this toolbar doesn't redraw an
+            // item's image when it changes, and the mic shows when it listens.
+            let mic = NSToolbarItem(itemIdentifier: identifier)
+            mic.label = "Talk"
+            mic.toolTip = "Talk to the focused pane: click, speak, click again to send (or hold ⌥Space)"
+            let button = NSButton(
+                image: NSImage(systemSymbolName: "mic", accessibilityDescription: "Talk")!,
+                target: voice, action: #selector(VoiceController.toggleListening(_:)))
+            button.bezelStyle = .toolbar
+            mic.view = button
+            voice.onListeningChange = { [weak button] listening in
+                guard listening else {
+                    button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Talk")
+                    return
+                }
+                // A colored image, not a tint: it stays red in an inactive window.
+                let live = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: "Listening")?
+                    .withSymbolConfiguration(.init(paletteColors: [.systemRed]))
+                live?.isTemplate = false
+                button?.image = live
             }
             return mic
         default:
