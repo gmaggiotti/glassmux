@@ -5,7 +5,9 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 ## Unreleased
 
 - Voice: hold ⌥Space, speak, release, and it's typed into the focused pane
-  (agent or shell) and submitted, through `glassmux send`. Start with an
+  (agent or shell) and submitted, through `glassmux send`. The toolbar mic
+  does the same (click, speak, click again) instead of starting macOS
+  dictation, which stays in the Edit menu. Start with an
   agent's name ("socket-api, run the tests") to send it there; names match
   loosely ("socket api", "agent one"). Recognition is on-device only. A
   blocked agent is refused, and a panel shows why. Turn off Edit → Voice →

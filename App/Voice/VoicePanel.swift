@@ -18,6 +18,8 @@ final class VoicePanelModel {
     var autoSend = UserDefaults.standard.object(forKey: autoSendKey) as? Bool ?? true {
         didSet { UserDefaults.standard.set(autoSend, forKey: Self.autoSendKey) }
     }
+    /// Started by holding ⌥Space (vs. clicking the toolbar mic): what ends it.
+    var byKey = true
     /// Bumped to move keyboard focus into the text field.
     var focusRequest = 0
 
@@ -43,9 +45,13 @@ struct VoicePanelView: View {
             HStack(spacing: 6) {
                 Image(systemName: listening ? "mic.fill" : "mic")
                     .foregroundStyle(listening ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-                Text(listening ? "Listening… release ⌥Space when done" : "Check it, then send")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(
+                    listening
+                        ? "Listening… \(model.byKey ? "release ⌥Space" : "click the mic again") when done"
+                        : "Check it, then send"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
                 Spacer()
                 target
             }

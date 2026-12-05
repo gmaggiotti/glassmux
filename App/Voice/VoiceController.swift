@@ -18,8 +18,12 @@ final class VoiceController: NSObject {
     private let host: NSHostingView<VoicePanelView>
     private let panel: VoicePanel
     private var monitor: Any?
-    /// ⌥Space is held and the engine is listening.
-    private var listening = false
+    /// The engine is listening (⌥Space held, or the toolbar mic clicked).
+    private var listening = false {
+        didSet { if listening != oldValue { onListeningChange?(listening) } }
+    }
+    /// The toolbar shows a live mic while listening.
+    var onListeningChange: ((Bool) -> Void)?
 
     init(workspaces: WorkspaceController, window: NSWindow) {
         self.workspaces = workspaces
@@ -64,11 +68,12 @@ final class VoiceController: NSObject {
             if type == .keyDown, modifiers == .option {
                 // Only in the main window or the panel, not sheets or alerts.
                 guard windowNumber == window?.windowNumber || windowNumber == panel.windowNumber else { return false }
-                if !listening, !repeated { begin() }
+                if !listening, !repeated { begin(byKey: true) }
                 return true
             }
-            // Released, even if ⌥ was let go first.
-            if type == .keyUp, listening {
+            // Released, even if ⌥ was let go first. (A click-started
+            // session ignores Space: it's typing in the terminal.)
+            if type == .keyUp, listening, model.byKey {
                 finish()
                 return true
             }
@@ -86,7 +91,14 @@ final class VoiceController: NSObject {
 
     // MARK: - Listening
 
-    private func begin() {
+    /// The toolbar mic: click to start listening, click again to send.
+    /// The same as holding ⌥Space, for when a hand is on the mouse.
+    @objc func toggleListening(_: Any?) {
+        if listening { finish() } else { begin(byKey: false) }
+    }
+
+    private func begin(byKey: Bool) {
+        model.byKey = byKey
         let list = workspaces.list
         model.agents = list.agentNames
         if panel.isVisible {

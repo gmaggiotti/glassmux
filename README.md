@@ -99,7 +99,8 @@ Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
 - **Talk to your terminals.** Hold ⌥Space, speak, release: it's typed into
-  the focused pane (agent or shell) and submitted. Start with an agent's
+  the focused pane (agent or shell) and submitted. (Or click the toolbar
+  mic, speak, and click it again.) Start with an agent's
   name ("socket-api, run the tests") to send it there instead. Recognition
   runs on your Mac (Apple's on-device recognizer); no audio leaves it. An
   agent blocked on a permission prompt is never typed into: a panel says so

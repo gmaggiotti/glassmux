@@ -360,7 +360,10 @@ transcript lands in the panel's text field, which takes the keyboard.
 Sending builds the request with `VoiceDraft.sendRequest()` (never `force`)
 and calls the same `handle(.send)` as the socket, so a blocked agent is
 refused and the panel shows why. Closing the panel makes the main window
-key again, so focus returns to the pane it was in.
+key again, so focus returns to the pane it was in. The toolbar mic calls
+`toggleListening` (click to start, click to stop), which runs the same
+session but ignores Space key-ups, and shows a red `mic.fill` while
+listening.
 
 The engine is `AppleSpeechEngine` (`-voiceEngine stub -voiceStubText …`
 swaps in `StubSpeechEngine` for testing without a microphone). It asks for
