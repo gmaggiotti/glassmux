@@ -1,0 +1,7 @@
+// libghostty built by Scripts/build-libghostty.sh (with our patch; see
+// patches/ghostty). The library path is set by the targets that link it.
+module CLibghostty [system] {
+    header "../../vendor/libghostty-linux/include/ghostty.h"
+    link "ghostty"
+    export *
+}
