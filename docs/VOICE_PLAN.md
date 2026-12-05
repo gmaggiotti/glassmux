@@ -20,10 +20,15 @@ stays as it is.
   can use.
 - **Push-to-talk: hold ⌥Space** inside glassmux. Release to stop
   listening. A global (system-wide) shortcut is a later option, not V1.
-- **Confirm before sending, by default.** After release, a small panel
-  shows the target and the text (`→ socket-api: run the tests`): Enter
-  sends, Esc cancels, and the text can be edited. A setting turns on
-  **auto-send** on release for people who want speed.
+- **Auto-send on release, by default** (changed by the user after trying
+  V3; it was "confirm first"). Releasing sends at once. The panel stays
+  open only when something needs a look: the agent is blocked, or nothing
+  was heard. A setting (Send on Release) turns that off. The panel then
+  shows the target and the text (`→ socket-api: run the tests`), editable;
+  Enter sends and Esc cancels.
+- **Target: the focused pane, agent or plain shell** (also changed by the
+  user; it was "the focused agent"), unless the transcript starts with an
+  agent's name.
 - **Local recognition only.** V1 uses Apple's on-device recognizer
   (`SFSpeechRecognizer` with `requiresOnDeviceRecognition`), with the
   agent names passed as `contextualStrings`. It sits behind a small
@@ -75,9 +80,9 @@ glassmux send --pane 7 "ls"
   not leak ⌥Space into the focused terminal.
 - The panel shows the target (`→ agent-name`) and the text, editable.
   Enter sends through the V1 path, Esc cancels.
-- Target when nothing is said: the focused agent; with no agent focused,
-  the panel asks you to pick one (a small menu of agents).
-- Settings: auto-send on release (off by default).
+- Target when nothing is said: the focused pane (agent or shell); with a
+  browser pane focused, the panel asks you to pick one (a small menu).
+- Settings: auto-send on release (on by default; see Decisions).
 - Use a stub `SpeechEngine` that returns fixed text, so the panel can be
   built and tested before audio exists.
 - **Done when:** hold ⌥Space, release, see the stub text with the focused
@@ -95,7 +100,7 @@ glassmux send --pane 7 "ls"
   agent's name (followed by a comma or pause), that agent is the target and
   the name is dropped from the text. Match loosely the way speech renders
   names: case, spaces vs hyphens ("socket api" → `socket-api`), spelled
-  numbers ("agent one" → `agent-1`). No match: the focused agent.
+  numbers ("agent one" → `agent-1`). No match: the focused pane.
 - Permissions: `NSMicrophoneUsageDescription` and
   `NSSpeechRecognitionUsageDescription` in `project.yml`, and the
   **`com.apple.security.device.audio-input` entitlement**. Without it the

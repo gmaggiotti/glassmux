@@ -98,14 +98,14 @@ Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
   one-click *Restart Agent*.
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
-- **Talk to an agent.** Hold ⌥Space, say "socket-api, run the tests", and
-  release: a panel shows `→ socket-api` and the text, which you can edit;
-  Enter sends it, Esc cancels. Without a name it goes to the focused agent.
-  Recognition runs on your Mac (Apple's on-device recognizer); no audio
-  leaves it. An agent blocked on a permission prompt is never typed into:
-  the panel says so instead. Edit → Voice → Send on Release skips the
-  confirmation. The first time, macOS asks for microphone and speech
-  recognition access.
+- **Talk to your terminals.** Hold ⌥Space, speak, release: it's typed into
+  the focused pane (agent or shell) and submitted. Start with an agent's
+  name ("socket-api, run the tests") to send it there instead. Recognition
+  runs on your Mac (Apple's on-device recognizer); no audio leaves it. An
+  agent blocked on a permission prompt is never typed into: a panel says so
+  instead. To check the text before it goes, turn off Edit → Voice → Send on
+  Release; then Enter sends and Esc cancels. The first time, macOS asks for
+  microphone and speech recognition access.
 
 <table>
 <tr>
@@ -267,7 +267,7 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 | Action | Keys |
 | --- | --- |
 | New agent | ⇧⌘A |
-| Talk to an agent (push to talk) | hold ⌥Space |
+| Talk to the focused pane, or a named agent (push to talk) | hold ⌥Space |
 | Jump to the next blocked agent, then to finished ones | ⇧⌘U |
 | New workspace | ⌘T |
 | Select workspace 1–9 | ⌘1 … ⌘9 |

@@ -351,13 +351,16 @@ local `NSEvent` key monitor. It sees keys before the terminal view, so
 ⌥Space (also in `reservedKeys`) never reaches the shell. On key-down
 (main window or the panel only, not sheets) it opens `VoicePanel`, a
 borderless child window centered near the bottom of the main window, and
-starts the `SpeechEngine`. Key-up (even if ⌥ was let go first, or the app
-lost focus) stops it; the final transcript lands in the panel's text
-field, which then takes the keyboard. Enter builds the request with
-`VoiceDraft.sendRequest()` (never `force`) and calls the same
-`handle(.send)` as the socket, so a blocked agent is refused and the panel
-shows why. Closing the panel makes the main window key again, so focus
-returns to the pane it was in. Auto-send is the `voiceAutoSend` default.
+starts the `SpeechEngine`. The target is `focusedVoiceTarget`: the focused
+terminal by pane id, agent or plain shell. Key-up (even if ⌥ was let go
+first, or the app lost focus) stops the engine. With auto-send (the
+`voiceAutoSend` default, on unless turned off), a clean transcript is sent
+at once and the panel closes. Otherwise, or when sending fails, the
+transcript lands in the panel's text field, which takes the keyboard.
+Sending builds the request with `VoiceDraft.sendRequest()` (never `force`)
+and calls the same `handle(.send)` as the socket, so a blocked agent is
+refused and the panel shows why. Closing the panel makes the main window
+key again, so focus returns to the pane it was in.
 
 The engine is `AppleSpeechEngine` (`-voiceEngine stub -voiceStubText …`
 swaps in `StubSpeechEngine` for testing without a microphone). It asks for

@@ -3,10 +3,12 @@ import Carbon.HIToolbox
 import GlassmuxCore
 import SwiftUI
 
-/// Push-to-talk: hold ⌥Space in the window, speak ("socket-api, run the
-/// tests"), release, check the text in a small panel, and Enter sends it to
-/// the agent through the same path as `glassmux send` (which refuses a
-/// blocked agent). Without a name it goes to the focused agent.
+/// Push-to-talk: hold ⌥Space in the window, speak, release, and it's typed
+/// into the focused pane (agent or shell) and submitted, through the same
+/// path as `glassmux send` (which refuses a blocked agent). Starting with an
+/// agent's name ("socket-api, run the tests") sends there instead. The
+/// panel stays open only when something needs a look (a refusal, nothing
+/// heard), or always with Send on Release turned off.
 @MainActor
 final class VoiceController: NSObject {
     private let workspaces: WorkspaceController
@@ -90,9 +92,9 @@ final class VoiceController: NSObject {
         if panel.isVisible {
             model.draft.relisten()  // held again with the panel open: same target
         } else {
-            model.draft = VoiceDraft(target: list.focusedAgentName)
+            model.focused = list.focusedVoiceTarget
+            model.draft = VoiceDraft(target: model.focused)
         }
-        if let target = model.draft.target, !model.agents.contains(target) { model.draft.target = nil }
         listening = true
         show()
         engine.start(vocabulary: model.agents) { [weak self] event in self?.heard(event) }

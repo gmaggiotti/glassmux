@@ -4,12 +4,13 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
-- Voice: hold ⌥Space, say "socket-api, run the tests", release. A panel
-  shows the target and the text (editable); Enter sends it through
-  `glassmux send`, Esc cancels. No name means the focused agent; names match
-  loosely ("socket api", "agent one"). Recognition is on-device only, and a
-  blocked agent is refused with the reason. Edit → Voice → Send on Release
-  skips the confirmation.
+- Voice: hold ⌥Space, speak, release, and it's typed into the focused pane
+  (agent or shell) and submitted, through `glassmux send`. Start with an
+  agent's name ("socket-api, run the tests") to send it there; names match
+  loosely ("socket api", "agent one"). Recognition is on-device only. A
+  blocked agent is refused, and a panel shows why. Turn off Edit → Voice →
+  Send on Release to check and edit the text first (Enter sends, Esc
+  cancels).
 - Fixed: typing `glassmux` in a glassmux terminal launched a second copy of
   the app instead of the CLI. Panes now find the bundled CLI first on `PATH`,
   with no install step.

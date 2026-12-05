@@ -54,6 +54,23 @@ public final class StubSpeechEngine: SpeechEngine {
 /// The voice panel's state: who it goes to, what was heard (and edited),
 /// and why it can't be sent. Sending itself goes through `glassmux send`'s
 /// path, so a blocked agent is refused there too.
+public struct VoiceTarget: Equatable, Sendable {
+    /// Where `glassmux send` delivers it.
+    public var send: SendRequest.Target
+    /// What the panel shows after "→": an agent's name, or the pane.
+    public var label: String
+
+    public init(send: SendRequest.Target, label: String) {
+        self.send = send
+        self.label = label
+    }
+
+    /// An agent named out loud.
+    public static func agent(_ name: String) -> VoiceTarget {
+        VoiceTarget(send: .name(name), label: name)
+    }
+}
+
 public struct VoiceDraft: Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
         /// The key is held; the text is a partial transcript.
@@ -63,16 +80,16 @@ public struct VoiceDraft: Equatable, Sendable {
     }
 
     public var phase: Phase = .listening
-    /// The agent it goes to; nil until one is picked.
-    public var target: String?
-    /// Where it goes when no name is said: the focused agent, or the one
-    /// it went to before listening again.
-    public var fallbackTarget: String?
+    /// Where it goes; nil until one is picked.
+    public var target: VoiceTarget?
+    /// Where it goes when no name is said: the focused pane (agent or
+    /// shell), or wherever it went before listening again.
+    public var fallbackTarget: VoiceTarget?
     public var text = ""
     /// Why the last attempt didn't work (recognition or send), if it didn't.
     public var error: String?
 
-    public init(target: String?) {
+    public init(target: VoiceTarget?) {
         self.target = target
         fallbackTarget = target
     }
@@ -105,7 +122,7 @@ public struct VoiceDraft: Equatable, Sendable {
 
     private mutating func address(_ heard: String, agents: [String]) {
         if let hit = VoiceAddress.resolve(heard, agents: agents) {
-            (target, text) = (hit.agent, hit.text)
+            (target, text) = (.agent(hit.agent), hit.text)
         } else {
             (target, text) = (fallbackTarget, heard)
         }
@@ -114,14 +131,14 @@ public struct VoiceDraft: Equatable, Sendable {
     /// What Enter sends, or why it can't. Voice never forces: a blocked
     /// agent is refused, and the panel shows why.
     public func sendRequest() -> Result<SendRequest, GlassmuxError> {
-        guard let target else { return .failure(GlassmuxError("pick an agent to send to")) }
+        guard let target else { return .failure(GlassmuxError("pick where to send it")) }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .failure(GlassmuxError("nothing to send yet")) }
-        return .success(SendRequest(target: .name(target), text: trimmed))
+        return .success(SendRequest(target: target.send, text: trimmed))
     }
 
-    /// Whether releasing the key should send right away: only with
-    /// auto-send on, after a clean transcript, to a known agent.
+    /// Whether releasing the key should send right away: with auto-send on
+    /// (the default), after a clean transcript, to a known target.
     public func sendsOnRelease(autoSend: Bool) -> Bool {
         guard autoSend, phase == .editing, error == nil else { return false }
         if case .success = sendRequest() { return true }
@@ -136,10 +153,11 @@ extension WorkspaceList {
         workspaces.flatMap { ws in ws.agentPanes.compactMap { ws.agents[$0]?.name } }
     }
 
-    /// The agent in the focused pane, if that pane runs one: where voice
-    /// goes when no name is said.
-    public var focusedAgentName: String? {
-        guard let ws = selected else { return nil }
-        return ws.agents[ws.focused]?.name
+    /// The focused terminal, agent or plain shell: where voice goes when no
+    /// agent is named. Nil for a browser pane.
+    public var focusedVoiceTarget: VoiceTarget? {
+        guard let ws = selected, ws.kind(of: ws.focused) == .terminal else { return nil }
+        let label = ws.agents[ws.focused]?.name ?? (ws.panes.count == 1 ? ws.name : "\(ws.name) · pane \(ws.focused)")
+        return VoiceTarget(send: .pane(ws.focused), label: label)
     }
 }

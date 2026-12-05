@@ -28,7 +28,7 @@ struct StubSpeechEngineTests {
 
 struct VoiceDraftTests {
     @Test func partialsThenFinalMoveToEditing() {
-        var draft = VoiceDraft(target: "socket-api")
+        var draft = VoiceDraft(target: .agent("socket-api"))
         draft.apply(.partial("run"))
         #expect(draft.text == "run" && draft.phase == .listening)
         draft.apply(.final("run the tests"))
@@ -39,7 +39,7 @@ struct VoiceDraftTests {
     }
 
     @Test func sendsTrimmedTextToTheTargetWithoutForce() throws {
-        var draft = VoiceDraft(target: "socket-api")
+        var draft = VoiceDraft(target: .agent("socket-api"))
         draft.apply(.final("  run the tests \n"))
         let request = try draft.sendRequest().get()
         #expect(request == SendRequest(target: .name("socket-api"), text: "run the tests"))
@@ -49,19 +49,19 @@ struct VoiceDraftTests {
     @Test func needsATargetAndText() {
         var draft = VoiceDraft(target: nil)
         draft.apply(.final("hi"))
-        #expect(throws: GlassmuxError("pick an agent to send to")) { try draft.sendRequest().get() }
-        draft.target = "ui"
+        #expect(throws: GlassmuxError("pick where to send it")) { try draft.sendRequest().get() }
+        draft.target = .agent("ui")
         draft.text = "   "
         #expect(throws: GlassmuxError("nothing to send yet")) { try draft.sendRequest().get() }
     }
 
     @Test func autoSendOnlyAfterACleanTranscript() {
-        var draft = VoiceDraft(target: "ui")
+        var draft = VoiceDraft(target: .agent("ui"))
         #expect(!draft.sendsOnRelease(autoSend: true))  // still listening
         draft.apply(.final("hi"))
         #expect(draft.sendsOnRelease(autoSend: true))
         #expect(!draft.sendsOnRelease(autoSend: false))
-        var failed = VoiceDraft(target: "ui")
+        var failed = VoiceDraft(target: .agent("ui"))
         failed.apply(.failed("no microphone"))
         #expect(!failed.sendsOnRelease(autoSend: true))
         var nobody = VoiceDraft(target: nil)
@@ -70,11 +70,11 @@ struct VoiceDraftTests {
     }
 
     @Test func relistenKeepsTheTarget() {
-        var draft = VoiceDraft(target: "ui")
+        var draft = VoiceDraft(target: .agent("ui"))
         draft.apply(.final("hi"))
         draft.error = "ui is blocked on a prompt"
         draft.relisten()
-        #expect(draft == VoiceDraft(target: "ui"))
+        #expect(draft == VoiceDraft(target: .agent("ui")))
     }
 }
 
@@ -83,7 +83,7 @@ struct VoiceTargetTests {
         agent: "claude", prompt: nil,
         workdir: .init(dir: URL(fileURLWithPath: "/w"), repo: nil, branch: nil))
 
-    @Test func focusedAgentAndNamesInSidebarOrder() {
+    @Test func focusedPaneAndNamesInSidebarOrder() {
         var list = WorkspaceList()
         let (_, shell) = list.add(name: "shell-1")
         let (_, api) = list.add(name: "socket-api", agent: launch)
@@ -92,13 +92,17 @@ struct VoiceTargetTests {
         #expect(list.agentNames == ["socket-api", "ui"])
 
         list.focus(pane: ui)
-        #expect(list.focusedAgentName == "ui")
+        #expect(list.focusedVoiceTarget == VoiceTarget(send: .pane(ui), label: "ui"))
+        // A plain shell is a target too: voice types where you're looking.
         list.focus(pane: webShell)
-        #expect(list.focusedAgentName == nil)  // a plain shell: the panel asks
-        list.focus(pane: api)
-        #expect(list.focusedAgentName == "socket-api")
+        #expect(list.focusedVoiceTarget == VoiceTarget(send: .pane(webShell), label: "web · pane \(webShell)"))
         list.focus(pane: shell)
-        #expect(list.focusedAgentName == nil)
+        #expect(list.focusedVoiceTarget == VoiceTarget(send: .pane(shell), label: "shell-1"))
+        list.focus(pane: api)
+        #expect(list.focusedVoiceTarget?.label == "socket-api")
+        let browser = list.openBrowser(.down, url: "http://localhost:3000", beside: api)!
+        list.focus(pane: browser)
+        #expect(list.focusedVoiceTarget == nil)
     }
 }
 
@@ -181,20 +185,26 @@ struct VoiceAddressTests {
         #expect(VoiceAddress.spokenForms(of: ["socket-api", "ui"]) == ["socket-api", "socket api", "ui"])
     }
 
-    @Test func draftRoutesBySpokenNameElseFallback() {
-        var draft = VoiceDraft(target: "ui")
+    @Test func draftRoutesBySpokenNameElseFallback() throws {
+        var draft = VoiceDraft(target: .agent("ui"))
         draft.apply(.partial("socket api"), agents: agents)
-        #expect(draft.target == "socket-api" && draft.text == "")
+        #expect(draft.target == .agent("socket-api") && draft.text == "")
         draft.apply(.final("socket api, run the tests"), agents: agents)
-        #expect(draft.target == "socket-api" && draft.text == "run the tests")
+        #expect(draft.target == .agent("socket-api") && draft.text == "run the tests")
 
-        var plain = VoiceDraft(target: "ui")
+        var shell = VoiceDraft(target: VoiceTarget(send: .pane(3), label: "shell-1"))
+        shell.apply(.final("ls -la"), agents: agents)
+        #expect(try shell.sendRequest().get() == SendRequest(target: .pane(3), text: "ls -la"))
+        shell.apply(.final("ui, make it blue"), agents: agents)
+        #expect(try shell.sendRequest().get() == SendRequest(target: .name("ui"), text: "make it blue"))
+
+        var plain = VoiceDraft(target: .agent("ui"))
         plain.apply(.final("make it blue"), agents: agents)
-        #expect(plain.target == "ui" && plain.text == "make it blue")
+        #expect(plain.target == .agent("ui") && plain.text == "make it blue")
 
         // Said a name, then held the key again without one: same agent.
         draft.relisten()
         draft.apply(.final("and the lint"), agents: agents)
-        #expect(draft.target == "socket-api" && draft.text == "and the lint")
+        #expect(draft.target == .agent("socket-api") && draft.text == "and the lint")
     }
 }

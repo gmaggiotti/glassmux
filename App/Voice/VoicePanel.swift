@@ -11,8 +11,11 @@ final class VoicePanelModel {
     var draft = VoiceDraft(target: nil)
     /// Agents the target menu offers, in sidebar order.
     var agents: [String] = []
-    /// Send as soon as the key is released, skipping the confirmation.
-    var autoSend = UserDefaults.standard.bool(forKey: autoSendKey) {
+    /// The pane that was focused when listening began, also in the menu.
+    var focused: VoiceTarget?
+    /// Send as soon as the key is released (the default); off, the panel
+    /// waits for Enter.
+    var autoSend = UserDefaults.standard.object(forKey: autoSendKey) as? Bool ?? true {
         didSet { UserDefaults.standard.set(autoSend, forKey: Self.autoSendKey) }
     }
     /// Bumped to move keyboard focus into the text field.
@@ -22,8 +25,8 @@ final class VoicePanelModel {
     /// The panel's content changed size (a target picked, an error shown).
     @ObservationIgnored var onResize: (() -> Void)?
 
-    func pick(_ agent: String) {
-        draft.target = agent
+    func pick(_ target: VoiceTarget) {
+        draft.target = target
         draft.error = nil
         onResize?()
     }
@@ -75,22 +78,20 @@ struct VoicePanelView: View {
     }
 
     @ViewBuilder private var target: some View {
-        if model.agents.isEmpty {
-            Text("No agents running; ⇧⌘A starts one")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        } else {
-            Menu {
-                ForEach(model.agents, id: \.self) { name in
-                    Button(name) { model.pick(name) }
-                }
-            } label: {
-                Text(model.draft.target.map { "→ \($0)" } ?? "→ pick an agent")
-                    .fontWeight(.semibold)
+        Menu {
+            if let focused = model.focused, !model.agents.contains(focused.label) {
+                Button(focused.label) { model.pick(focused) }
+                Divider()
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+            ForEach(model.agents, id: \.self) { name in
+                Button(name) { model.pick(.agent(name)) }
+            }
+        } label: {
+            Text(model.draft.target.map { "→ \($0.label)" } ?? "→ pick where to send it")
+                .fontWeight(.semibold)
         }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
     }
 }
 
