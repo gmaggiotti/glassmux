@@ -4,6 +4,12 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+- `glassmux send NAME TEXT` types text into an agent's terminal and presses
+  Enter (`--no-enter` to only type it, `-` to read stdin, `--pane ID` for any
+  terminal). It's a paste, so multi-line text stays intact, and focus never
+  moves. It refuses while the agent is blocked on a permission prompt or has
+  exited, unless `--force`. Also on the socket as `{"cmd":"send",…}`.
+
 ## 0.3.0 (2026-12-04)
 
 - Agents and terminals are easier to tell apart: agents show a robot icon

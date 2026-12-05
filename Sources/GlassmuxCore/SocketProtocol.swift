@@ -74,6 +74,8 @@ public enum Command: Equatable, Sendable {
     case focus(target: String)
     /// `glassmux browser …`.
     case browser(BrowserRequest)
+    /// `glassmux send`: type text into an agent's terminal.
+    case send(SendRequest)
 }
 
 public struct Request: Equatable, Sendable {
@@ -88,7 +90,7 @@ public struct Request: Equatable, Sendable {
 
 extension Request: Codable {
     private enum Keys: String, CodingKey {
-        case v, cmd, workspace, payload, status, message, browser
+        case v, cmd, workspace, payload, status, message, browser, pane, text, submit, force
     }
 
     public init(from decoder: any Decoder) throws {
@@ -119,6 +121,18 @@ extension Request: Codable {
             command = try .focus(target: c.decode(String.self, forKey: .workspace))
         case "browser":
             command = try .browser(c.decode(BrowserRequest.self, forKey: .browser))
+        case "send":
+            let target: SendRequest.Target
+            if let pane = try c.decodeIfPresent(PaneID.self, forKey: .pane) {
+                target = .pane(pane)
+            } else {
+                target = try .name(c.decode(String.self, forKey: .workspace))
+            }
+            command = try .send(
+                SendRequest(
+                    target: target, text: c.decode(String.self, forKey: .text),
+                    submit: c.decodeIfPresent(Bool.self, forKey: .submit) ?? true,
+                    force: c.decodeIfPresent(Bool.self, forKey: .force) ?? false))
         default:
             throw DecodingError.dataCorruptedError(
                 forKey: .cmd, in: c, debugDescription: "unknown command \(cmd); is glassmux up to date?"
@@ -149,6 +163,15 @@ extension Request: Codable {
         case let .browser(request):
             try c.encode("browser", forKey: .cmd)
             try c.encode(request, forKey: .browser)
+        case let .send(request):
+            try c.encode("send", forKey: .cmd)
+            switch request.target {
+            case let .name(name): try c.encode(name, forKey: .workspace)
+            case let .pane(pane): try c.encode(pane, forKey: .pane)
+            }
+            try c.encode(request.text, forKey: .text)
+            try c.encode(request.submit, forKey: .submit)
+            try c.encode(request.force, forKey: .force)
         }
     }
 }

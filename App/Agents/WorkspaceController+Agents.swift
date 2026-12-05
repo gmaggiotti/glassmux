@@ -68,7 +68,30 @@ extension WorkspaceController {
             // Asked for explicitly, so it's fine to take focus from another app.
             NSApp.activate()
             return .ok
+        case let .send(sendRequest):
+            return send(sendRequest)
         }
+    }
+
+    /// Type text into a terminal for `glassmux send` (and voice). The text
+    /// goes in as a bracketed paste, so newlines in it stay text and no
+    /// control keys slip through; only the explicit Enter submits. Focus
+    /// never moves: the user may be typing somewhere else.
+    private func send(_ request: SendRequest) -> Response {
+        let destination: WorkspaceList.SendDestination
+        switch list.resolveSend(request) {
+        case let .success(d): destination = d
+        case let .failure(error): return .failure(error)
+        }
+        guard let terminal = panes[destination.pane] else {
+            return .failure("pane \(destination.pane) has no terminal yet; try again in a moment")
+        }
+        if !request.text.isEmpty, !terminal.view.paste(text: request.text) {
+            return .failure("the terminal in pane \(destination.pane) isn't ready yet; try again in a moment")
+        }
+        if request.submit { terminal.view.sendKey(.enter) }
+        record(destination.name, kind: "send", detail: request.logDetail)
+        return .ok
     }
 
     private func apply(_ target: String, status: AgentStatus?, detail: String, logOnly: Bool = false) -> Response {

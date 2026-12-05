@@ -110,8 +110,12 @@ glassmux report ─────────────────────�
   versions, commands and statuses get an error that says what to do.
   Commands today: `hook`, `report`, `ping`, `ls` (answers with
   `workspaces: [WorkspaceSummary]`, built by `WorkspaceList.summaries`;
-  pane `cwd` comes from libghostty) and `focus` (takes a workspace or
-  agent name in `workspace`, and activates the app). Dates are ISO 8601.
+  pane `cwd` comes from libghostty), `focus` (takes a workspace or
+  agent name in `workspace`, and activates the app) and `send` (`workspace`
+  name or `pane` id, `text`, optional `submit` (default true) and `force`;
+  resolved and checked by `WorkspaceList.resolveSend`, delivered with
+  `paste(text:)` then `sendKey(.enter)`, refused with code `blocked` or
+  `exited` unless forced; focus never moves). Dates are ISO 8601.
   Response fields are optional and only ever added, so older CLIs keep
   working. M4 adds the rest.
 - **CLI bundling:** `project.yml` builds the `glassmux-cli` tool target and
@@ -440,7 +444,7 @@ On `AppTerminalView` (and `TerminalSurface`):
 - `acquireProgrammaticFocus()`, `setSurfaceVisible(_:)` (stop rendering
   hidden tabs while keeping state), `snapshotImage()`.
 
-So `glassmux send-keys <ws> <text> -e` = `paste(text:)` then `sendKey(.enter)`.
+So `glassmux send <agent> <text>` = `paste(text:)` then `sendKey(.enter)`.
 
 ### Reading screen text (`glassmux capture`)
 

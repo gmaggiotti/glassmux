@@ -296,11 +296,18 @@ glassmux hook --workspace fix-login < event.json   # Claude Code hook (silent, n
 glassmux ls                                        # workspaces, agents, statuses
 glassmux ls --json                                 # the same, for scripts (panes, cwd, branch)
 glassmux focus fix-login                           # show a workspace or agent
+glassmux send fix-login "run the tests"            # type into an agent and press Enter
+glassmux send fix-login --no-enter "draft"         # type it, don't submit
+echo "long prompt" | glassmux send fix-login -     # text from stdin
+glassmux send --pane 7 "ls"                        # a pane id from glassmux ls
 glassmux ping                                      # is the app running?
 ```
 
 Any agent or script can report status this way, not just Claude Code.
-`new`, `send-keys`, `capture` and `kill` are coming next.
+`send` types the text as a paste (multi-line text stays intact, a newline
+in it isn't Enter), then presses Enter. It never moves focus, and it
+refuses while the agent is blocked on a permission prompt or has exited
+(`--force` sends anyway). `new`, `capture` and `kill` are coming next.
 
 ### Browser
 
@@ -334,6 +341,8 @@ mode 0600), versioned per request:
 {"v":1,"cmd":"ls"}
 {"v":1,"ok":true,"workspaces":[{"name":"web","selected":true,"status":"working","panes":[...]}]}
 {"v":1,"cmd":"focus","workspace":"fix-login"}
+{"v":1,"cmd":"send","workspace":"fix-login","text":"run the tests","submit":true,"force":false}
+{"v":1,"ok":false,"error":"fix-login is blocked on a prompt (…); answer it in the app, or pass --force to type anyway","code":"blocked"}
 ```
 
 Dates are ISO 8601. New fields are only ever added, so scripts can ignore
@@ -419,9 +428,9 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Developer ID signing and notarization
 - [x] In-app browser that agents can drive (`glassmux browser`, ⇧⌘B)
 - [ ] Voice control: push-to-talk with local speech recognition, and talking to a specific agent ("socket-api, run the tests"). Plain dictation into the terminal already works. Plan: [docs/VOICE_PLAN.md](docs/VOICE_PLAN.md).
-- [x] `glassmux ls` and `glassmux focus`
+- [x] `glassmux ls`, `glassmux focus` and `glassmux send`
 - [ ] Later: remote agents over SSH, starting with live status (sidebar and notifications) from a forwarded socket that only accepts status reports
-- [ ] Later: the rest of the CLI and socket API (`new`, `send-keys`, `capture`, `kill`)
+- [ ] Later: the rest of the CLI and socket API (`new`, `capture`, `kill`)
 
 ## Contributing
 

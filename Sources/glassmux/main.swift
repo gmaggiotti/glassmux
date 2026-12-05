@@ -3,7 +3,7 @@ import GlassmuxCore
 
 /// The `glassmux` command line: how agents, hooks and scripts talk to the
 /// running app over its socket (`GLASSMUX_SOCKET`, default
-/// ~/.glassmux/glassmux.sock). M4 adds new, send-keys and kill.
+/// ~/.glassmux/glassmux.sock). M4 adds new, capture and kill.
 
 let usage = """
     usage: glassmux <command> [options]
@@ -17,6 +17,8 @@ let usage = """
                          Never fails and never prints, so it can't break the agent.
       ls [--json]        list workspaces and their agents
       focus NAME         show a workspace or agent and bring the app to the front
+      send NAME TEXT     type TEXT into an agent's terminal and press Enter
+                         (--no-enter, --force, --pane ID; TEXT - reads stdin)
       browser COMMAND    drive a browser pane (glassmux browser --help)
       ping               check that the app is running
     """
@@ -151,6 +153,21 @@ case "focus":
     guard let name = args.first else { fail("focus which workspace or agent?\n\n\(usage)") }
     let response = send(.focus(target: name))
     if !response.ok { fail(response.error ?? "the app refused to focus \(name)") }
+
+case "send":
+    if args.first == "--help" || args.first == "-h" {
+        print(SendCommandLine.usage)
+        exit(0)
+    }
+    let request: SendRequest
+    switch SendCommandLine.parse(
+        args, stdin: { String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self) })
+    {
+    case let .success(r): request = r
+    case let .failure(error): fail(error.message)
+    }
+    let response = send(.send(request))
+    if !response.ok { fail(response.error ?? "the app refused to send") }
 
 case "-h", "--help", "help":
     print(usage)
