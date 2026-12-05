@@ -280,7 +280,9 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 ## Command line
 
 The CLI ships inside the app at `Glassmux.app/Contents/MacOS/glassmux-cli`.
-Until the built-in installer lands, put it on your `PATH` yourself:
+Inside glassmux's own terminals `glassmux` already works: the app puts a
+link to it first on their `PATH`. To use it from other terminals, until the
+built-in installer lands, put it on your `PATH` yourself:
 
 ```bash
 ln -s "$PWD/build/DerivedData.noindex/Build/Products/Debug/Glassmux.app/Contents/MacOS/glassmux-cli" ~/.local/bin/glassmux

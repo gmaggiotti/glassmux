@@ -4,6 +4,10 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+- Fixed: typing `glassmux` in a glassmux terminal launched a second copy of
+  the app instead of the CLI. Panes now find the bundled CLI first on `PATH`,
+  with no install step.
+
 - `glassmux send NAME TEXT` types text into an agent's terminal and presses
   Enter (`--no-enter` to only type it, `-` to read stdin, `--pane ID` for any
   terminal). It's a paste, so multi-line text stays intact, and focus never

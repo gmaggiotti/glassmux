@@ -40,6 +40,18 @@ targets:
         codeSign: false
         copy:
           destination: executables
+    # libghostty appends Contents/MacOS to panes' PATH, where `glassmux`
+    # would match the app binary `Glassmux` on a case-insensitive volume.
+    # Panes get this directory first on PATH instead (see CommandPath).
+    postBuildScripts:
+      - name: Link glassmux CLI
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/bin/glassmux
+        script: |
+          bin="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources/bin"
+          mkdir -p "$bin"
+          ln -sfh ../../MacOS/glassmux-cli "$bin/glassmux"
     info:
       path: App/Info.plist
       properties:

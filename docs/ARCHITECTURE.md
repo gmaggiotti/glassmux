@@ -120,7 +120,12 @@ glassmux report ─────────────────────�
   working. M4 adds the rest.
 - **CLI bundling:** `project.yml` builds the `glassmux-cli` tool target and
   copies it into the app's `Contents/MacOS` (Copy Files → Executables).
-  Hooks reference that absolute path.
+  Hooks reference that absolute path. libghostty appends the running
+  binary's directory (`Contents/MacOS`) to every shell's `PATH`; on a
+  case-insensitive volume `glassmux` there matches the app binary
+  `Glassmux` and launches a second app. So a build phase links
+  `Contents/Resources/bin/glassmux` → `../../MacOS/glassmux-cli`, and
+  panes get that directory first on `PATH` (`CommandPath`).
 - **Launching:** agents run through the user's login shell (from
   `getpwuid`, not `$SHELL`, which a Finder-launched app may lack) with
   `-l -i`, so `PATH` from `.zprofile`/`.zshrc` (nvm, Homebrew, ~/.local/bin)
