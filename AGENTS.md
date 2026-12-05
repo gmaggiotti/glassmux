@@ -18,7 +18,7 @@ follows [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md) the same way. Voice con
 talks to libghostty. It records the package's real API. **Don't guess
 libghostty symbol names; check the package source.**
 
-The retired Rust TUI is on the `rust-tui` branch, for reference only.
+The retired Rust TUI is commit `4f7ff88` (`git show 4f7ff88`), for reference only.
 
 ## Commands
 

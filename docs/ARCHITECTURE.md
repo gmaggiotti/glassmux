@@ -4,8 +4,8 @@ glassmux is a native macOS app (Swift + AppKit + libghostty), with a native
 Linux port (GTK 4 + libghostty) in progress. The plans are in
 [MAC_APP_PLAN.md](MAC_APP_PLAN.md) and [LINUX_APP_PLAN.md](LINUX_APP_PLAN.md).
 `GlassmuxCore` and the CLI are shared by both and are built and tested on
-both platforms. The retired Rust TUI lives
-on the `rust-tui` branch. This document describes the Swift code as it lands.
+both platforms. The retired Rust TUI is
+commit `4f7ff88`. This document describes the Swift code as it lands.
 
 ## Layout
 
