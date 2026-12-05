@@ -34,4 +34,7 @@ bool glassmux_terminal_view_present(void *view, const void *frame);
 // ghostty_platform_linux_s, or NULL if GDK has none.
 void *glassmux_gdk_egl_display(void);
 
+// The path of the libghostty.so this process loaded, or NULL.
+const char *glassmux_libghostty_path(void);
+
 #endif

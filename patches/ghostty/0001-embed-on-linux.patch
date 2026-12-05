@@ -10,11 +10,28 @@ RGBA), but only the GTK apprt can take them. This adds:
   the host, which composites it when it gets GHOSTTY_ACTION_RENDER.
 - ghostty_surface_report_presentation_health: lets the host fall back to
   CPU frames when it can't import a DMA-BUF.
-- The Linux library compiles in glad and links EGL, as the GTK app does.
+- The Linux library compiles in glad and links EGL, as the GTK app does,
+  and the build installs Ghostty's resources (terminfo, themes, shell
+  integration) next to it, as the xcframework build does.
 
 Applies to Ghostty 56de3f0f6786a3ff4f971d075a28f73409212983. Keep it small,
 and rebase it whenever Scripts/build-libghostty.sh bumps the commit.
 
+diff --git a/build.zig b/build.zig
+index 9e0559c..274bd7d 100644
+--- a/build.zig
++++ b/build.zig
+@@ -294,6 +294,10 @@ pub fn build(b: *std.Build) !void {
+             } else {
+                 lib_shared.install("ghostty-internal.so");
+                 lib_static.install("ghostty-internal.a");
++
++                // An embedder on Linux needs terminfo, themes and shell
++                // integration too, as the xcframework build installs them.
++                resources.?.install();
+             }
+         }
+     }
 diff --git a/include/ghostty.h b/include/ghostty.h
 index 439195c..16d2891 100644
 --- a/include/ghostty.h

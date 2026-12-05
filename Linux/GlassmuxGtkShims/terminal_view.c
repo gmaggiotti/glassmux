@@ -21,6 +21,9 @@ struct _GlassmuxTerminalView {
   GdkTexture *texture;
   glassmux_terminal_resize_cb resize_cb;
   void *resize_userdata;
+  // The GdkSurface we watch for scale changes while realized.
+  GdkSurface *watched_surface;
+  gulong scale_handler;
 };
 
 G_DEFINE_FINAL_TYPE(GlassmuxTerminalView, glassmux_terminal_view, GTK_TYPE_WIDGET)
@@ -51,13 +54,48 @@ static void view_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
   gtk_snapshot_restore(snapshot);
 }
 
-static void view_size_allocate(GtkWidget *widget, int width, int height, int baseline) {
-  GTK_WIDGET_CLASS(glassmux_terminal_view_parent_class)
-      ->size_allocate(widget, width, height, baseline);
-  GlassmuxTerminalView *self = GLASSMUX_TERMINAL_VIEW(widget);
+static void report_size(GlassmuxTerminalView *self) {
+  GtkWidget *widget = GTK_WIDGET(self);
+  int width = gtk_widget_get_width(widget);
+  int height = gtk_widget_get_height(widget);
   if (!self->resize_cb || width <= 0 || height <= 0) return;
   double scale = view_scale(widget);
   self->resize_cb(self->resize_userdata, (int)(width * scale), (int)(height * scale), scale);
+}
+
+// Moving the window to a monitor with another scale changes no allocation,
+// so size_allocate alone would leave libghostty at the old scale.
+static void on_scale_changed(GObject *surface, GParamSpec *pspec, gpointer data) {
+  (void)surface;
+  (void)pspec;
+  report_size(GLASSMUX_TERMINAL_VIEW(data));
+  gtk_widget_queue_draw(GTK_WIDGET(data));
+}
+
+static void view_realize(GtkWidget *widget) {
+  GTK_WIDGET_CLASS(glassmux_terminal_view_parent_class)->realize(widget);
+  GlassmuxTerminalView *self = GLASSMUX_TERMINAL_VIEW(widget);
+  GtkNative *native = gtk_widget_get_native(widget);
+  GdkSurface *surface = native ? gtk_native_get_surface(native) : NULL;
+  if (!surface) return;
+  self->watched_surface = g_object_ref(surface);
+  self->scale_handler =
+      g_signal_connect(surface, "notify::scale", G_CALLBACK(on_scale_changed), self);
+}
+
+static void view_unrealize(GtkWidget *widget) {
+  GlassmuxTerminalView *self = GLASSMUX_TERMINAL_VIEW(widget);
+  if (self->watched_surface) {
+    g_clear_signal_handler(&self->scale_handler, self->watched_surface);
+    g_clear_object(&self->watched_surface);
+  }
+  GTK_WIDGET_CLASS(glassmux_terminal_view_parent_class)->unrealize(widget);
+}
+
+static void view_size_allocate(GtkWidget *widget, int width, int height, int baseline) {
+  GTK_WIDGET_CLASS(glassmux_terminal_view_parent_class)
+      ->size_allocate(widget, width, height, baseline);
+  report_size(GLASSMUX_TERMINAL_VIEW(widget));
 }
 
 static void view_dispose(GObject *object) {
@@ -71,6 +109,8 @@ static void glassmux_terminal_view_class_init(GlassmuxTerminalViewClass *klass) 
   GtkWidgetClass *widget_class = GTK_WIDGET_CLASS(klass);
   widget_class->snapshot = view_snapshot;
   widget_class->size_allocate = view_size_allocate;
+  widget_class->realize = view_realize;
+  widget_class->unrealize = view_unrealize;
 }
 
 static void glassmux_terminal_view_init(GlassmuxTerminalView *self) {

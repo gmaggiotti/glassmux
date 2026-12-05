@@ -1,4 +1,8 @@
-# glassmux — native macOS app. See docs/MAC_APP_PLAN.md.
+# glassmux — native macOS app (docs/MAC_APP_PLAN.md), and its Linux port
+# (docs/LINUX_APP_PLAN.md). build, run and check pick the platform.
+
+# Recipes use bash features (pipefail); Linux's /bin/sh is often dash.
+SHELL := /bin/bash
 
 # With only the Command Line Tools installed (no Xcode.app), SwiftPM can't
 # find the swift-testing macro plugin on its own; point it there.
@@ -44,6 +48,34 @@ XCODEBUILD := xcodebuild -project glassmux.xcodeproj -scheme Glassmux -destinati
 project:
 	xcodegen generate --quiet
 
+ifeq ($(shell uname -s),Linux)
+
+# The Linux targets exist in Package.swift only with this set (see there).
+LINUX_APP := GLASSMUX_LINUX_APP=1
+LINUX_BIN := .build/debug/GlassmuxLinux
+# SwiftPM's own warnings about GTK's pkg-config flags and swift-cross-ui's
+# unused GTK 3 target. Not from our code; see ARCHITECTURE.md.
+KNOWN_SWIFTPM_WARNINGS := ^warning: '(glassmux|swift-cross-ui)': (prohibited flag|you may be able to install gtk\+-3\.0)
+
+## Build the Linux app (Debug). Needs make bootstrap first.
+build:
+	$(LINUX_APP) swift build --product GlassmuxLinux
+
+## What CI runs on Linux: tests, lint, the libghostty check, and a build of
+## everything that fails on any compiler warning.
+check: test lint test-libghostty
+	@mkdir -p build
+	set -o pipefail; $(LINUX_APP) swift build --build-tests 2>&1 | tee build/check.log
+	@if grep 'warning:' build/check.log | grep -Ev "$(KNOWN_SWIFTPM_WARNINGS)" | grep -q .; then \
+		echo "✗ build has warnings (see above)"; exit 1; fi
+	@echo "✓ make check passed"
+
+## Build and launch the Linux app.
+run: build
+	$(LINUX_BIN)
+
+else
+
 ## Build the app (Debug).
 build: project
 	$(XCODEBUILD) -configuration Debug build -quiet
@@ -60,6 +92,8 @@ check: test lint project
 ## Build and launch the app.
 run: build
 	open $(APP)
+
+endif
 
 RELEASE_APP := $(DERIVED)/Build/Products/Release/Glassmux.app
 VERSION := $(shell /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' App/Info.plist 2>/dev/null || echo 0.0.0)
