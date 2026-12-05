@@ -66,6 +66,16 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true
           NSAllowsLocalNetworking: true
+        # Push-to-talk (hold ⌥Space). Recognition is on-device only.
+        NSMicrophoneUsageDescription: "glassmux listens while you hold ⌥Space, so you can talk to your agents. Audio stays on this Mac."
+        NSSpeechRecognitionUsageDescription: "glassmux turns what you say while holding ⌥Space into text for your agents, on this Mac only."
+    # Without audio-input, the hardened-runtime (notarized) app gets silence
+    # from the microphone, though a debug build works. `make signed-dmg`
+    # re-signs with this same file.
+    entitlements:
+      path: App/Glassmux.entitlements
+      properties:
+        com.apple.security.device.audio-input: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.glassmux.app

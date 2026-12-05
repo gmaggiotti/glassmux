@@ -101,3 +101,100 @@ struct VoiceTargetTests {
         #expect(list.focusedAgentName == nil)
     }
 }
+
+struct VoiceAddressTests {
+    let agents = ["socket-api", "agent-1", "ui", "fix"]
+
+    func resolve(_ s: String) -> VoiceAddress.Resolved? {
+        VoiceAddress.resolve(s, agents: agents)
+    }
+
+    @Test func nameThenCommaAddressesTheAgent() {
+        #expect(resolve("socket-api, run the tests") == .init(agent: "socket-api", text: "run the tests"))
+        #expect(resolve("Socket API, run the tests.") == .init(agent: "socket-api", text: "run the tests."))
+        #expect(resolve("socket dash api: run the tests") == .init(agent: "socket-api", text: "run the tests"))
+        #expect(resolve("UI. Make the button blue") == .init(agent: "ui", text: "Make the button blue"))
+    }
+
+    @Test func spelledNumbersAndJoinedWords() {
+        #expect(resolve("agent one, hi") == .init(agent: "agent-1", text: "hi"))
+        #expect(resolve("Agent 1, hi") == .init(agent: "agent-1", text: "hi"))
+        #expect(resolve("agent1, hi") == .init(agent: "agent-1", text: "hi"))
+    }
+
+    @Test func justTheNameLeavesNoText() {
+        #expect(resolve("socket api") == .init(agent: "socket-api", text: ""))
+    }
+
+    @Test func noBreakMeansNoAddress() {
+        // "fix" is an agent, but this is a sentence, not an address.
+        #expect(resolve("fix the bug in the parser") == nil)
+        #expect(resolve("run the tests") == nil)
+        #expect(resolve("nobody, run the tests") == nil)
+        #expect(resolve(", hi") == nil)
+    }
+
+    @Test func ambiguousNamesAddressNobody() {
+        #expect(VoiceAddress.resolve("socket api, hi", agents: ["socket-api", "socket_api"]) == nil)
+    }
+
+    @Test func aPauseAfterTheOpeningWordsBecomesAComma() {
+        let words = [
+            VoiceAddress.TimedWord("socket", start: 0, duration: 0.3),
+            .init("api", start: 0.35, duration: 0.3),
+            .init("run", start: 1.2, duration: 0.2),
+            .init("the", start: 1.45, duration: 0.1),
+            .init("tests", start: 1.6, duration: 0.3),
+        ]
+        #expect(VoiceAddress.withPauses(words) == "socket api, run the tests")
+        // Already punctuated: no double comma. Late pauses: left alone.
+        let punctuated = [
+            VoiceAddress.TimedWord("ui,", start: 0, duration: 0.2), .init("hi", start: 1, duration: 0.2),
+        ]
+        #expect(VoiceAddress.withPauses(punctuated) == "ui, hi")
+        let late = (0..<6).map {
+            VoiceAddress.TimedWord("w\($0)", start: Double($0) * ($0 == 5 ? 2 : 0.3), duration: 0.2)
+        }
+        #expect(VoiceAddress.withPauses(late) == "w0 w1 w2 w3 w4 w5")
+    }
+
+    @Test func bestTranscriptKeepsPunctuationUnlessAPauseAddresses() {
+        let words = [
+            VoiceAddress.TimedWord("socket", start: 0, duration: 0.3),
+            .init("api", start: 0.35, duration: 0.3),
+            .init("run", start: 1.2, duration: 0.2),
+        ]
+        // Punctuated and already addressed: keep it as is.
+        #expect(
+            VoiceAddress.bestTranscript(formatted: "Socket API, run.", words: words, agents: agents)
+                == "Socket API, run.")
+        // No comma, but a pause after the name: the pause addresses.
+        #expect(
+            VoiceAddress.bestTranscript(formatted: "Socket API run", words: words, agents: agents)
+                == "socket api, run")
+        // No one addressed either way: the punctuated text.
+        let plain = [VoiceAddress.TimedWord("make", start: 0, duration: 0.2), .init("it", start: 1, duration: 0.2)]
+        #expect(VoiceAddress.bestTranscript(formatted: "Make it.", words: plain, agents: agents) == "Make it.")
+    }
+
+    @Test func spokenFormsForTheRecognizer() {
+        #expect(VoiceAddress.spokenForms(of: ["socket-api", "ui"]) == ["socket-api", "socket api", "ui"])
+    }
+
+    @Test func draftRoutesBySpokenNameElseFallback() {
+        var draft = VoiceDraft(target: "ui")
+        draft.apply(.partial("socket api"), agents: agents)
+        #expect(draft.target == "socket-api" && draft.text == "")
+        draft.apply(.final("socket api, run the tests"), agents: agents)
+        #expect(draft.target == "socket-api" && draft.text == "run the tests")
+
+        var plain = VoiceDraft(target: "ui")
+        plain.apply(.final("make it blue"), agents: agents)
+        #expect(plain.target == "ui" && plain.text == "make it blue")
+
+        // Said a name, then held the key again without one: same agent.
+        draft.relisten()
+        draft.apply(.final("and the lint"), agents: agents)
+        #expect(draft.target == "socket-api" && draft.text == "and the lint")
+    }
+}

@@ -65,33 +65,49 @@ public struct VoiceDraft: Equatable, Sendable {
     public var phase: Phase = .listening
     /// The agent it goes to; nil until one is picked.
     public var target: String?
+    /// Where it goes when no name is said: the focused agent, or the one
+    /// it went to before listening again.
+    public var fallbackTarget: String?
     public var text = ""
     /// Why the last attempt didn't work (recognition or send), if it didn't.
     public var error: String?
 
     public init(target: String?) {
         self.target = target
+        fallbackTarget = target
     }
 
     /// Start listening again (the key was pressed with the panel open),
     /// keeping the target.
     public mutating func relisten() {
         phase = .listening
+        fallbackTarget = target
         text = ""
         error = nil
     }
 
-    public mutating func apply(_ event: SpeechEvent) {
+    /// Take in what the engine heard. A transcript that starts with an
+    /// agent's name ("socket-api, run the tests") goes to that agent, without
+    /// the name; otherwise to `fallbackTarget`.
+    public mutating func apply(_ event: SpeechEvent, agents: [String] = []) {
         switch event {
         case let .partial(heard):
             guard phase == .listening else { return }
-            text = heard
+            address(heard, agents: agents)
         case let .final(heard):
-            text = heard
+            address(heard, agents: agents)
             phase = .editing
         case let .failed(message):
             error = message
             phase = .editing
+        }
+    }
+
+    private mutating func address(_ heard: String, agents: [String]) {
+        if let hit = VoiceAddress.resolve(heard, agents: agents) {
+            (target, text) = (hit.agent, hit.text)
+        } else {
+            (target, text) = (fallbackTarget, heard)
         }
     }
 

@@ -31,7 +31,11 @@
 	</dict>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>glassmux listens while you hold ⌥Space, so you can talk to your agents. Audio stays on this Mac.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>glassmux turns what you say while holding ⌥Space into text for your agents, on this Mac only.</string>
 </dict>
 </plist>

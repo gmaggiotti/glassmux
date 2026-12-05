@@ -98,6 +98,14 @@ Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
   one-click *Restart Agent*.
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
+- **Talk to an agent.** Hold ⌥Space, say "socket-api, run the tests", and
+  release: a panel shows `→ socket-api` and the text, which you can edit;
+  Enter sends it, Esc cancels. Without a name it goes to the focused agent.
+  Recognition runs on your Mac (Apple's on-device recognizer); no audio
+  leaves it. An agent blocked on a permission prompt is never typed into:
+  the panel says so instead. Edit → Voice → Send on Release skips the
+  confirmation. The first time, macOS asks for microphone and speech
+  recognition access.
 
 <table>
 <tr>
@@ -259,7 +267,7 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 | Action | Keys |
 | --- | --- |
 | New agent | ⇧⌘A |
-| Push to talk to the focused agent (see [Voice](docs/VOICE_PLAN.md)) | hold ⌥Space |
+| Talk to an agent (push to talk) | hold ⌥Space |
 | Jump to the next blocked agent, then to finished ones | ⇧⌘U |
 | New workspace | ⌘T |
 | Select workspace 1–9 | ⌘1 … ⌘9 |
@@ -430,7 +438,8 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] CI: tests, lint and a zero-warning build on every PR
 - [x] Developer ID signing and notarization
 - [x] In-app browser that agents can drive (`glassmux browser`, ⇧⌘B)
-- [ ] Voice control: push-to-talk with local speech recognition, and talking to a specific agent ("socket-api, run the tests"). Plain dictation into the terminal already works. Plan: [docs/VOICE_PLAN.md](docs/VOICE_PLAN.md).
+- [x] Voice control: push-to-talk (⌥Space) with on-device speech recognition, talking to a specific agent ("socket-api, run the tests"). Plan: [docs/VOICE_PLAN.md](docs/VOICE_PLAN.md).
+- [ ] Maybe: a higher-accuracy speech engine (WhisperKit), if Apple's recognizer isn't good enough
 - [x] `glassmux ls`, `glassmux focus` and `glassmux send`
 - [ ] Later: remote agents over SSH, starting with live status (sidebar and notifications) from a forwarded socket that only accepts status reports
 - [ ] Later: the rest of the CLI and socket API (`new`, `capture`, `kill`)

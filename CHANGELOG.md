@@ -4,12 +4,12 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
-- Push-to-talk panel (voice, in progress): hold ⌥Space, release, and a panel
-  shows the target agent (the focused one, or pick one) and the text; Enter
-  sends it through `glassmux send`, Esc cancels. Edit → Voice → Send on
-  Release skips the confirmation. Speech recognition comes next; for now the
-  panel always "hears" placeholder text.
-
+- Voice: hold ⌥Space, say "socket-api, run the tests", release. A panel
+  shows the target and the text (editable); Enter sends it through
+  `glassmux send`, Esc cancels. No name means the focused agent; names match
+  loosely ("socket api", "agent one"). Recognition is on-device only, and a
+  blocked agent is refused with the reason. Edit → Voice → Send on Release
+  skips the confirmation.
 - Fixed: typing `glassmux` in a glassmux terminal launched a second copy of
   the app instead of the CLI. Panes now find the bundled CLI first on `PATH`,
   with no install step.

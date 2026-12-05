@@ -39,6 +39,7 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `BrowserSkill.swift` | The `glassmux-browser` Claude Code skill installed into agent directories. | (new, M7) |
 | `Send.swift` | `glassmux send`: `SendRequest`, its CLI parser, and `WorkspaceList.resolveSend` (which terminal, or why not: blocked, exited, browser, ambiguous). | (new, V1) |
 | `Voice.swift` | The `SpeechEngine` protocol and `StubSpeechEngine`; `VoiceDraft`, the push-to-talk panel's state (what Enter sends, when auto-send fires); `agentNames`/`focusedAgentName`. | (new, V2) |
+| `VoiceAddress.swift` | Spoken addressing: "socket api, run the tests" → `socket-api` + "run the tests" (loose name keys, spelled numbers; a pause after the opening words counts as a comma); the recognizer's vocabulary. | (new, V3) |
 | `CommandPath.swift` | Puts the bundled `glassmux` link first on panes' `PATH`. | (new) |
 | `Browser.swift` | Pane kinds (`PaneKind`, `BrowserPane`) and `BrowserAddress.normalize` for typed URLs. Browser panes live in `Workspace.browsers`, beside `agents`; `WorkspaceList.openBrowser`/`resolveBrowser` open them and pick a command's target. | (new, M7) |
 | `UnixSocket.swift` | `SocketServer` (thread per connection, 0600, stale-socket recovery) and `SocketClient`. | `client.rs`/`server.rs` |
@@ -357,6 +358,23 @@ field, which then takes the keyboard. Enter builds the request with
 `handle(.send)` as the socket, so a blocked agent is refused and the panel
 shows why. Closing the panel makes the main window key again, so focus
 returns to the pane it was in. Auto-send is the `voiceAutoSend` default.
+
+The engine is `AppleSpeechEngine` (`-voiceEngine stub -voiceStubText …`
+swaps in `StubSpeechEngine` for testing without a microphone). It asks for
+microphone and speech permission on first use, then streams `AVAudioEngine`
+input into an `SFSpeechAudioBufferRecognitionRequest` with
+`requiresOnDeviceRecognition` (no server fallback: if the language has no
+on-device model, the panel says so), `addsPunctuation`, and the agent
+names, plus spaced forms, as `contextualStrings`. The audio tap and the
+recognizer's callback run off the main thread, so their closures are made
+in `nonisolated` helpers: built inside a `@MainActor` method they would
+inherit its isolation, and Swift 6 traps when they run elsewhere. On the
+final result, `VoiceAddress.bestTranscript` keeps the punctuated text,
+unless only the segment timings (a pause after the name) address an
+agent. `VoiceDraft.apply(_:agents:)` then routes it. The hardened-runtime
+build needs `com.apple.security.device.audio-input`
+(`App/Glassmux.entitlements`, which `make signed-dmg` re-signs with), or the
+microphone delivers silence.
 
 ## libghostty integration
 

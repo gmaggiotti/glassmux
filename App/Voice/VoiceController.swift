@@ -3,9 +3,10 @@ import Carbon.HIToolbox
 import GlassmuxCore
 import SwiftUI
 
-/// Push-to-talk: hold ⌥Space in the window, speak, release, check the text
-/// in a small panel, and Enter sends it to the agent through the same path
-/// as `glassmux send` (which refuses a blocked agent).
+/// Push-to-talk: hold ⌥Space in the window, speak ("socket-api, run the
+/// tests"), release, check the text in a small panel, and Enter sends it to
+/// the agent through the same path as `glassmux send` (which refuses a
+/// blocked agent). Without a name it goes to the focused agent.
 @MainActor
 final class VoiceController: NSObject {
     private let workspaces: WorkspaceController
@@ -21,8 +22,13 @@ final class VoiceController: NSObject {
     init(workspaces: WorkspaceController, window: NSWindow) {
         self.workspaces = workspaces
         self.window = window
-        // No recognizer yet (V3): the stub hears `-voiceStubText`, or "say hi".
-        engine = StubSpeechEngine(text: UserDefaults.standard.string(forKey: "voiceStubText") ?? "say hi")
+        // `-voiceEngine stub` (with `-voiceStubText …`) hears fixed text, for
+        // checking the panel without a microphone.
+        let defaults = UserDefaults.standard
+        engine =
+            defaults.string(forKey: "voiceEngine") == "stub"
+            ? StubSpeechEngine(text: defaults.string(forKey: "voiceStubText") ?? "say hi")
+            : AppleSpeechEngine()
         host = NSHostingView(rootView: VoicePanelView(model: model))
         panel = VoicePanel(content: host)
         super.init()
@@ -98,7 +104,7 @@ final class VoiceController: NSObject {
     }
 
     private func heard(_ event: SpeechEvent) {
-        model.draft.apply(event)
+        model.draft.apply(event, agents: model.agents)
         if case .partial = event { return layout() }
         if model.draft.sendsOnRelease(autoSend: model.autoSend) {
             send()
