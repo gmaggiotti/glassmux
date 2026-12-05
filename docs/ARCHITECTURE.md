@@ -37,6 +37,10 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `WorkspaceSummary.swift` | What `ls` returns (`WorkspaceSummary`/`PaneSummary`/`AgentSummary`) and its text table. | (new) |
 | `BrowserProtocol.swift` | `glassmux browser` requests and results, error codes, and the CLI's argument parser and output (`BrowserCommandLine`). | (new, M7) |
 | `BrowserSkill.swift` | The `glassmux-browser` Claude Code skill installed into agent directories. | (new, M7) |
+| `Send.swift` | `glassmux send`: `SendRequest`, its CLI parser, and `WorkspaceList.resolveSend` (which terminal, or why not: blocked, exited, browser, ambiguous). | (new, V1) |
+| `Voice.swift` | The `SpeechEngine` protocol and `StubSpeechEngine`; `VoiceDraft`, the push-to-talk panel's state (what Enter sends, when auto-send fires); `agentNames`/`focusedAgentName`. | (new, V2) |
+| `VoiceAddress.swift` | Spoken addressing: "socket api, run the tests" → `socket-api` + "run the tests" (loose name keys, spelled numbers; a pause after the opening words counts as a comma); the recognizer's vocabulary. | (new, V3) |
+| `CommandPath.swift` | Puts the bundled `glassmux` link first on panes' `PATH`. | (new) |
 | `Browser.swift` | Pane kinds (`PaneKind`, `BrowserPane`) and `BrowserAddress.normalize` for typed URLs. Browser panes live in `Workspace.browsers`, beside `agents`; `WorkspaceList.openBrowser`/`resolveBrowser` open them and pick a command's target. | (new, M7) |
 | `UnixSocket.swift` | `SocketServer` (thread per connection, 0600, stale-socket recovery) and `SocketClient`. | `client.rs`/`server.rs` |
 | `EventStore.swift` | SQLite event log, same schema as Rust. | `store.rs` |
@@ -110,13 +114,22 @@ glassmux report ─────────────────────�
   versions, commands and statuses get an error that says what to do.
   Commands today: `hook`, `report`, `ping`, `ls` (answers with
   `workspaces: [WorkspaceSummary]`, built by `WorkspaceList.summaries`;
-  pane `cwd` comes from libghostty) and `focus` (takes a workspace or
-  agent name in `workspace`, and activates the app). Dates are ISO 8601.
+  pane `cwd` comes from libghostty), `focus` (takes a workspace or
+  agent name in `workspace`, and activates the app) and `send` (`workspace`
+  name or `pane` id, `text`, optional `submit` (default true) and `force`;
+  resolved and checked by `WorkspaceList.resolveSend`, delivered with
+  `paste(text:)` then `sendKey(.enter)`, refused with code `blocked` or
+  `exited` unless forced; focus never moves). Dates are ISO 8601.
   Response fields are optional and only ever added, so older CLIs keep
   working. M4 adds the rest.
 - **CLI bundling:** `project.yml` builds the `glassmux-cli` tool target and
   copies it into the app's `Contents/MacOS` (Copy Files → Executables).
-  Hooks reference that absolute path.
+  Hooks reference that absolute path. libghostty appends the running
+  binary's directory (`Contents/MacOS`) to every shell's `PATH`; on a
+  case-insensitive volume `glassmux` there matches the app binary
+  `Glassmux` and launches a second app. So a build phase links
+  `Contents/Resources/bin/glassmux` → `../../MacOS/glassmux-cli`, and
+  panes get that directory first on `PATH` (`CommandPath`).
 - **Launching:** agents run through the user's login shell (from
   `getpwuid`, not `$SHELL`, which a Finder-launched app may lack) with
   `-l -i`, so `PATH` from `.zprofile`/`.zshrc` (nvm, Homebrew, ~/.local/bin)
@@ -331,6 +344,46 @@ API key, and nothing leaves the machine.
   is false). Snapshots skip iframes. A screenshot of a browser in a hidden
   workspace may be blank.
 
+## Voice (push-to-talk)
+
+Plan: [VOICE_PLAN.md](VOICE_PLAN.md). `App/Voice/VoiceController` holds a
+local `NSEvent` key monitor. It sees keys before the terminal view, so
+⌥Space (also in `reservedKeys`) never reaches the shell. On key-down
+(main window or the panel only, not sheets) it opens `VoicePanel`, a
+borderless child window centered near the bottom of the main window, and
+starts the `SpeechEngine`. The target is `focusedVoiceTarget`: the focused
+terminal by pane id, agent or plain shell. Key-up (even if ⌥ was let go
+first, or the app lost focus) stops the engine. With auto-send (the
+`voiceAutoSend` default, on unless turned off), a clean transcript is sent
+at once and the panel closes. Otherwise, or when sending fails, the
+transcript lands in the panel's text field, which takes the keyboard.
+Sending builds the request with `VoiceDraft.sendRequest()` (never `force`)
+and calls the same `handle(.send)` as the socket, so a blocked agent is
+refused and the panel shows why. Closing the panel makes the main window
+key again, so focus returns to the pane it was in. The toolbar mic calls
+`toggleListening` (click to start, click to stop), which runs the same
+session but ignores Space key-ups, and shows a red `mic.fill` while
+listening. The item is an `NSButton` view: the toolbar doesn't redraw a
+plain item when its `image` changes. The red is a non-template palette
+image, because a `contentTintColor` turns grey when the window is inactive.
+
+The engine is `AppleSpeechEngine` (`-voiceEngine stub -voiceStubText …`
+swaps in `StubSpeechEngine` for testing without a microphone). It asks for
+microphone and speech permission on first use, then streams `AVAudioEngine`
+input into an `SFSpeechAudioBufferRecognitionRequest` with
+`requiresOnDeviceRecognition` (no server fallback: if the language has no
+on-device model, the panel says so), `addsPunctuation`, and the agent
+names, plus spaced forms, as `contextualStrings`. The audio tap and the
+recognizer's callback run off the main thread, so their closures are made
+in `nonisolated` helpers: built inside a `@MainActor` method they would
+inherit its isolation, and Swift 6 traps when they run elsewhere. On the
+final result, `VoiceAddress.bestTranscript` keeps the punctuated text,
+unless only the segment timings (a pause after the name) address an
+agent. `VoiceDraft.apply(_:agents:)` then routes it. The hardened-runtime
+build needs `com.apple.security.device.audio-input`
+(`App/Glassmux.entitlements`, which `make signed-dmg` re-signs with), or the
+microphone delivers silence.
+
 ## libghostty integration
 
 Source read: [`Lakr233/libghostty-spm`](https://github.com/Lakr233/libghostty-spm)
@@ -440,7 +493,7 @@ On `AppTerminalView` (and `TerminalSurface`):
 - `acquireProgrammaticFocus()`, `setSurfaceVisible(_:)` (stop rendering
   hidden tabs while keeping state), `snapshotImage()`.
 
-So `glassmux send-keys <ws> <text> -e` = `paste(text:)` then `sendKey(.enter)`.
+So `glassmux send <agent> <text>` = `paste(text:)` then `sendKey(.enter)`.
 
 ### Reading screen text (`glassmux capture`)
 

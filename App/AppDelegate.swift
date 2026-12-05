@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppearanceController.shared.apply()
         let runtime = GhosttyRuntime.make()
         let controller = MainWindowController(runtime: runtime)
-        NSApp.mainMenu = MainMenu.make(workspaces: controller.workspaces)
+        NSApp.mainMenu = MainMenu.make(workspaces: controller.workspaces, voice: controller.voice)
         controller.showWindow(nil)
         windowController = controller
         // Restore the last session, or start with one shell.

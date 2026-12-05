@@ -138,7 +138,8 @@ signed-dmg: app
 	ditto build/release/Glassmux.app $(SIGNED)/dmg/Glassmux.app
 	codesign --force --options runtime --timestamp --sign "$(SIGN_IDENTITY)" \
 		$(SIGNED)/dmg/Glassmux.app/Contents/MacOS/glassmux-cli
-	codesign --force --options runtime --timestamp --sign "$(SIGN_IDENTITY)" $(SIGNED)/dmg/Glassmux.app
+	codesign --force --options runtime --timestamp --entitlements App/Glassmux.entitlements \
+		--sign "$(SIGN_IDENTITY)" $(SIGNED)/dmg/Glassmux.app
 	codesign --verify --deep --strict $(SIGNED)/dmg/Glassmux.app
 	ditto -c -k --keepParent $(SIGNED)/dmg/Glassmux.app $(SIGNED)/app.zip
 	$(NOTARIZE) $(SIGNED)/app.zip

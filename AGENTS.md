@@ -12,7 +12,8 @@ passing tests on both platforms (CI runs a macOS and a Linux job). Terminals are
 `libghostty-spm` package. The build plan is
 [docs/MAC_APP_PLAN.md](docs/MAC_APP_PLAN.md): work through its milestones in
 order and don't change its decisions without asking. The Linux port
-follows [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md) the same way. Read
+follows [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md) the same way. Voice control follows
+[docs/VOICE_PLAN.md](docs/VOICE_PLAN.md). Read
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before touching anything that
 talks to libghostty. It records the package's real API. **Don't guess
 libghostty symbol names; check the package source.**
@@ -103,6 +104,7 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/Browser/WebPane.swift` | A browser pane: URL header plus a `WKWebView` with its own non-persistent data store; load tracking, console buffer, screenshots. |
 | `App/Browser/PageScripts.swift` | JavaScript run in pages: snapshot with refs, click/fill/type/press/scroll, console capture. |
 | `App/Browser/WorkspaceController+Browser.swift` | Answers `glassmux browser` requests. |
+| `App/Voice/VoiceController.swift`, `App/Voice/VoicePanel.swift`, `App/Voice/AppleSpeechEngine.swift` | Push-to-talk (hold ⌥Space): key monitor, the confirm panel, on-device recognition; sends through `glassmux send`'s path. |
 | `App/Traces/TraceStore.swift` | One incremental `TraceReader` per Claude Code agent, refreshed on hooks and the 15 s timer, off the main thread. |
 | `App/Traces/TraceInspectorView.swift` | The trace inspector (⌥⌘I): totals, token breakdown, per-turn timeline. |
 | `Scripts/make-icon.swift` | Draws the placeholder app icon. |

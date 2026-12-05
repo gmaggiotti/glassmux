@@ -280,6 +280,11 @@ final class WorkspaceController: NSViewController {
             "GLASSMUX_SOCKET": paths.socket.path,
         ]
         if let agent { env["GLASSMUX_AGENT"] = agent }
+        // So `glassmux` in a pane is the CLI, not the app (see CommandPath).
+        let bin = Bundle.main.bundleURL.appendingPathComponent(CommandPath.bundleBinDir).path
+        if FileManager.default.fileExists(atPath: bin + "/glassmux") {
+            env["PATH"] = CommandPath.prepending(bin, to: ProcessInfo.processInfo.environment["PATH"])
+        }
         return env
     }
 

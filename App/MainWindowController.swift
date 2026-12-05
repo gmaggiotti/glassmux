@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 final class MainWindowController: NSWindowController {
     let workspaces: WorkspaceController
+    /// Push-to-talk (hold ⌥Space).
+    private(set) lazy var voice = VoiceController(workspaces: workspaces, window: window!)
     private let splitController = NSSplitViewController()
 
     init(runtime: GhosttyRuntime) {
@@ -70,14 +72,6 @@ final class MainWindowController: NSWindowController {
         alert.beginSheetModal(for: window) { [weak self] _ in self?.workspaces.render() }
     }
 
-    /// Same as Edit → Start Dictation, which NSApplication handles, but
-    /// first make sure the terminal has focus so the text lands there.
-    @objc func dictate(_ sender: Any?) {
-        workspaces.render()
-        DispatchQueue.main.async {
-            NSApp.sendAction(#selector(DictationAction.startDictation(_:)), to: NSApp, from: sender)
-        }
-    }
 }
 
 /// Holds the workspace view below the toolbar (the window uses a full-size
@@ -109,12 +103,6 @@ private final class ContentViewController: NSViewController {
 }
 
 // MARK: - Toolbar
-
-/// NSApplication implements `startDictation:` (the Edit menu item's action)
-/// but AppKit doesn't expose it to Swift; this declares the selector.
-@objc private protocol DictationAction {
-    func startDictation(_ sender: Any?)
-}
 
 extension NSToolbarItem.Identifier {
     static let dictation = NSToolbarItem.Identifier("dictation")
@@ -187,9 +175,29 @@ extension MainWindowController: NSToolbarDelegate {
                 "Trace", "Show the agent's prompts, tool calls, tokens and cost (⌥⌘I)", "chart.bar.doc.horizontal",
                 workspaces, #selector(WorkspaceController.toggleTraceInspector(_:)))
         case .dictation:
-            return item(
-                "Dictation", "Start dictation into the terminal", "mic",
-                self, #selector(dictate(_:)))
+            // Glassmux's own transcriber (macOS dictation stays in Edit). A
+            // button of our own, because this toolbar doesn't redraw an
+            // item's image when it changes, and the mic shows when it listens.
+            let mic = NSToolbarItem(itemIdentifier: identifier)
+            mic.label = "Talk"
+            mic.toolTip = "Talk to the focused pane: click, speak, click again to send (or hold ⌥Space)"
+            let button = NSButton(
+                image: NSImage(systemSymbolName: "mic", accessibilityDescription: "Talk")!,
+                target: voice, action: #selector(VoiceController.toggleListening(_:)))
+            button.bezelStyle = .toolbar
+            mic.view = button
+            voice.onListeningChange = { [weak button] listening in
+                guard listening else {
+                    button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Talk")
+                    return
+                }
+                // A colored image, not a tint: it stays red in an inactive window.
+                let live = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: "Listening")?
+                    .withSymbolConfiguration(.init(paletteColors: [.systemRed]))
+                live?.isTemplate = false
+                button?.image = live
+            }
+            return mic
         default:
             return nil
         }

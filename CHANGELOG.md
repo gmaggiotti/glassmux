@@ -4,6 +4,25 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+- Voice: hold ⌥Space, speak, release, and it's typed into the focused pane
+  (agent or shell) and submitted, through `glassmux send`. The toolbar mic
+  does the same (click, speak, click again) instead of starting macOS
+  dictation, which stays in the Edit menu. Start with an
+  agent's name ("socket-api, run the tests") to send it there; names match
+  loosely ("socket api", "agent one"). Recognition is on-device only. A
+  blocked agent is refused, and a panel shows why. Turn off Edit → Voice →
+  Send on Release to check and edit the text first (Enter sends, Esc
+  cancels).
+- Fixed: typing `glassmux` in a glassmux terminal launched a second copy of
+  the app instead of the CLI. Panes now find the bundled CLI first on `PATH`,
+  with no install step.
+
+- `glassmux send NAME TEXT` types text into an agent's terminal and presses
+  Enter (`--no-enter` to only type it, `-` to read stdin, `--pane ID` for any
+  terminal). It's a paste, so multi-line text stays intact, and focus never
+  moves. It refuses while the agent is blocked on a permission prompt or has
+  exited, unless `--force`. Also on the socket as `{"cmd":"send",…}`.
+
 ## 0.3.0 (2026-12-04)
 
 - Agents and terminals are easier to tell apart: agents show a robot icon

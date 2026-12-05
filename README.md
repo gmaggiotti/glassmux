@@ -4,8 +4,8 @@
 Codex or any agent, side by side, each on its own git branch and worktree.
 glassmux shows what every agent is doing, **traces every prompt, tool call
 and token it spends, with a live cost estimate**, gives agents **a browser
-they can drive** while you watch, and taps you on the shoulder the moment
-one needs you.
+they can drive** while you watch, lets you **talk to any agent by name**,
+and taps you on the shoulder the moment one needs you.
 
 - **Parallel agents, isolated by git.** One worktree and branch per agent
   (`glassmux/<name>`), several per window in split panes. Agents never touch
@@ -19,6 +19,10 @@ one needs you.
   terminals, where agents open their dev server, read the page, fill in forms
   and click through flows with `glassmux browser`, in a private session that
   never sees your logins and never takes your keyboard focus.
+- **Talk to any agent by name.** Hold ⌥Space and say "socket-api, run the
+  tests and commit": it goes to that agent, even while you're looking at
+  another one. No name, and it goes to the focused pane. Speech recognition
+  runs on your Mac; no audio leaves it.
 - **Live status from Claude Code hooks.** Per-agent state (working, blocked,
   idle) with the current tool call, plus a pane ring, Dock badge and macOS
   notification on permission prompts.
@@ -98,7 +102,6 @@ Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
   one-click *Restart Agent*.
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
-
 <table>
 <tr>
 <td width="50%"><img src="docs/images/new-agent.png" alt="The New Agent sheet: name, agent, open in a new workspace or a split, folder, git worktree, prompt"></td>
@@ -109,6 +112,39 @@ Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
 <td><sub><b>Safe close.</b> Uncommitted work is never discarded without an explicit choice, and the branch is kept unless you tick the box.</sub></td>
 </tr>
 </table>
+
+### Talk to your agents
+
+<p align="center">
+  <img src="docs/images/voice.png" alt="Three agents in one workspace with docs focused. Holding ⌥Space, the user says &quot;socket api, run the tests and commit&quot;; the voice panel shows → socket-api and the text, and the toolbar mic is red while listening" width="100%">
+</p>
+<p align="center"><sub>Looking at <code>docs</code>, talking to <code>socket-api</code>: the name picks the agent, the rest is the prompt.</sub></p>
+
+Hold **⌥Space**, speak, let go. What you said is typed into the focused
+pane and submitted, like you typed it yourself.
+
+- **Talk to any agent by name.** Start with its name, like "socket-api,
+  run the tests and commit", and it goes to `socket-api` without the name,
+  wherever that agent is and whatever you're looking at. Give one agent a
+  task while you read another one's diff. Names match the way speech
+  writes them: "socket api" is `socket-api`, and "agent one" is `agent-1`.
+- **Or just the pane in front of you.** With no name, it goes to the
+  focused pane: an agent, or a plain shell ("git status").
+- **On your Mac only.** Apple's on-device recognizer, with your agents'
+  names as hints so it spells them right. No audio leaves the machine, and
+  there's no fallback to a server.
+- **Never into a prompt by accident.** If the agent is waiting on a
+  permission prompt, nothing is typed. A panel says why, so a stray "yes"
+  never approves anything.
+- **Check first, if you like.** Turn off Edit → Voice → Send on Release to
+  see the text before it goes: edit it, or change the target from the
+  menu, then press Enter (Esc cancels). The toolbar mic does the same as
+  ⌥Space: click, speak, click again.
+- **Scriptable.** It's the same path as `glassmux send` (see
+  [Command line](#command-line)), so scripts and other agents can do it too.
+
+The first time, macOS asks for microphone and speech recognition access.
+Plain macOS dictation still works (Edit → Start Dictation).
 
 ### Traces and cost
 
@@ -259,6 +295,7 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 | Action | Keys |
 | --- | --- |
 | New agent | ⇧⌘A |
+| Talk to the focused pane, or a named agent (push to talk) | hold ⌥Space |
 | Jump to the next blocked agent, then to finished ones | ⇧⌘U |
 | New workspace | ⌘T |
 | Select workspace 1–9 | ⌘1 … ⌘9 |
@@ -280,7 +317,9 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 ## Command line
 
 The CLI ships inside the app at `Glassmux.app/Contents/MacOS/glassmux-cli`.
-Until the built-in installer lands, put it on your `PATH` yourself:
+Inside glassmux's own terminals `glassmux` already works: the app puts a
+link to it first on their `PATH`. To use it from other terminals, until the
+built-in installer lands, put it on your `PATH` yourself:
 
 ```bash
 ln -s "$PWD/build/DerivedData.noindex/Build/Products/Debug/Glassmux.app/Contents/MacOS/glassmux-cli" ~/.local/bin/glassmux
@@ -296,11 +335,18 @@ glassmux hook --workspace fix-login < event.json   # Claude Code hook (silent, n
 glassmux ls                                        # workspaces, agents, statuses
 glassmux ls --json                                 # the same, for scripts (panes, cwd, branch)
 glassmux focus fix-login                           # show a workspace or agent
+glassmux send fix-login "run the tests"            # type into an agent and press Enter
+glassmux send fix-login --no-enter "draft"         # type it, don't submit
+echo "long prompt" | glassmux send fix-login -     # text from stdin
+glassmux send --pane 7 "ls"                        # a pane id from glassmux ls
 glassmux ping                                      # is the app running?
 ```
 
 Any agent or script can report status this way, not just Claude Code.
-`new`, `send-keys`, `capture` and `kill` are coming next.
+`send` types the text as a paste (multi-line text stays intact, a newline
+in it isn't Enter), then presses Enter. It never moves focus, and it
+refuses while the agent is blocked on a permission prompt or has exited
+(`--force` sends anyway). `new`, `capture` and `kill` are coming next.
 
 ### Browser
 
@@ -334,6 +380,8 @@ mode 0600), versioned per request:
 {"v":1,"cmd":"ls"}
 {"v":1,"ok":true,"workspaces":[{"name":"web","selected":true,"status":"working","panes":[...]}]}
 {"v":1,"cmd":"focus","workspace":"fix-login"}
+{"v":1,"cmd":"send","workspace":"fix-login","text":"run the tests","submit":true,"force":false}
+{"v":1,"ok":false,"error":"fix-login is blocked on a prompt (…); answer it in the app, or pass --force to type anyway","code":"blocked"}
 ```
 
 Dates are ISO 8601. New fields are only ever added, so scripts can ignore
@@ -418,10 +466,11 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] CI: tests, lint and a zero-warning build on every PR
 - [x] Developer ID signing and notarization
 - [x] In-app browser that agents can drive (`glassmux browser`, ⇧⌘B)
-- [ ] Voice control: push-to-talk with local speech recognition, and talking to a specific agent ("socket-api, run the tests"). Plain dictation into the terminal already works.
-- [x] `glassmux ls` and `glassmux focus`
+- [x] Voice control: push-to-talk (⌥Space) with on-device speech recognition, talking to a specific agent ("socket-api, run the tests"). Plan: [docs/VOICE_PLAN.md](docs/VOICE_PLAN.md).
+- [ ] Maybe: a higher-accuracy speech engine (WhisperKit), if Apple's recognizer isn't good enough
+- [x] `glassmux ls`, `glassmux focus` and `glassmux send`
 - [ ] Later: remote agents over SSH, starting with live status (sidebar and notifications) from a forwarded socket that only accepts status reports
-- [ ] Later: the rest of the CLI and socket API (`new`, `send-keys`, `capture`, `kill`)
+- [ ] Later: the rest of the CLI and socket API (`new`, `capture`, `kill`)
 
 ## Contributing
 
