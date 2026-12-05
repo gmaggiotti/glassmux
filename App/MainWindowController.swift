@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 final class MainWindowController: NSWindowController {
     let workspaces: WorkspaceController
+    /// Push-to-talk (hold ⌥Space).
+    private(set) lazy var voice = VoiceController(workspaces: workspaces, window: window!)
     private let splitController = NSSplitViewController()
 
     init(runtime: GhosttyRuntime) {

@@ -104,6 +104,7 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/Browser/WebPane.swift` | A browser pane: URL header plus a `WKWebView` with its own non-persistent data store; load tracking, console buffer, screenshots. |
 | `App/Browser/PageScripts.swift` | JavaScript run in pages: snapshot with refs, click/fill/type/press/scroll, console capture. |
 | `App/Browser/WorkspaceController+Browser.swift` | Answers `glassmux browser` requests. |
+| `App/Voice/VoiceController.swift`, `App/Voice/VoicePanel.swift` | Push-to-talk (hold ⌥Space): key monitor, speech engine, the confirm panel; sends through `glassmux send`'s path. |
 | `App/Traces/TraceStore.swift` | One incremental `TraceReader` per Claude Code agent, refreshed on hooks and the 15 s timer, off the main thread. |
 | `App/Traces/TraceInspectorView.swift` | The trace inspector (⌥⌘I): totals, token breakdown, per-turn timeline. |
 | `Scripts/make-icon.swift` | Draws the placeholder app icon. |

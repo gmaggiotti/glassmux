@@ -37,6 +37,9 @@ on the `rust-tui` branch. This document describes the Swift code as it lands.
 | `WorkspaceSummary.swift` | What `ls` returns (`WorkspaceSummary`/`PaneSummary`/`AgentSummary`) and its text table. | (new) |
 | `BrowserProtocol.swift` | `glassmux browser` requests and results, error codes, and the CLI's argument parser and output (`BrowserCommandLine`). | (new, M7) |
 | `BrowserSkill.swift` | The `glassmux-browser` Claude Code skill installed into agent directories. | (new, M7) |
+| `Send.swift` | `glassmux send`: `SendRequest`, its CLI parser, and `WorkspaceList.resolveSend` (which terminal, or why not: blocked, exited, browser, ambiguous). | (new, V1) |
+| `Voice.swift` | The `SpeechEngine` protocol and `StubSpeechEngine`; `VoiceDraft`, the push-to-talk panel's state (what Enter sends, when auto-send fires); `agentNames`/`focusedAgentName`. | (new, V2) |
+| `CommandPath.swift` | Puts the bundled `glassmux` link first on panes' `PATH`. | (new) |
 | `Browser.swift` | Pane kinds (`PaneKind`, `BrowserPane`) and `BrowserAddress.normalize` for typed URLs. Browser panes live in `Workspace.browsers`, beside `agents`; `WorkspaceList.openBrowser`/`resolveBrowser` open them and pick a command's target. | (new, M7) |
 | `UnixSocket.swift` | `SocketServer` (thread per connection, 0600, stale-socket recovery) and `SocketClient`. | `client.rs`/`server.rs` |
 | `EventStore.swift` | SQLite event log, same schema as Rust. | `store.rs` |
@@ -339,6 +342,21 @@ API key, and nothing leaves the machine.
   (`not_supported`). Clicks and keys are synthetic DOM events (`isTrusted`
   is false). Snapshots skip iframes. A screenshot of a browser in a hidden
   workspace may be blank.
+
+## Voice (push-to-talk)
+
+Plan: [VOICE_PLAN.md](VOICE_PLAN.md). `App/Voice/VoiceController` holds a
+local `NSEvent` key monitor. It sees keys before the terminal view, so
+⌥Space (also in `reservedKeys`) never reaches the shell. On key-down
+(main window or the panel only, not sheets) it opens `VoicePanel`, a
+borderless child window centered near the bottom of the main window, and
+starts the `SpeechEngine`. Key-up (even if ⌥ was let go first, or the app
+lost focus) stops it; the final transcript lands in the panel's text
+field, which then takes the keyboard. Enter builds the request with
+`VoiceDraft.sendRequest()` (never `force`) and calls the same
+`handle(.send)` as the socket, so a blocked agent is refused and the panel
+shows why. Closing the panel makes the main window key again, so focus
+returns to the pane it was in. Auto-send is the `voiceAutoSend` default.
 
 ## libghostty integration
 

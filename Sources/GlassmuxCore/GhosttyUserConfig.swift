@@ -147,6 +147,7 @@ public struct GhosttyUserConfig: Equatable, Sendable {
             "super+ctrl+equal",  // Equalize Panes
             "super+shift+bracket_left",  // Previous Workspace
             "super+shift+bracket_right",  // Next Workspace
+            "alt+space",  // Push to Talk (held; a key monitor takes it before the terminal)
         ]
             + digits.map { "super+\($0)" }  // Select Workspace N
             + digits.map { "super+ctrl+\($0)" }  // Focus Pane N

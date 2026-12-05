@@ -259,6 +259,7 @@ hooks glassmux installed. Answer *Yes* to let the agent run and report status.
 | Action | Keys |
 | --- | --- |
 | New agent | ⇧⌘A |
+| Push to talk to the focused agent (see [Voice](docs/VOICE_PLAN.md)) | hold ⌥Space |
 | Jump to the next blocked agent, then to finished ones | ⇧⌘U |
 | New workspace | ⌘T |
 | Select workspace 1–9 | ⌘1 … ⌘9 |

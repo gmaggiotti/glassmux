@@ -9,7 +9,7 @@ import GlassmuxCore
 /// the terminal view may swallow it (see docs/ARCHITECTURE.md).
 enum MainMenu {
     @MainActor
-    static func make(workspaces ws: WorkspaceController) -> NSMenu {
+    static func make(workspaces ws: WorkspaceController, voice: VoiceController) -> NSMenu {
         let appMenu = NSMenu(title: "Glassmux")
         appMenu.add("About Glassmux", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), icon: "info.circle")
         appMenu.addItem(.separator())
@@ -43,6 +43,16 @@ enum MainMenu {
         editMenu.add("Copy", #selector(NSText.copy(_:)), key: "c", icon: "doc.on.doc")
         editMenu.add("Paste", #selector(NSText.paste(_:)), key: "v", icon: "doc.on.clipboard")
         editMenu.add("Select All", #selector(NSText.selectAll(_:)), key: "a", icon: "selection.pin.in.out")
+        editMenu.addItem(.separator())
+        let voiceMenu = NSMenu(title: "Voice")
+        // Shown for the shortcut only: holding it is handled by VoiceController's
+        // key monitor, which takes the key before the menu bar sees it.
+        let talk = voiceMenu.addItem(withTitle: "Push to Talk (hold)", action: nil, keyEquivalent: " ")
+        talk.keyEquivalentModifierMask = .option
+        talk.image = NSImage(systemSymbolName: "mic", accessibilityDescription: nil)
+        voiceMenu.add(
+            "Send on Release", #selector(VoiceController.toggleAutoSend(_:)), icon: "paperplane", target: voice)
+        editMenu.addSubmenu(voiceMenu, icon: "waveform")
 
         let viewMenu = NSMenu(title: "View")
         viewMenu.add(
