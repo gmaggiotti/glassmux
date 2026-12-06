@@ -4,6 +4,21 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+- Run Codex and Gemini CLI agents, not just Claude Code. The New Agent sheet
+  (⇧⌘A) offers Claude Code, Codex, Gemini and a custom command. Their hooks
+  report live status like Claude Code's (working, needs you, finished), and
+  restarts and restore resume each agent's own conversation. Codex asks you
+  to trust glassmux's hooks once in `/hooks`.
+- Traces for Codex agents: prompts, tool calls, replies and tokens in the
+  trace inspector (⌥⌘I), from Codex's own transcripts. Codex models have no
+  built-in price, so the sidebar shows tokens until you add the model to
+  `~/.glassmux/pricing.json`.
+- Codex agents get the `glassmux-browser` skill and can drive a browser pane.
+  Codex's sandbox blocks the command from reaching glassmux by default, so
+  Codex asks you to approve each browser command.
+- Fixed: a command that can't reach glassmux because a sandbox blocks it now
+  says "permission denied" instead of "glassmux isn't running".
+
 ## 0.4.0 (2026-12-05)
 
 - Talk to your agents. Hold ⌥Space, speak, and let go: it's typed into the

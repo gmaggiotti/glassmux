@@ -125,6 +125,11 @@ public enum Git {
         try (existing + separator + pattern + "\n").write(to: path, atomically: true, encoding: .utf8)
     }
 
+    /// Whether `path` (relative to `dir`) is tracked by the repository.
+    public static func isTracked(_ dir: URL, _ path: String) -> Bool {
+        (try? run(dir, ["ls-files", "--error-unmatch", "--", path])) != nil
+    }
+
     /// One-line summary of uncommitted changes, e.g. "3 files changed", or
     /// nil when the tree is clean (or isn't a repository).
     public static func dirtySummary(_ dir: URL) -> String? {

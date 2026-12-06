@@ -33,8 +33,9 @@ extension WorkspaceController {
             makePane(item.pane, in: item.workspace, cwd: dir, agent: item.agent?.name)
             guard let agent = item.agent else { continue }
             if note == nil, agent.resumeConversation != nil {
-                // Claude Code agents pick their conversation back up on their
-                // own: resuming only reopens it, nothing runs until you type.
+                // Claude Code, Codex and Gemini agents pick their conversation
+                // back up on their own: resuming only reopens it, nothing runs
+                // until you type.
                 toResume.append((item.pane, agent))
             } else {
                 // Other agents never restart behind your back.
@@ -105,7 +106,7 @@ extension WorkspaceController {
                     guard let ws = self.list.workspace(containing: pane) else { return }
                     self.panes.removeValue(forKey: pane)?.close()
                     self.containers[ws.id]?.removePane(pane)
-                    // Claude Code resumes its conversation; others start again.
+                    // Known agents resume their conversation; others start again.
                     let script = AgentWorkspace.agentCommand(
                         agent: launch.agent, prompt: nil, cli: cli,
                         conversation: agent.resumeConversation)

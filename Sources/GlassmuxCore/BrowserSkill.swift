@@ -1,13 +1,19 @@
 import Foundation
 
-/// The `glassmux-browser` Claude Code skill: teaches an agent to drive its
-/// workspace's browser pane. Installed into each Claude Code agent's
-/// directory like the hooks, and git-excluded the same way.
+/// The `glassmux-browser` skill: teaches an agent to drive its workspace's
+/// browser pane. Installed into each Claude Code and Codex agent's
+/// directory like the hooks, and git-excluded the same way. Both read the
+/// same `SKILL.md` format, each from its own folder.
 public enum BrowserSkill {
+    /// Claude Code's project skills.
     public static let directory = ".claude/skills/glassmux-browser"
+    /// Codex's project skills (it scans `.agents/skills` from the folder it
+    /// runs in up to the repository root).
+    public static let codexDirectory = ".agents/skills/glassmux-browser"
     public static var path: String { directory + "/SKILL.md" }
+    public static var codexPath: String { codexDirectory + "/SKILL.md" }
 
-    public static func install(in dir: URL, cli: String) throws {
+    public static func install(in dir: URL, cli: String, at directory: String = directory) throws {
         let folder = dir.appendingPathComponent(directory, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try markdown(cli: cli).write(
@@ -86,6 +92,10 @@ public enum BrowserSkill {
 
             ## When things go wrong
 
+            - **"can't reach glassmux … permission denied":** glassmux is running, but
+              your commands run in a sandbox that blocks its socket. Ask to run the same
+              command outside the sandbox (the user approves it). Don't tell the user
+              glassmux isn't running.
             - **"couldn't load the page":** the dev server probably isn't running.
               Check your terminal or start it, then `gb reload`.
             - **A snapshot fails or looks empty** on a complex page: try

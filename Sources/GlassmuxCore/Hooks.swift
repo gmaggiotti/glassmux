@@ -6,7 +6,7 @@ public struct HookUpdate: Equatable, Sendable {
     public var status: AgentStatus?
     public var kind: String
     public var detail: String
-    /// Claude Code's conversation id, present on every hook event. It
+    /// The agent's conversation id, present on every hook event. It
     /// changes on /clear, so it's tracked to resume the right conversation.
     public var sessionID: String? = nil
     /// The conversation's transcript file, also on every hook event; it
@@ -18,12 +18,15 @@ public struct HookUpdate: Equatable, Sendable {
     public var logOnly = false
 }
 
-/// Turning Claude Code hook events into glassmux status, and wiring the
-/// hooks into Claude Code's per-project settings.
+/// Turning agent hook events into glassmux status, and wiring the hooks
+/// into each agent: Claude Code's and Gemini CLI's per-project settings,
+/// Codex's command line.
 ///
-/// Claude Code runs `glassmux hook --workspace <name>` for each event and
-/// passes the event as JSON on stdin. The hook must be fast, silent and
-/// never fail: a broken hook must not get in the agent's way.
+/// The agent runs `glassmux hook --agent <name>` for each event and passes
+/// the event as JSON on stdin. All three agents send the same shape
+/// (`hook_event_name`, `session_id`, `transcript_path`, tool fields), with
+/// their own event names. The hook must be fast, silent and never fail: a
+/// broken hook must not get in the agent's way.
 public enum Hooks {
     /// Claude Code hook events glassmux listens to.
     public static let claudeEvents = [
@@ -41,9 +44,38 @@ public enum Hooks {
     /// reads it but users don't commit it, so it's also git-excluded.
     public static let settingsPath = ".claude/settings.local.json"
 
+    /// Codex hook events glassmux listens to. `PermissionRequest` is its
+    /// "needs you"; `Interrupt` ends a turn the user stopped.
+    public static let codexEvents = [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PostToolUse",
+        "PermissionRequest",
+        "Stop",
+        "Interrupt",
+        "SessionEnd",
+    ]
+
+    /// Gemini CLI hook events glassmux listens to.
+    public static let geminiEvents = [
+        "SessionStart",
+        "BeforeAgent",
+        "BeforeTool",
+        "AfterTool",
+        "Notification",
+        "AfterAgent",
+        "SessionEnd",
+    ]
+
+    /// Gemini CLI's project settings, which hold its hooks. Unlike Claude
+    /// Code's, a repository may commit it; `AgentWorkspace.prepare` leaves a
+    /// tracked one alone.
+    public static let geminiSettingsPath = ".gemini/settings.json"
+
     /// Tool events take a matcher; "*" matches every tool.
     static func takesMatcher(_ event: String) -> Bool {
-        event == "PreToolUse" || event == "PostToolUse"
+        ["PreToolUse", "PostToolUse", "BeforeTool", "AfterTool"].contains(event)
     }
 
     /// Interpret a raw hook payload. Anything unparseable becomes an
@@ -53,7 +85,7 @@ public enum Hooks {
         return interpret(object ?? [:])
     }
 
-    /// Interpret a Claude Code hook payload.
+    /// Interpret a hook payload from Claude Code, Codex or Gemini CLI.
     public static func interpret(_ payload: [String: Any]) -> HookUpdate {
         let kind = payload["hook_event_name"] as? String ?? "unknown"
         let status: AgentStatus?
@@ -63,11 +95,15 @@ public enum Hooks {
             (status, detail) = (.idle, "session started")
         case "UserPromptSubmit":
             (status, detail) = (.working, "prompt: \(payload["prompt"] as? String ?? "")")
-        case "PreToolUse":
+        case "BeforeAgent":
+            (status, detail) = (.working, "prompt: \(payload["prompt"] as? String ?? "")")
+        case "PreToolUse", "BeforeTool":
             (status, detail) = (.working, describeTool(payload))
-        case "PostToolUse":
+        case "PostToolUse", "AfterTool":
             // Noisy; log it but keep the status from PreToolUse.
             (status, detail) = (nil, "done: \(describeTool(payload))")
+        case "PermissionRequest":
+            (status, detail) = (.waiting, "needs permission: \(describeTool(payload))")
         case "Notification":
             let message = payload["message"] as? String ?? "needs your attention"
             if notificationBlocks(type: payload["notification_type"] as? String, message: message) {
@@ -79,8 +115,12 @@ public enum Hooks {
                     transcriptPath: (payload["transcript_path"] as? String).flatMap { $0.isEmpty ? nil : $0 },
                     logOnly: true)
             }
-        case "Stop":
+        case "Stop", "AfterAgent":
             (status, detail) = (.idle, "finished turn")
+        case "Interrupt":
+            (status, detail) = (.idle, "interrupted")
+        case "SubagentStart":
+            (status, detail) = (nil, "subagent started")
         case "SubagentStop":
             (status, detail) = (nil, "subagent finished")
         case "SessionEnd":
@@ -98,6 +138,7 @@ public enum Hooks {
     static let blockingNotifications: Set<String> = [
         "permission_prompt", "worker_permission_prompt", "elicitation_dialog", "elicitation_url_dialog",
         "agent_needs_input",
+        "ToolPermission",  // Gemini CLI
     ]
 
     /// Notification types that only inform. `idle_prompt` is the big one:
@@ -126,7 +167,7 @@ public enum Hooks {
     static func describeTool(_ payload: [String: Any]) -> String {
         let tool = payload["tool_name"] as? String ?? "tool"
         let input = payload["tool_input"] as? [String: Any] ?? [:]
-        let keys = ["command", "file_path", "path", "pattern", "url", "description"]
+        let keys = ["command", "file_path", "absolute_path", "path", "pattern", "url", "description"]
         guard let arg = keys.lazy.compactMap({ input[$0] as? String }).first else { return tool }
         return "\(tool): \(arg)"
     }
@@ -141,9 +182,23 @@ public enum Hooks {
     /// Add glassmux hooks to `<dir>/.claude/settings.local.json`, keeping
     /// any settings and hooks already there. Safe to run repeatedly.
     public static func installClaudeHooks(in dir: URL, hookCommand: String) throws {
-        let claudeDir = dir.appendingPathComponent(".claude", isDirectory: true)
-        try FileManager.default.createDirectory(at: claudeDir, withIntermediateDirectories: true)
-        let path = claudeDir.appendingPathComponent("settings.local.json")
+        try installHooks(in: dir, at: settingsPath, events: claudeEvents, hookCommand: hookCommand)
+    }
+
+    /// Add glassmux hooks to `<dir>/.gemini/settings.json`, the same way.
+    /// Gemini CLI reads a hook's stdout as JSON, so `hookCommand` should
+    /// ask for a reply (`--reply-json`).
+    public static func installGeminiHooks(in dir: URL, hookCommand: String) throws {
+        try installHooks(
+            in: dir, at: geminiSettingsPath, events: geminiEvents, hookCommand: hookCommand, name: "glassmux")
+    }
+
+    private static func installHooks(
+        in dir: URL, at relativePath: String, events: [String], hookCommand: String, name: String? = nil
+    ) throws {
+        let path = dir.appendingPathComponent(relativePath)
+        try FileManager.default.createDirectory(
+            at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
 
         var settings: Any = [String: Any]()
         if let data = try? Data(contentsOf: path),
@@ -155,7 +210,7 @@ public enum Hooks {
                 throw GlassmuxError("\(path.path) is not valid JSON; fix it so glassmux can add its hooks")
             }
         }
-        let merged = mergeHooks(settings, hookCommand: hookCommand)
+        let merged = mergeHooks(settings, hookCommand: hookCommand, events: events, name: name)
         var out = try JSONSerialization.data(
             withJSONObject: merged, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         )
@@ -165,13 +220,18 @@ public enum Hooks {
 
     /// Merge glassmux's hook groups into a settings object. User hooks are
     /// kept; a previous glassmux group (e.g. the binary moved) is replaced.
-    static func mergeHooks(_ settings: Any, hookCommand: String) -> [String: Any] {
+    /// `name` labels the hook where the agent lists them (Gemini's /hooks).
+    static func mergeHooks(
+        _ settings: Any, hookCommand: String, events: [String] = claudeEvents, name: String? = nil
+    ) -> [String: Any] {
         var root = settings as? [String: Any] ?? [:]
         var hooks = root["hooks"] as? [String: Any] ?? [:]
-        for event in claudeEvents {
+        var hook: [String: Any] = ["type": "command", "command": hookCommand]
+        if let name { hook["name"] = name }
+        for event in events {
             var list = hooks[event] as? [Any] ?? []
             list.removeAll(where: isGlassmuxGroup)
-            var group: [String: Any] = ["hooks": [["type": "command", "command": hookCommand]]]
+            var group: [String: Any] = ["hooks": [hook]]
             if takesMatcher(event) {
                 group["matcher"] = "*"
             }
@@ -180,6 +240,36 @@ public enum Hooks {
         }
         root["hooks"] = hooks
         return root
+    }
+
+    /// Codex config overrides (`-c key=value`, TOML values) that add
+    /// glassmux's hooks for one run. On the command line rather than in a
+    /// file: Codex only reads a project's `.codex/` once the folder is
+    /// trusted, and a repository may commit its own hooks there. With no
+    /// matcher, a hook runs for every tool.
+    public static func codexConfigOverrides(hookCommand: String) -> [String] {
+        let command = tomlString(hookCommand)
+        return codexEvents.map { "hooks.\($0)=[{hooks=[{type=\"command\",command=\(command)}]}]" }
+    }
+
+    /// A TOML basic string.
+    static func tomlString(_ text: String) -> String {
+        var out = "\""
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "\"": out += "\\\""
+            case "\\": out += "\\\\"
+            case "\n": out += "\\n"
+            case "\t": out += "\\t"
+            default:
+                if scalar.value < 0x20 || scalar.value == 0x7F {
+                    out += String(format: "\\u%04X", scalar.value)
+                } else {
+                    out.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        return out + "\""
     }
 
     static func isGlassmuxGroup(_ group: Any) -> Bool {

@@ -12,9 +12,10 @@ let usage = """
       report <starting|working|waiting|idle|exited> [message] [--agent NAME]
                          set an agent's (or workspace's) status; defaults to the
                          pane you run it in ($GLASSMUX_AGENT, else $GLASSMUX_WORKSPACE)
-      hook --agent NAME
-                         Claude Code hook: reads the event JSON on stdin.
-                         Never fails and never prints, so it can't break the agent.
+      hook --agent NAME [--reply-json]
+                         agent hook (Claude Code, Codex, Gemini CLI): reads the
+                         event JSON on stdin. Never fails, and prints nothing
+                         (just {} with --reply-json), so it can't break the agent.
       ls [--json]        list workspaces and their agents
       focus NAME         show a workspace or agent and bring the app to the front
       send NAME TEXT     type TEXT into an agent's terminal and press Enter
@@ -73,6 +74,9 @@ switch command {
 case "hook":
     // Hooks must never get in the agent's way: swallow every error, print
     // nothing, always exit 0, and give up quickly if the app is busy.
+    // Gemini CLI reads a hook's stdout as JSON: `{}` changes nothing.
+    let replyJSON = args.contains("--reply-json")
+    if replyJSON { print("{}") }
     let workspace = target()
     let input = FileHandle.standardInput.readDataToEndOfFile()
     if let workspace {
