@@ -4,6 +4,11 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+- Find in the terminal. ⌘F opens a find bar over the focused pane:
+  matches highlight as you type, with a "3 of 12" count. Enter and ⇧Enter
+  (or ⌘G / ⇧⌘G) step through them, ⌘E searches for the selected text, and
+  Esc closes it. It searches the whole scrollback.
+
 ## 0.5.0 (2026-12-06)
 
 - Run Codex and Gemini CLI agents, not just Claude Code. The New Agent sheet

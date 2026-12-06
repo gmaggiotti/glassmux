@@ -531,7 +531,8 @@ needs:
 | Links | `TerminalSurfaceOpenURLHandlingDelegate.terminalShouldHandleOpenURL(_:kind:)`. On macOS Ghostty's own opener **refuses** URLs found in the terminal, so we must open http(s) links ourselves. |
 | Clipboard confirmation (OSC 52, paste protection) | `TerminalSurfaceClipboardConfirmationDelegate`. Without it, OSC 52 reads and writes are silently denied. |
 | Surface attach / detach | `TerminalSurfaceLifecycleDelegate` |
-| Also | search, scrollbar, font size, mouse shape, color change, hover link |
+| Scrollback search | `TerminalSurfaceSearchDelegate`: `terminalDidStartSearch(needle:)`, `terminalDidEndSearch()`, `terminalDidUpdateSearchTotal(_:)`, `terminalDidUpdateSearchSelected(_:)` (0-based) |
+| Also | scrollbar, font size, mouse shape, color change, hover link |
 
 ### Input from code
 
@@ -543,6 +544,16 @@ On `AppTerminalView` (and `TerminalSurface`):
   `sendKey(.enter)` to submit.
 - `performBindingAction(_:)`: any Ghostty action string (`"search:foo"`,
   `"increase_font_size:1"` …).
+- Search is driven by binding actions (names in `TerminalSearch`):
+  `start_search`, `search:<needle>` (an empty needle stops it),
+  `navigate_search:next` / `:previous`, `search_selection`, `end_search`.
+  libghostty searches on its own thread, case-insensitively, and reports
+  through the search delegate. `start_search` reaches the delegate but
+  `performBindingAction` returns false for it, so results aren't checked.
+  The find bar (`FindBar`, SwiftUI) sits in `PaneContainerView` over the
+  pane, not inside the terminal view, whose layer is its own Metal layer.
+  It opens on `terminalDidStartSearch`, so a user's own Ghostty search
+  keybind opens it too. ⌘F, ⌘G, ⇧⌘G and ⌘E are reserved for the menu.
 - `acquireProgrammaticFocus()`, `setSurfaceVisible(_:)` (stop rendering
   hidden tabs while keeping state), `snapshotImage()`.
 

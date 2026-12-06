@@ -1,6 +1,7 @@
 import AppKit
 import GhosttyTerminal
 import GlassmuxCore
+import SwiftUI
 
 /// Owns the window's workspaces: the pure `WorkspaceList` model, a
 /// `TerminalPane` or `WebPane` per pane id, and a `PaneContainerView` per
@@ -302,6 +303,12 @@ final class WorkspaceController: NSViewController {
             self?.renderSidebar()  // refreshes the shell headers' titles
         }
         pane.onWorkingDirectoryChange = { [weak self] in self?.render() }
+        pane.onSearchActiveChange = { [weak self, weak pane] in
+            guard let self, let pane, let ws = self.list.workspace(containing: id) else { return }
+            let bar = pane.find.search.isActive ? NSHostingView(rootView: FindBar(model: pane.find)) : nil
+            pane.findBarView = bar
+            self.containers[ws.id]?.setFindBar(bar, for: id)
+        }
         panes[id] = pane
         containers[workspace]?.addPane(id, view: pane.view)
     }
@@ -565,6 +572,9 @@ extension WorkspaceController: NSMenuItemValidation {
             return list.nextNeedingAttention() != nil
         case #selector(focusAddressBar(_:)):
             return list.focusedPane.map { browsers[$0] != nil } ?? false
+        case #selector(findInTerminal(_:)), #selector(findNextInTerminal(_:)),
+            #selector(findPreviousInTerminal(_:)), #selector(useSelectionForFind(_:)):
+            return focusedTerminal != nil
         case #selector(revealAgentWorktree(_:)):
             return ws.flatMap { $0.agents[$0.focused] } != nil
         default:

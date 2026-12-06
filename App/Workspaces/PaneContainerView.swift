@@ -45,6 +45,8 @@ final class PaneContainerView: NSView {
     private var headerViews: [PaneID: NSHostingView<PaneHeaderBar>] = [:]
     private var headerModels: [PaneID: PaneHeaderModel] = [:]
     private var rings: [PaneID: AttentionRingView] = [:]
+    /// Open find bars, over the top-right of their terminal.
+    private var findBars: [PaneID: NSView] = [:]
     private var dividers: [DividerView] = []
     private var headers: [PaneID: PaneHeaderInfo] = [:]
     private var workspace: Workspace?
@@ -67,6 +69,17 @@ final class PaneContainerView: NSView {
         headerViews.removeValue(forKey: id)?.removeFromSuperview()
         headerModels.removeValue(forKey: id)
         rings.removeValue(forKey: id)?.removeFromSuperview()
+        findBars.removeValue(forKey: id)?.removeFromSuperview()
+    }
+
+    /// Show a pane's find bar, or take it away (nil). Added once and never
+    /// re-stacked: moving it in the view tree would take its text field's
+    /// focus. The rings and dims added later let clicks through.
+    func setFindBar(_ bar: NSView?, for id: PaneID) {
+        if let old = findBars[id], old !== bar { old.removeFromSuperview() }
+        findBars[id] = bar
+        if let bar, bar.superview !== self { addSubview(bar, positioned: .above, relativeTo: nil) }
+        needsLayout = true
     }
 
     /// Show or hide the whole workspace. Hidden terminals stop rendering but
@@ -147,6 +160,13 @@ final class PaneContainerView: NSView {
                 (view as? TerminalView)?.fitToSize()
             }
             (view as? TerminalView)?.setSurfaceVisible(isShown && visible)
+            if let bar = findBars[id] {
+                let width = max(0, min(max(bar.fittingSize.width, 320), terminalFrame.width - 16))
+                let height = bar.fittingSize.height
+                bar.frame = CGRect(
+                    x: terminalFrame.maxX - width - 8, y: terminalFrame.minY + 8, width: width, height: height)
+                bar.isHidden = !visible
+            }
             if let dim = dims[id] {
                 dim.frame = paneFrame
                 dim.isHidden = !visible || !showDims || id == workspace.focused

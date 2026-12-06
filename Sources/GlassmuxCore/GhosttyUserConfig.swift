@@ -143,6 +143,10 @@ public struct GhosttyUserConfig: Equatable, Sendable {
             "super+shift+d",  // Split Down
             "super+shift+b",  // Open Browser
             "super+l",  // Focus Address Bar
+            "super+f",  // Find…
+            "super+g",  // Find Next
+            "super+shift+g",  // Find Previous
+            "super+e",  // Use Selection for Find
             "super+shift+enter",  // Zoom Pane
             "super+ctrl+equal",  // Equalize Panes
             "super+shift+bracket_left",  // Previous Workspace

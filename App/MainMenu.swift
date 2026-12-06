@@ -44,6 +44,21 @@ enum MainMenu {
         editMenu.add("Paste", #selector(NSText.paste(_:)), key: "v", icon: "doc.on.clipboard")
         editMenu.add("Select All", #selector(NSText.selectAll(_:)), key: "a", icon: "selection.pin.in.out")
         editMenu.addItem(.separator())
+        // Scrollback search in the focused terminal (libghostty's search).
+        let findMenu = NSMenu(title: "Find")
+        findMenu.add(
+            "Find…", #selector(WorkspaceController.findInTerminal(_:)), key: "f", icon: "magnifyingglass",
+            target: ws)
+        findMenu.add(
+            "Find Next", #selector(WorkspaceController.findNextInTerminal(_:)), key: "g", icon: "chevron.down",
+            target: ws)
+        findMenu.add(
+            "Find Previous", #selector(WorkspaceController.findPreviousInTerminal(_:)), key: "g",
+            modifiers: [.command, .shift], icon: "chevron.up", target: ws)
+        findMenu.add(
+            "Use Selection for Find", #selector(WorkspaceController.useSelectionForFind(_:)), key: "e",
+            icon: "text.magnifyingglass", target: ws)
+        editMenu.addSubmenu(findMenu, icon: "magnifyingglass")
         let voiceMenu = NSMenu(title: "Voice")
         // Shown for the shortcut only: holding it is handled by VoiceController's
         // key monitor, which takes the key before the menu bar sees it.

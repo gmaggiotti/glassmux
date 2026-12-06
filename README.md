@@ -184,6 +184,11 @@ Plain macOS dictation still works (Edit → Start Dictation).
   split panes. Drag dividers or resize from the keyboard; equalize, zoom and
   swap panes. Unfocused panes are dimmed. New panes open in the focused
   pane's directory.
+- **Find in the scrollback.** ⌘F opens a find bar over the focused
+  terminal: matches highlight as you type, with a "3 of 12" count. Enter
+  and ⇧Enter (or ⌘G / ⇧⌘G) step through them, ⌘E searches for the
+  selection, Esc closes. libghostty does the searching, case-insensitively,
+  over the whole scrollback.
 - **Mac-native.** Cmd-based shortcuts (Ctrl combinations always go to the
   program in the terminal), menus with icons, toolbar, light/dark/system
   appearance, full screen, and dictation into the terminal.
@@ -324,6 +329,8 @@ glassmux's. Every Codex agent runs the same hooks, so you trust them once
 | Zoom pane | ⇧⌘↩ |
 | Close pane or agent / workspace | ⌘W / ⇧⌘W |
 | Full screen | ⌃⌘F |
+| Find in the terminal / next / previous | ⌘F / ⌘G / ⇧⌘G |
+| Find the selected text | ⌘E |
 
 ## Command line
 
@@ -470,6 +477,7 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Roadmap
 
 - [x] Native app with libghostty terminals using your Ghostty config and themes
+- [x] Find in the terminal's scrollback (⌘F, ⌘G / ⇧⌘G, ⌘E)
 - [x] Workspaces sidebar and split panes (drag, keyboard resize, equalize, zoom, swap, dimming)
 - [x] Mac-native shortcuts, menus with icons, toolbar, light/dark/system appearance, full screen, dictation
 - [x] Agent workspaces: one git worktree and branch per agent, resumable

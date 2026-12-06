@@ -113,6 +113,7 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/Terminal/GhosttyRuntime.swift` | The one `TerminalController`: user config, theme, rejected-line fallback. |
 | `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |
 | `App/Terminal/GlassmuxTerminalView.swift` | Subclass of the package's view, with input fixes (dictation). |
+| `App/Terminal/FindBar.swift`, `App/Terminal/WorkspaceController+Find.swift` | Scrollback search: the find bar over a terminal pane and Edit → Find (⌘F, ⌘G, ⇧⌘G, ⌘E). |
 | `Linux/GlassmuxLinux/` | The GTK 4 app (in `Package.swift` only with `GLASSMUX_LINUX_APP=1`): `main.swift`, `MainWindow`, `Appearance`, `Terminal/` (`GhosttyRuntime`, `TerminalPane` with keys and input methods, `Clipboard`). |
 | `Linux/GlassmuxGtkShims/` | C: the terminal widget (presents libghostty's frames), EGL display, libghostty's path. `CLibghostty`, `CGtk4` expose the headers. |
 | `Scripts/build-libghostty.sh`, `patches/ghostty/` | Builds libghostty for Linux from the pinned Ghostty commit plus our patch (ARCHITECTURE.md → libghostty on Linux). |
