@@ -2,7 +2,7 @@
 
 Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/releases).
 
-## Unreleased
+## 0.5.1 (2026-12-06)
 
 - Find in the terminal. ⌘F opens a find bar over the focused pane:
   matches highlight as you type, with a "3 of 12" count. Enter and ⇧Enter
