@@ -4,6 +4,8 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 
 ## Unreleased
 
+## 0.5.0 (2026-12-06)
+
 - Run Codex and Gemini CLI agents, not just Claude Code. The New Agent sheet
   (⇧⌘A) offers Claude Code, Codex, Gemini and a custom command. Their hooks
   report live status like Claude Code's (working, needs you, finished), and
