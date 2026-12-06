@@ -490,6 +490,7 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [ ] Maybe: a higher-accuracy speech engine (WhisperKit), if Apple's recognizer isn't good enough
 - [x] `glassmux ls`, `glassmux focus` and `glassmux send`
 - [ ] Later: remote agents over SSH, starting with live status (sidebar and notifications) from a forwarded socket that only accepts status reports
+- [ ] Later: conflict radar: warn as soon as two agents edit the same code ("socket-api and ui are both editing `Router.swift`, lines 40–80"), in the sidebar before anyone merges, with one click to tell both agents or pause one
 - [ ] Later: the rest of the CLI and socket API (`new`, `capture`, `kill`)
 - [ ] Later: an Android remote-control app: see your agents' status, get notified when one needs you, and reply from your phone
 
