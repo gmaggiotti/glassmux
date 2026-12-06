@@ -72,6 +72,9 @@ public struct AgentTrace: Equatable, Sendable {
     public var toolCalls: Int { turns.reduce(0) { $0 + $1.tools.count } }
     public var failedTools: Int { turns.reduce(0) { $0 + $1.failedTools } }
     public var isEmpty: Bool { turns.isEmpty && byModel.isEmpty }
+    /// No model it used has a price (Codex's, until the user adds them to
+    /// pricing.json): "$0" would be wrong, so show tokens instead.
+    public var costIsUnknown: Bool { cost == 0 && !unpricedModels.isEmpty }
 
     /// Combine per-file results: main conversations in time order, each
     /// subagent's activity folded into the turn that was running when it

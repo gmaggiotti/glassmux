@@ -2,7 +2,7 @@ import Foundation
 import GlassmuxCore
 import Observation
 
-/// Keeps each Claude Code agent's trace up to date. Reading happens on a
+/// Keeps each Claude Code and Codex agent's trace up to date. Reading happens on a
 /// background queue, one incremental `TraceReader` per agent, so a big
 /// transcript never blocks the UI. Refreshes are cheap (only new bytes are
 /// read) and coalesced: a refresh asked for while one runs runs once after.
@@ -17,8 +17,10 @@ final class TraceStore {
     @ObservationIgnored private var readers: [String: TraceReader] = [:]
     @ObservationIgnored private var running: Set<String> = []
     @ObservationIgnored private var pending: [String: PaneAgent] = [:]
-    /// Transcript folders Claude Code told us about in hook payloads.
+    /// Transcripts agents told us about in hook payloads: Claude Code's
+    /// folder, and every Codex file (one per session).
     @ObservationIgnored private var reportedDirs: [String: URL] = [:]
+    @ObservationIgnored private var reportedFiles: [String: [URL]] = [:]
     @ObservationIgnored private let queue = DispatchQueue(label: "dev.glassmux.traces", qos: .utility)
 
     init(pricing: Pricing) {
@@ -28,7 +30,9 @@ final class TraceStore {
     /// Hooks carry the transcript's exact path; prefer it over the folder
     /// name we derive, in case Claude Code's naming ever changes.
     func noteTranscript(_ path: String, forAgent name: String) {
-        reportedDirs[name] = URL(fileURLWithPath: path).deletingLastPathComponent()
+        let file = URL(fileURLWithPath: path)
+        reportedDirs[name] = file.deletingLastPathComponent()
+        if !(reportedFiles[name] ?? []).contains(file) { reportedFiles[name, default: []].append(file) }
     }
 
     func refresh(_ agent: PaneAgent) {
@@ -52,6 +56,7 @@ final class TraceStore {
         readers[name] = nil
         traces[name] = nil
         reportedDirs[name] = nil
+        reportedFiles[name] = nil
         pending[name] = nil
     }
 
@@ -66,8 +71,17 @@ final class TraceStore {
 
     /// An agent with its own worktree owns every session run there. One
     /// that shares a directory only owns the conversation it started.
+    /// A Codex agent owns the sessions it ran: the ones its hooks named, and
+    /// the one it resumes after a restart.
     private func scope(for agent: PaneAgent) -> TraceReader.Scope? {
-        guard AgentWorkspace.isClaude(agent.launch.agent) else { return nil }
+        switch AgentKind(command: agent.launch.agent) {
+        case .claude: break
+        case .codex:
+            return .codex(
+                sessionsDir: CodexTranscripts.sessionsDir(), ids: agent.sessionID.map { [$0] } ?? [],
+                files: reportedFiles[agent.name] ?? [])
+        case .gemini, nil: return nil
+        }
         let workdir = agent.launch.workdir
         let dir = reportedDirs[agent.name] ?? ClaudeTranscripts.projectDir(for: workdir.dir)
         if workdir.repo != nil { return .allSessions(dir) }

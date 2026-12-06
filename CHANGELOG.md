@@ -9,6 +9,10 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
   report live status like Claude Code's (working, needs you, finished), and
   restarts and restore resume each agent's own conversation. Codex asks you
   to trust glassmux's hooks once in `/hooks`.
+- Traces for Codex agents: prompts, tool calls, replies and tokens in the
+  trace inspector (⌥⌘I), from Codex's own transcripts. Codex models have no
+  built-in price, so the sidebar shows tokens until you add the model to
+  `~/.glassmux/pricing.json`.
 
 ## 0.4.0 (2026-12-05)
 

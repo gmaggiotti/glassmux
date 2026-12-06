@@ -37,7 +37,7 @@ struct TraceInspectorView: View {
                     Label(name, systemImage: "sparkles")
                 } description: {
                     Text(
-                        "Traces come from Claude Code's transcripts. “\(command)” doesn't write any glassmux can read yet."
+                        "Traces come from Claude Code's and Codex's transcripts. “\(command)” doesn't write any glassmux can read yet."
                     )
                 }
             case let .agent(name, nil):
@@ -100,7 +100,9 @@ private struct TraceDetail: View {
     private var totals: some View {
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
             GridRow {
-                Stat(title: "Cost", value: TraceFormat.cost(trace.cost), symbol: "dollarsign.circle")
+                Stat(
+                    title: "Cost", value: trace.costIsUnknown ? "—" : TraceFormat.cost(trace.cost),
+                    symbol: "dollarsign.circle")
                 Stat(title: "Tokens", value: TraceFormat.tokens(trace.usage.total), symbol: "number")
             }
             GridRow {

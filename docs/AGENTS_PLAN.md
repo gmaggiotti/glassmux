@@ -58,7 +58,7 @@ as now, reporting with `glassmux report` if it wants to.
   folder", which is the agent's own: every agent has its own worktree.
 - **Restore resumes Codex and Gemini automatically**, like Claude Code:
   resuming only reopens the conversation, nothing runs until you type.
-- **Traces stay Claude Code only** for now (see Later).
+- **Traces: Claude Code and Codex** (A5). Gemini's waits (see Later).
 
 ## Milestones
 
@@ -102,10 +102,17 @@ as now, reporting with `glassmux report` if it wants to.
 - README (features, How agent status works, roadmap), ARCHITECTURE
   (hooks per agent, conversations), AGENTS.md code map.
 
+### A5: Codex traces
+
+- `CodexTraceBuilder` reads Codex's rollout JSONL into the same turns, tool
+  calls and usage as Claude Code's; `TraceReader` gets a `.codex` scope (the
+  files hooks named, plus the tracked session id's file).
+- No built-in OpenAI prices: tokens count, cost is unknown until the model
+  is in `pricing.json`, and the UI shows tokens instead of "$0".
+
 ## Later
 
-- Traces for Codex and Gemini (both pass `transcript_path`; the formats
-  differ from Claude Code's).
+- Traces for Gemini (it passes `transcript_path`; the format differs).
 - The `glassmux-browser` skill for Codex and Gemini.
 - Status for agents without hooks from their terminal notifications
   (OSC 9 / 777), which many agents send when they need you.

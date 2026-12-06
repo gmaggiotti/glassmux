@@ -91,7 +91,7 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | --- | --- |
 | `project.yml` | XcodeGen spec for the app. Edit this, never the generated `.xcodeproj`. |
 | `Package.swift` | SwiftPM: `GlassmuxCore` (+ the CLI from M4). |
-| `Sources/GlassmuxCore/` | Everything that doesn't need AppKit: split tree and workspace/focus rules, paths, git worktrees, agent kinds and their hooks (Claude Code, Codex, Gemini CLI), agent workspaces, browser pane kinds and addresses, Ghostty config parsing, transcript traces and pricing. |
+| `Sources/GlassmuxCore/` | Everything that doesn't need AppKit: split tree and workspace/focus rules, paths, git worktrees, agent kinds and their hooks (Claude Code, Codex, Gemini CLI), agent workspaces, browser pane kinds and addresses, Ghostty config parsing, transcript traces (Claude Code, Codex) and pricing. |
 | `App/AppDelegate.swift`, `App/MainMenu.swift` | App lifecycle and menu bar. |
 | `App/AppearanceController.swift` | Light/dark/system appearance, persisted. |
 | `App/MainWindowController.swift` | The window: native sidebar split, toolbar. |
@@ -106,7 +106,7 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/Browser/PageScripts.swift` | JavaScript run in pages: snapshot with refs, click/fill/type/press/scroll, console capture. |
 | `App/Browser/WorkspaceController+Browser.swift` | Answers `glassmux browser` requests. |
 | `App/Voice/VoiceController.swift`, `App/Voice/VoicePanel.swift`, `App/Voice/AppleSpeechEngine.swift` | Push-to-talk (hold ⌥Space): key monitor, the confirm panel, on-device recognition; sends through `glassmux send`'s path. |
-| `App/Traces/TraceStore.swift` | One incremental `TraceReader` per Claude Code agent, refreshed on hooks and the 15 s timer, off the main thread. |
+| `App/Traces/TraceStore.swift` | One incremental `TraceReader` per Claude Code or Codex agent, refreshed on hooks and the 15 s timer, off the main thread. |
 | `App/Traces/TraceInspectorView.swift` | The trace inspector (⌥⌘I): totals, token breakdown, per-turn timeline. |
 | `Scripts/make-icon.swift` | Draws the placeholder app icon. |
 | `Sources/glassmux/main.swift` | The CLI (`report`, `hook`, `ls`, `focus`, `browser`, `ping`). |

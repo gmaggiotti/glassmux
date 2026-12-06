@@ -26,6 +26,10 @@ public enum AgentKind: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// Whether glassmux reads this agent's transcripts for the trace
+    /// inspector and cost.
+    public var hasTraces: Bool { self != .gemini }
+
     /// Whether glassmux picks a new conversation's id up front. Only Claude
     /// Code takes one (`--session-id`); the others report theirs in every
     /// hook event, which is soon enough to resume it.

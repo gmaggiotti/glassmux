@@ -159,15 +159,18 @@ Plain macOS dictation still works (Edit → Start Dictation).
   (command or file, duration, failures, subagent work), the reply, and tokens
   and cost per turn. Totals split tokens into input, output, cache writes and
   cache reads, per model. The sidebar shows each agent's running cost. It all
-  comes from the transcripts Claude Code already writes, read incrementally,
-  so there's no proxy and no API key. Cost is an estimate at Anthropic list
-  prices (Claude Code's own total is used when it records a higher one);
-  subscription plans aren't billed per token.
+  comes from the transcripts Claude Code and Codex already write, read
+  incrementally, so there's no proxy and no API key. Cost is an estimate at
+  Anthropic list prices (Claude Code's own total is used when it records a
+  higher one); subscription plans aren't billed per token. Codex models have
+  no built-in price, so a Codex agent shows its tokens until you add its
+  model to `pricing.json`. Gemini CLI agents have no trace yet.
 - **Per-agent cost in the sidebar.** Each agent row shows its running cost
   (hover for tokens), and each workspace its total, so a runaway agent is
   easy to spot.
 - **Your prices.** Built-in list prices for current Claude models; add or
-  override any model in `~/.glassmux/pricing.json`.
+  override any model (a Codex model such as `gpt-6-luna` too) in
+  `~/.glassmux/pricing.json`.
 
 ### Terminal
 
@@ -470,7 +473,8 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Agent workspaces: one git worktree and branch per agent, resumable
 - [x] Live agent status from Claude Code hooks, with SQLite event history
 - [x] Codex and Gemini CLI: live status from their hooks, and resume. Plan: [docs/AGENTS_PLAN.md](docs/AGENTS_PLAN.md).
-- [ ] Later: traces for Codex and Gemini CLI
+- [x] Traces for Codex: prompts, tool calls and tokens (cost once its models have a price)
+- [ ] Later: traces for Gemini CLI
 - [x] Attention routing: pulsing ring, sidebar and Dock badges, macOS notifications, jump to the waiting agent
 - [x] Several agents side by side in one workspace, with per-pane headers
 - [x] Safe close: never discards uncommitted work or deletes a branch without asking

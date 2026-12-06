@@ -213,14 +213,17 @@ final class WorkspaceController: NSViewController {
         panes[ws.focused]?.workingDirectory ?? ws.panes.lazy.compactMap { self.panes[$0]?.workingDirectory }.first
     }
 
-    /// Estimated cost for an agent's sidebar row (tokens go in the tooltip).
+    /// Estimated cost for an agent's sidebar row (tokens go in the tooltip),
+    /// or its tokens when none of its models has a price.
     private func usageText(_ agent: String) -> (cost: String, tokens: String)? {
         guard let trace = traces.traces[agent], !trace.usage.isZero else { return nil }
-        return (TraceFormat.cost(trace.cost), TraceFormat.tokens(trace.usage.total))
+        let tokens = TraceFormat.tokens(trace.usage.total)
+        return (trace.costIsUnknown ? "\(tokens) tok" : TraceFormat.cost(trace.cost), tokens)
     }
 
     private func workspaceCost(_ ws: Workspace) -> String? {
-        let known = ws.agents.values.compactMap { traces.traces[$0.name] }.filter { !$0.usage.isZero }
+        let known = ws.agents.values.compactMap { traces.traces[$0.name] }
+            .filter { !$0.usage.isZero && !$0.costIsUnknown }
         return known.isEmpty ? nil : TraceFormat.cost(known.reduce(0) { $0 + $1.cost })
     }
 
@@ -230,7 +233,7 @@ final class WorkspaceController: NSViewController {
         if let ws = list.selected,
             let agent = ws.agents[ws.focused] ?? ws.agentPanes.first.flatMap({ ws.agents[$0] })
         {
-            if AgentWorkspace.isClaude(agent.launch.agent) {
+            if AgentKind(command: agent.launch.agent)?.hasTraces == true {
                 content = .agent(name: agent.name, trace: traces.traces[agent.name])
             } else {
                 content = .notClaude(name: agent.name, command: agent.launch.agent)

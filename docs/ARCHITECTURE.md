@@ -50,7 +50,8 @@ commit `4f7ff88`. This document describes the Swift code as it lands.
 | `RelativeAge.swift` | "now", "42s", "5m"… for the sidebar. | — |
 | `Pricing.swift` | `TokenUsage` (input, output, 5m/1h cache writes, cache reads), the built-in list-price table, `~/.glassmux/pricing.json` overrides, cost per response. | — |
 | `Trace.swift` | `TraceBuilder` (one transcript → turns, tool calls, usage), `AgentTrace.merge` (sessions + subagents), `TraceFormat`. | — |
-| `TraceReader.swift` | Where Claude Code keeps transcripts, and incremental reading of an agent's files. | — |
+| `TraceReader.swift` | Where Claude Code keeps transcripts, and incremental reading of an agent's files (either format). | — |
+| `CodexTrace.swift` | Where Codex keeps transcripts, `CodexTraceBuilder` (one rollout → turns, tool calls, usage), `AgentTrace.merge(codex:)`. | — |
 | `AgentWorkspace.swift` | Name validation, `prepare` (worktree + hooks + exclude), the agent's command line, safe `cleanup` (refuse when dirty unless forced; keep the branch unless asked). `CloseAgentText.swift` words the close dialog. | `workspace.rs` |
 
 Differences from the Rust code, all deliberate:
@@ -266,7 +267,7 @@ glassmux report ─────────────────────�
 ## Traces
 
 The trace inspector (⌥⌘I) and the sidebar's cost come from the transcripts
-Claude Code already writes. There's no proxy, no telemetry endpoint and no
+Claude Code and Codex already write (Codex: see the end of this section). There's no proxy, no telemetry endpoint and no
 API key, and nothing leaves the machine.
 
 - **Where.** `~/.claude/projects/<dir>/<session-id>.jsonl` (or under
@@ -300,8 +301,28 @@ API key, and nothing leaves the machine.
   hook event for the agent, every 15 seconds, at launch and when the
   inspector opens; concurrent requests coalesce. A 44 MB session with
   subagents takes about 0.4 s to read the first time.
-- **Other agents.** Codex and others write transcripts in other formats.
-  A reader per format would plug in at `TraceStore.scope(for:)`.
+- **Codex, as observed in Codex 0.174.** One file per session,
+  `<CODEX_HOME or ~/.codex>/sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl`,
+  each line `{type, timestamp, payload}`. A turn runs from `event_msg`
+  `task_started` to `task_complete` or `turn_aborted` (`turn_id`). Finished
+  items arrive as `event_msg` `item_completed`: `UserMessage` is the prompt
+  (AGENTS.md and other context are user-role `response_item`s, ignored),
+  `AgentMessage` the reply, `Reasoning` is skipped, and everything else
+  (`CommandExecution`, `Extension` web searches, file changes, MCP calls)
+  is a tool call with `started_at_ms`/`completed_at_ms`, failed on
+  `exit_code` ≠ 0 or `status` failed. Usage is one `token_usage_record` per
+  response (`response_id`, `model`); `input_tokens` includes
+  `cached_input_tokens`, so the uncached part is the difference.
+  `token_count` events repeat running totals and are ignored. Checked
+  against real sessions: the records add up to Codex's own total.
+- **Which Codex files are an agent's.** Codex files sessions by date, not
+  folder, so an agent owns the files its hooks named (`transcript_path`)
+  and the file of its tracked session id, found once by name. After a
+  restart, sessions before the resumed one aren't counted.
+- **Codex cost.** The built-in table only has Anthropic prices, and
+  glassmux doesn't guess OpenAI's: Codex tokens count but cost shows as
+  unknown (tokens in the sidebar, "—" in the inspector) until the model is
+  added to `pricing.json`. Gemini CLI still has no reader.
 
 ## Browser panes (M7)
 
