@@ -93,6 +93,23 @@ public final class SocketServer: @unchecked Sendable {
 
 /// One-shot client: send a request, wait for its response.
 public enum SocketClient {
+    /// Why `connect` failed, said so the reader (often an agent) does the
+    /// right thing. A sandbox that blocks the socket (Codex's, by default)
+    /// fails with EPERM: saying "isn't running" there sent agents looking
+    /// for a problem that wasn't there.
+    static func connectError(_ code: Int32, path: URL) -> GlassmuxError {
+        switch code {
+        case ENOENT, ECONNREFUSED:
+            return GlassmuxError("glassmux isn't running (nothing listening on \(path.path)); start the app first")
+        case EPERM, EACCES:
+            return GlassmuxError(
+                "can't reach glassmux at \(path.path): permission denied. If this runs inside an agent's "
+                    + "sandbox, run it outside the sandbox or allow the sandbox to use this socket")
+        default:
+            return GlassmuxError("can't reach glassmux at \(path.path): \(String(cString: strerror(code)))")
+        }
+    }
+
     public static func send(_ request: Request, to path: URL, timeout: TimeInterval = 5) throws -> Response {
         let fd = socket(AF_UNIX, streamSocketType, 0)
         guard fd >= 0 else { throw GlassmuxError("could not create a socket: \(errnoString())") }
@@ -105,9 +122,7 @@ public enum SocketClient {
                 connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
-        guard connected == 0 else {
-            throw GlassmuxError("glassmux isn't running (nothing listening on \(path.path)); start the app first")
-        }
+        guard connected == 0 else { throw connectError(errno, path: path) }
         guard writeAll(fd, try LineCodec.encode(request)) else {
             throw GlassmuxError("could not send to glassmux: \(errnoString())")
         }

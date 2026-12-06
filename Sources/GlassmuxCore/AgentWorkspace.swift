@@ -50,7 +50,7 @@ public enum AgentWorkspace {
 
     /// Create the worktree (when asked and `from` is inside a repo) and wire
     /// up status hooks for the agents that have them (`AgentKind`), and the
-    /// browser skill for Claude Code.
+    /// browser skill for Claude Code and Codex.
     ///
     /// - Parameter cli: path of the `glassmux` CLI the hooks should call.
     public static func prepare(
@@ -101,8 +101,10 @@ public enum AgentWorkspace {
                 if inRepo { try Git.exclude(prepared.dir, pattern: Hooks.geminiSettingsPath) }
             }
         case .codex:
-            // Its hooks ride on the command line (`agentCommand`).
-            break
+            // Its hooks ride on the command line (`agentCommand`); only the
+            // skill is a file.
+            try BrowserSkill.install(in: prepared.dir, cli: cli, at: BrowserSkill.codexDirectory)
+            if inRepo { try Git.exclude(prepared.dir, pattern: BrowserSkill.codexDirectory + "/") }
         case nil:
             break
         }

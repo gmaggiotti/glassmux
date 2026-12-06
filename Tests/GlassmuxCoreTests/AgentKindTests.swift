@@ -91,6 +91,21 @@ struct AgentKindTests {
         #expect(latest.hasPrefix("gemini --resume latest; "))
     }
 
+    @Test func prepareGivesCodexTheBrowserSkillAndExcludesIt() throws {
+        let tmp = try TempDir()
+        let repo = try makeRepo(in: tmp)
+        let p = try AgentWorkspace.prepare(
+            name: "c1", agent: "codex", from: repo, worktree: true, paths: tmp.paths, cli: "/A/glassmux-cli")
+        let skill = try String(contentsOf: p.dir.appendingPathComponent(BrowserSkill.codexPath), encoding: .utf8)
+        #expect(skill.hasPrefix("---\nname: glassmux-browser\n"))
+        #expect(skill.contains("/A/glassmux-cli browser"))
+        #expect(skill.contains("permission denied"), "tells a sandboxed agent what a blocked socket looks like")
+        #expect(Git.dirtySummary(p.dir) == nil, "excluded, so the worktree starts clean")
+        // Codex's hooks are on its command line, and it reads no Claude files.
+        #expect(!FileManager.default.fileExists(atPath: p.dir.appendingPathComponent(Hooks.settingsPath).path))
+        #expect(!FileManager.default.fileExists(atPath: p.dir.appendingPathComponent(BrowserSkill.path).path))
+    }
+
     @Test func prepareWiresGeminiHooksAndExcludesThem() throws {
         let tmp = try TempDir()
         let repo = try makeRepo(in: tmp)

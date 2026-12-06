@@ -37,7 +37,7 @@ commit `4f7ff88`. This document describes the Swift code as it lands.
 | `SocketProtocol.swift` | Versioned newline-delimited JSON: `Request`/`Command`, `Response`, `JSONValue`, `LineCodec`. | `protocol.rs` (new format) |
 | `WorkspaceSummary.swift` | What `ls` returns (`WorkspaceSummary`/`PaneSummary`/`AgentSummary`) and its text table. | (new) |
 | `BrowserProtocol.swift` | `glassmux browser` requests and results, error codes, and the CLI's argument parser and output (`BrowserCommandLine`). | (new, M7) |
-| `BrowserSkill.swift` | The `glassmux-browser` Claude Code skill installed into agent directories. | (new, M7) |
+| `BrowserSkill.swift` | The `glassmux-browser` skill installed into Claude Code and Codex agent directories. | (new, M7) |
 | `Send.swift` | `glassmux send`: `SendRequest`, its CLI parser, and `WorkspaceList.resolveSend` (which terminal, or why not: blocked, exited, browser, ambiguous). | (new, V1) |
 | `Voice.swift` | The `SpeechEngine` protocol and `StubSpeechEngine`; `VoiceDraft`, the push-to-talk panel's state (what Enter sends, when auto-send fires); `agentNames`/`focusedAgentName`. | (new, V2) |
 | `VoiceAddress.swift` | Spoken addressing: "socket api, run the tests" → `socket-api` + "run the tests" (loose name keys, spelled numbers; a pause after the opening words counts as a comma); the recognizer's vocabulary. | (new, V3) |
@@ -383,7 +383,14 @@ API key, and nothing leaves the machine.
   `--snapshot-after` wait 150 ms, plus the load if one started.
 - **Skill:** `BrowserSkill` writes `.claude/skills/glassmux-browser/SKILL.md`
   (with the CLI's absolute path) into each Claude Code agent's directory
-  next to the hooks, git-excluded the same way.
+  next to the hooks, git-excluded the same way. Codex agents get the same
+  file at `.agents/skills/glassmux-browser/SKILL.md`, where Codex looks for
+  a project's skills.
+- **Sandboxed agents:** Codex runs commands in a sandbox that, by default,
+  blocks connecting to the socket (`connect` fails with EPERM). The CLI
+  reports that as "permission denied … sandbox", not "isn't running", and
+  the skill tells the agent to ask to run the command outside its sandbox.
+  Hooks are unaffected: Codex runs them outside the sandbox.
 - **Known limits:** no Chrome DevTools Protocol in WKWebView, so no Playwright
   or Puppeteer, network mocking, tracing, raw input, uploads or downloads
   (`not_supported`). Clicks and keys are synthetic DOM events (`isTrusted`

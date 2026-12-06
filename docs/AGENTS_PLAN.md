@@ -110,9 +110,17 @@ as now, reporting with `glassmux report` if it wants to.
 - No built-in OpenAI prices: tokens count, cost is unknown until the model
   is in `pricing.json`, and the UI shows tokens instead of "$0".
 
+### A6: The browser skill for Codex
+
+- `BrowserSkill` also goes to `<worktree>/.agents/skills/glassmux-browser/`
+  for Codex agents, git-excluded.
+- Codex's sandbox blocks the socket by default. glassmux doesn't loosen it:
+  the CLI says "permission denied … sandbox" instead of "isn't running", and
+  the skill tells the agent to ask to run the command outside the sandbox.
+
 ## Later
 
 - Traces for Gemini (it passes `transcript_path`; the format differs).
-- The `glassmux-browser` skill for Codex and Gemini.
+- The `glassmux-browser` skill for Gemini.
 - Status for agents without hooks from their terminal notifications
   (OSC 9 / 777), which many agents send when they need you.

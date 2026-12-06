@@ -88,7 +88,22 @@ struct SocketTests {
     }
 
     @Test func clientExplainsWhenAppIsNotRunning() {
-        #expect(throws: GlassmuxError.self) { try SocketClient.send(Request(.ping), to: shortPath()) }
+        let error = #expect(throws: GlassmuxError.self) { try SocketClient.send(Request(.ping), to: shortPath()) }
+        #expect(error?.message.contains("isn't running") == true)
+    }
+
+    @Test func aBlockedSocketIsNotCalledNotRunning() {
+        let path = URL(fileURLWithPath: "/tmp/g.sock")
+        // What a sandbox that blocks the socket returns (Codex's, by default).
+        for code in [EPERM, EACCES] {
+            let message = SocketClient.connectError(code, path: path).message
+            #expect(message.hasPrefix("can't reach glassmux at /tmp/g.sock: permission denied"))
+            #expect(message.contains("sandbox"))
+            #expect(!message.contains("isn't running"))
+        }
+        #expect(SocketClient.connectError(ECONNREFUSED, path: path).message.contains("isn't running"))
+        #expect(
+            SocketClient.connectError(ETIMEDOUT, path: path).message.hasPrefix("can't reach glassmux at /tmp/g.sock: "))
     }
 }
 

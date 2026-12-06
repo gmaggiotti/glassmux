@@ -13,6 +13,11 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
   trace inspector (⌥⌘I), from Codex's own transcripts. Codex models have no
   built-in price, so the sidebar shows tokens until you add the model to
   `~/.glassmux/pricing.json`.
+- Codex agents get the `glassmux-browser` skill and can drive a browser pane.
+  Codex's sandbox blocks the command from reaching glassmux by default, so
+  Codex asks you to approve each browser command.
+- Fixed: a command that can't reach glassmux because a sandbox blocks it now
+  says "permission denied" instead of "glassmux isn't running".
 
 ## 0.4.0 (2026-12-05)
 

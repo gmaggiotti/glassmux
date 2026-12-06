@@ -89,8 +89,10 @@ Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
   browser pane next to your terminals. Close it with its × button or ⌘W. Agents open their dev server in it, read the page, fill in forms
   and click through flows with `glassmux browser`, while you watch and keep
   typing elsewhere. Each pane uses a private, throwaway session, so agents
-  never see your Safari logins. Claude Code agents get a `glassmux-browser`
-  skill that teaches them how.
+  never see your Safari logins. Claude Code and Codex agents get a
+  `glassmux-browser` skill that teaches them how. Codex's default sandbox
+  blocks the command from reaching glassmux, so Codex asks you to approve
+  each browser command outside its sandbox.
 - **Safe by default.** Closing an agent never discards uncommitted work or
   deletes its branch unless you choose to. glassmux shows what would be lost
   ("3 files changed") and offers to keep the worktree.
