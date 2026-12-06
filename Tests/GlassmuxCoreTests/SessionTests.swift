@@ -121,9 +121,24 @@ struct ConversationResumeTests {
         #expect(latest.hasPrefix("claude --continue;"))
     }
 
-    @Test func otherAgentsIgnoreConversations() {
-        let c = AgentWorkspace.agentCommand(agent: "codex", prompt: "p", cli: "g", conversation: .resume(id: id))
-        #expect(c.hasPrefix("codex p;"))
+    @Test func unknownAgentsIgnoreConversations() {
+        let c = AgentWorkspace.agentCommand(agent: "aider", prompt: "p", cli: "g", conversation: .resume(id: id))
+        #expect(c.hasPrefix("aider p;"))
+        let launch = AgentLaunch(agent: "aider", prompt: nil, workdir: .init(dir: URL(fileURLWithPath: "/w")))
+        var list = WorkspaceList()
+        list.add(name: "a", agent: launch, sessionID: id)
+        #expect(list.agent(named: "a")?.agent.resumeConversation == nil, "restarts instead")
+    }
+
+    @Test func codexAndGeminiResumeTheConversationTheirHooksReported() {
+        for agent in ["codex", "gemini --model pro"] {
+            var list = WorkspaceList()
+            let launch = AgentLaunch(agent: agent, prompt: nil, workdir: .init(dir: URL(fileURLWithPath: "/w")))
+            list.add(name: "a", agent: launch)
+            #expect(list.agent(named: "a")?.agent.resumeConversation == .continueLatest, "\(agent)")
+            list.setSessionID(id, forAgent: "a")
+            #expect(list.agent(named: "a")?.agent.resumeConversation == .resume(id: id), "\(agent)")
+        }
     }
 
     @Test func hooksReportTheSessionIDAndItIsTracked() {

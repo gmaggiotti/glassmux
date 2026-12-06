@@ -19,7 +19,7 @@ struct AgentRequest: Sendable {
     }
 
     var name: String
-    /// "claude", "codex", or the custom command line.
+    /// "claude", "codex", "gemini", or the custom command line.
     var agent: String
     var prompt: String?
     var directory: URL
@@ -33,6 +33,7 @@ final class NewAgentModel {
     enum Kind: String, CaseIterable, Identifiable {
         case claude = "Claude Code"
         case codex = "Codex"
+        case gemini = "Gemini"
         case custom = "Custom"
         var id: String { rawValue }
     }
@@ -76,6 +77,7 @@ final class NewAgentModel {
         switch kind {
         case .claude: "claude"
         case .codex: "codex"
+        case .gemini: "gemini"
         case .custom: customCommand.trimmingCharacters(in: .whitespaces)
         }
     }

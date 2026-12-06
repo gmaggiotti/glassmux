@@ -1,7 +1,7 @@
 # glassmux
 
 **Run a team of coding agents from one native macOS terminal.** Claude Code,
-Codex or any agent, side by side, each on its own git branch and worktree.
+Codex, Gemini CLI or any agent, side by side, each on its own git branch and worktree.
 glassmux shows what every agent is doing, **traces every prompt, tool call
 and token it spends, with a live cost estimate**, gives agents **a browser
 they can drive** while you watch, lets you **talk to any agent by name**,
@@ -23,12 +23,13 @@ and taps you on the shoulder the moment one needs you.
   tests and commit": it goes to that agent, even while you're looking at
   another one. No name, and it goes to the focused pane. Speech recognition
   runs on your Mac; no audio leaves it.
-- **Live status from Claude Code hooks.** Per-agent state (working, blocked,
-  idle) with the current tool call, plus a pane ring, Dock badge and macOS
-  notification on permission prompts.
+- **Live status from agent hooks.** Claude Code, Codex and Gemini CLI
+  report per-agent state (working, blocked, idle) with the current tool
+  call, plus a pane ring, Dock badge and macOS notification on permission
+  prompts.
 - **Session restore.** Workspaces, split layouts and working directories
-  persist across restarts, and Claude Code agents reattach to their
-  conversation via `claude --resume`.
+  persist across restarts, and Claude Code, Codex and Gemini agents reattach
+  to their conversation.
 - **Non-destructive by default.** Closing an agent never discards uncommitted
   changes or deletes its branch without an explicit choice.
 - **Native and fast.** Swift/AppKit with GPU rendering via
@@ -63,7 +64,7 @@ Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
 
 - **Agents side by side.** Start an agent (⇧⌘A) in a new workspace or in a
   split of the current one, so several agents work in view at once: `claude`,
-  `codex` or any command line, with an optional prompt. Agents run in your
+  `codex`, `gemini` or any command line, with an optional prompt. Agents run in your
   login shell, so they see the same `PATH` as your terminal.
 - **Pane headers.** Every agent pane shows its name, status, current action
   and branch, with quick actions: reveal the worktree in Finder, copy the
@@ -72,7 +73,7 @@ Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
   `~/.glassmux/worktrees/<repo>/<name>` on branch `glassmux/<name>`.
   Parallel agents never touch each other's files or your own checkout.
   Starting an agent with an existing name resumes its branch and worktree.
-- **Live status.** Claude Code hooks report every step: *starting*,
+- **Live status.** Claude Code, Codex and Gemini CLI hooks report every step: *starting*,
   *working*, *blocked* (on a permission prompt or a question: the `waiting`
   status in the CLI and socket), *done* (finished a turn you haven't looked
   at yet), *idle* or *exited*. The sidebar shows the status, the last action
@@ -96,9 +97,9 @@ Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
 - **Scriptable.** A `glassmux` CLI and a Unix-socket JSON protocol let
   agents and scripts report status and drive the app.
 - **Picks up where you left off.** Quit and relaunch: workspaces, split
-  layouts, working folders and agents come back. **Claude Code agents resume
-  their exact conversation** (`claude --resume`), waiting for you, with
-  nothing re-run. Other agents reopen as shells in their worktrees with a
+  layouts, working folders and agents come back. **Claude Code, Codex and
+  Gemini agents resume their exact conversation** (`claude --resume`,
+  `codex resume`, `gemini --resume`), waiting for you, with nothing re-run. Other agents reopen as shells in their worktrees with a
   one-click *Restart Agent*.
 - **History.** Every agent event goes to a local SQLite log
   (`~/.glassmux/state.db`).
@@ -289,6 +290,11 @@ make run         # builds and opens the Linux app
 
 Claude Code asks once whether to trust each new folder, and points out the
 hooks glassmux installed. Answer *Yes* to let the agent run and report status.
+Codex and Gemini CLI may likewise ask you to review glassmux's hooks
+before they run them. Codex skips hooks it hasn't been told to trust and
+shows no status until you do: type `/hooks` in the agent and trust
+glassmux's. Every Codex agent runs the same hooks, so you trust them once
+(again only if the app moves).
 
 ## Keyboard shortcuts
 
@@ -331,7 +337,7 @@ Hooks don't need this: they call the bundled CLI by absolute path. Every termina
 ```bash
 glassmux report working "running the test suite"   # set this workspace's status
 glassmux report waiting "need a decision on the API shape"
-glassmux hook --workspace fix-login < event.json   # Claude Code hook (silent, never fails)
+glassmux hook --workspace fix-login < event.json   # agent hook (silent, never fails)
 glassmux ls                                        # workspaces, agents, statuses
 glassmux ls --json                                 # the same, for scripts (panes, cwd, branch)
 glassmux focus fix-login                           # show a workspace or agent
@@ -342,7 +348,7 @@ glassmux send --pane 7 "ls"                        # a pane id from glassmux ls
 glassmux ping                                      # is the app running?
 ```
 
-Any agent or script can report status this way, not just Claude Code.
+Any agent or script can report status this way, not just the ones with hooks.
 `send` types the text as a paste (multi-line text stays intact, a newline
 in it isn't Enter), then presses Enter. It never moves focus, and it
 refuses while the agent is blocked on a permission prompt or has exited
@@ -390,25 +396,31 @@ what they don't know.
 ## How agent status works
 
 ```
-claude ──hook event (JSON on stdin)──▶ glassmux-cli hook ──socket──▶ Glassmux.app
-                                                                  ├─ sidebar status + age
-                                                                  ├─ attention ring, badges
-                                                                  ├─ macOS notification
-                                                                  └─ SQLite event log
+agent ──hook event (JSON on stdin)──▶ glassmux-cli hook ──socket──▶ Glassmux.app
+                                                                 ├─ sidebar status + age
+                                                                 ├─ attention ring, badges
+                                                                 ├─ macOS notification
+                                                                 └─ SQLite event log
 ```
 
-On agent start, glassmux merges its hooks into
-`<worktree>/.claude/settings.local.json` without touching hooks you already
-have, and adds that file to the repository's `info/exclude` so it never
-shows up as a change.
+On agent start, glassmux wires its hooks into the agent without touching
+hooks you already have:
 
-| Claude Code event | Status |
+| Agent | Where the hooks go |
 | --- | --- |
-| `SessionStart`, `Stop` | idle |
-| `UserPromptSubmit`, `PreToolUse` | working |
-| `Notification` (permission prompt, question) | waiting (shown as *blocked*) |
+| Claude Code | merged into `<worktree>/.claude/settings.local.json`, git-excluded so it never shows up as a change |
+| Codex | passed on its command line (`-c hooks.…`), so no file is written |
+| Gemini CLI | merged into `<worktree>/.gemini/settings.json`, git-excluded; if your repository tracks that file, glassmux leaves it alone and the agent runs without live status |
+
+| Event (Claude Code · Codex · Gemini CLI) | Status |
+| --- | --- |
+| `SessionStart`; `Stop` · `Interrupt` · `AfterAgent` | idle |
+| `UserPromptSubmit` · `BeforeAgent`, `PreToolUse` · `BeforeTool` | working |
+| `Notification` (permission prompt, question) · `PermissionRequest` · `Notification` (`ToolPermission`) | waiting (shown as *blocked*) |
 | `Notification` reminder that a finished agent awaits its next prompt (`idle_prompt`) | unchanged (logged only) |
 | `SessionEnd`, or the agent process exits | exited |
+
+Other agents can report with `glassmux report`.
 
 ## Worktrees
 
@@ -457,6 +469,8 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Mac-native shortcuts, menus with icons, toolbar, light/dark/system appearance, full screen, dictation
 - [x] Agent workspaces: one git worktree and branch per agent, resumable
 - [x] Live agent status from Claude Code hooks, with SQLite event history
+- [x] Codex and Gemini CLI: live status from their hooks, and resume. Plan: [docs/AGENTS_PLAN.md](docs/AGENTS_PLAN.md).
+- [ ] Later: traces for Codex and Gemini CLI
 - [x] Attention routing: pulsing ring, sidebar and Dock badges, macOS notifications, jump to the waiting agent
 - [x] Several agents side by side in one workspace, with per-pane headers
 - [x] Safe close: never discards uncommitted work or deletes a branch without asking

@@ -64,13 +64,14 @@ public struct PaneAgent: Equatable, Codable, Sendable {
     public var name: String
     public var launch: AgentLaunch
     public var status: StatusInfo
-    /// Claude Code conversation to resume (assigned at launch, then
-    /// whatever the hooks report).
+    /// Conversation to resume: Claude Code's is assigned at launch, then
+    /// every agent's is whatever its hooks report.
     public var sessionID: String?
 
-    /// How Resume Agent should restart it.
+    /// How Resume Agent should restart it: agents glassmux knows reopen
+    /// their conversation, others start again.
     public var resumeConversation: AgentWorkspace.Conversation? {
-        guard AgentWorkspace.isClaude(launch.agent) else { return nil }
+        guard AgentKind(command: launch.agent) != nil else { return nil }
         return sessionID.map { .resume(id: $0) } ?? .continueLatest
     }
 }
@@ -570,7 +571,7 @@ public struct WorkspaceList: Equatable, Sendable {
         update(id) { $0.tree.setRatio(ratio, at: path) }
     }
 
-    /// Remember the Claude Code conversation an agent is in.
+    /// Remember the conversation an agent is in.
     public mutating func setSessionID(_ id: String, forAgent name: String) {
         guard let (ws, pane, agent) = agent(named: name), agent.sessionID != id else { return }
         update(ws.id) { $0.agents[pane]?.sessionID = id }

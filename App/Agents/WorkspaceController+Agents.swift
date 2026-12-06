@@ -197,9 +197,10 @@ extension WorkspaceController {
         model.isWorking = true
         let paths = paths
         let cli = cliPath
-        // Hooks are installed for Claude Code, including custom command
-        // lines that run it ("claude --model opus").
+        // Hooks are wired for the agents glassmux knows, including custom
+        // command lines that run one ("claude --model opus").
         let hookKind = request.agent.split(separator: " ").first.map(String.init) ?? request.agent
+        let reportsStatus = AgentKind(command: request.agent) != nil
         Task.detached {
             let result = Result {
                 try AgentWorkspace.prepare(
@@ -211,7 +212,7 @@ extension WorkspaceController {
                 switch result {
                 case let .success(prepared):
                     self.dismissAgentSheet()
-                    self.openAgent(request, prepared: prepared, hooks: hookKind == "claude")
+                    self.openAgent(request, prepared: prepared, hooks: reportsStatus)
                 case let .failure(error):
                     model.error = error.localizedDescription
                 }
@@ -222,9 +223,11 @@ extension WorkspaceController {
     private func openAgent(_ request: AgentRequest, prepared: AgentWorkspace.Prepared, hooks: Bool) {
         let launch = AgentLaunch(agent: request.agent, prompt: request.prompt, workdir: prepared)
         // Claude Code gets a conversation id chosen here, so Resume Agent can
-        // reopen exactly this conversation later.
+        // reopen exactly this conversation later. Other agents report theirs
+        // in their hooks.
+        let kind = AgentKind(command: request.agent)
         let sessionID =
-            AgentWorkspace.isClaude(request.agent) && !AgentWorkspace.choosesOwnConversation(request.agent)
+            kind?.choosesConversationID == true && kind?.choosesOwnConversation(request.agent) == false
             ? UUID().uuidString.lowercased() : nil
         let workspace: WorkspaceID
         let pane: PaneID

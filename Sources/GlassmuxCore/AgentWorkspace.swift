@@ -49,7 +49,8 @@ public enum AgentWorkspace {
     }
 
     /// Create the worktree (when asked and `from` is inside a repo) and wire
-    /// up status hooks and the browser skill for Claude Code.
+    /// up status hooks for the agents that have them (`AgentKind`), and the
+    /// browser skill for Claude Code.
     ///
     /// - Parameter cli: path of the `glassmux` CLI the hooks should call.
     public static func prepare(
@@ -82,68 +83,83 @@ public enum AgentWorkspace {
             prepared = Prepared(dir: dest, repo: repo, branch: branch)
         }
 
-        if agent == "claude" {
-            let hook = "\(shellQuote(cli)) hook --agent \(name)"
+        let hook = hookCommand(cli: cli, name: name)
+        let inRepo = Git.repoRoot(prepared.dir) != nil
+        switch AgentKind(command: agent) {
+        case .claude:
             try Hooks.installClaudeHooks(in: prepared.dir, hookCommand: hook)
             try BrowserSkill.install(in: prepared.dir, cli: cli)
-            if Git.repoRoot(prepared.dir) != nil {
+            if inRepo {
                 try Git.exclude(prepared.dir, pattern: Hooks.settingsPath)
                 try Git.exclude(prepared.dir, pattern: BrowserSkill.directory + "/")
             }
+        case .gemini:
+            // A settings file the repository tracks is the team's: editing it
+            // would start the agent with a dirty worktree. Go without status.
+            if !(inRepo && Git.isTracked(prepared.dir, Hooks.geminiSettingsPath)) {
+                try Hooks.installGeminiHooks(in: prepared.dir, hookCommand: hook + " --reply-json")
+                if inRepo { try Git.exclude(prepared.dir, pattern: Hooks.geminiSettingsPath) }
+            }
+        case .codex:
+            // Its hooks ride on the command line (`agentCommand`).
+            break
+        case nil:
+            break
         }
         return prepared
     }
 
     /// Whether a command line runs Claude Code ("claude", "claude --model x").
     public static func isClaude(_ agent: String) -> Bool {
-        agent.split(separator: " ").first == "claude"
+        AgentKind(command: agent) == .claude
     }
 
-    /// True when a custom Claude Code command line already picks its
-    /// conversation (`--continue`, `--resume`, `--session-id`…). Adding
-    /// our own `--session-id` would make Claude Code refuse to start.
+    /// True when a custom command line already picks its conversation
+    /// (`claude --continue`, `codex resume …`, `gemini -r …`).
     public static func choosesOwnConversation(_ agent: String) -> Bool {
-        let flags: Set<Substring> = ["-c", "--continue", "-r", "--resume", "--session-id", "--from-pr"]
-        return agent.split(separator: " ").contains { arg in
-            flags.contains(arg) || flags.contains(arg.split(separator: "=").first ?? "")
-        }
+        AgentKind(command: agent)?.choosesOwnConversation(agent) ?? false
     }
 
-    /// How to start or resume a Claude Code conversation.
+    /// What an agent runs for each hook event.
+    static func hookCommand(cli: String, name: String?) -> String {
+        "\(shellQuote(cli)) hook" + (name.map { " --agent \($0)" } ?? "")
+    }
+
+    /// How to start or resume an agent's conversation (`AgentKind`).
     public enum Conversation: Equatable, Sendable {
-        /// Start a new conversation with this id (`--session-id`), so it can
-        /// be resumed exactly later.
+        /// Start a new conversation with this id (Claude Code's
+        /// `--session-id`), so it can be resumed exactly later.
         case new(id: String)
-        /// Resume this conversation (`--resume`).
+        /// Resume this conversation.
         case resume(id: String)
-        /// Resume the latest conversation in this folder (`--continue`):
-        /// for agents started before glassmux tracked session ids. Each
-        /// agent has its own worktree, so "latest here" is its own.
+        /// Resume the latest conversation in this folder: before a hook has
+        /// told glassmux the conversation's id (and for Claude Code agents
+        /// from before ids were tracked). Each agent has its own worktree,
+        /// so "latest here" is its own.
         case continueLatest
     }
 
     /// Command line for an agent's terminal. When the agent exits, glassmux
     /// records it and leaves a shell open so you can look around.
-    /// `conversation` only applies to Claude Code.
+    /// `conversation` only applies to the agents glassmux knows
+    /// (`AgentKind`), and only when the command line doesn't pick its own.
     public static func agentCommand(
         agent: String, prompt: String?, cli: String, conversation: Conversation? = nil
     ) -> String {
-        let base = agent == "shell" ? "\"${SHELL:-sh}\"" : agent
-        var agentCmd = base
-        var sendPrompt = true
-        if isClaude(agent), !choosesOwnConversation(agent), let conversation {
-            switch conversation {
-            case let .new(id): agentCmd += " --session-id \(shellQuote(id))"
-            case let .resume(id):
-                agentCmd += " --resume \(shellQuote(id))"
-                sendPrompt = false
-            case .continueLatest:
-                agentCmd += " --continue"
-                sendPrompt = false
-            }
-        }
-        if let prompt, agent != "shell", sendPrompt {
-            agentCmd += " " + shellQuote(prompt)
+        let agentCmd: String
+        if agent == "shell" {
+            agentCmd = "\"${SHELL:-sh}\""
+        } else if let kind = AgentKind(command: agent) {
+            agentCmd = kind.commandLine(
+                agent, prompt: prompt,
+                conversation: kind.choosesOwnConversation(agent) ? nil : conversation,
+                // No `--agent`: the hook finds its agent from the pane's
+                // $GLASSMUX_AGENT. Codex only runs hooks the user approved
+                // in /hooks, keyed by their content, so one command for
+                // every agent is approved once, not once per agent.
+                hookCommand: hookCommand(cli: cli, name: nil))
+        } else {
+            agentCmd = agent + (prompt.map { " " + shellQuote($0) } ?? "")
         }
         return "\(agentCmd); \(shellQuote(cli)) report exited 'agent exited' >/dev/null 2>&1; \(fallbackShell)"
     }

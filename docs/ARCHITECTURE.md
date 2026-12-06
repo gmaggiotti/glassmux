@@ -28,7 +28,8 @@ commit `4f7ff88`. This document describes the Swift code as it lands.
 | `Paths.swift` | `~/.glassmux` layout; `GLASSMUX_HOME` / `GLASSMUX_SOCKET` overrides; `GlassmuxError`. | `paths.rs` |
 | `AgentStatus.swift` | starting / working / waiting / idle / exited. | `protocol.rs` `Status` |
 | `Git.swift` | Worktree add (resume an existing branch, prune first), remove, delete branch, `info/exclude` in the common dir, dirty summary, commits only on a branch. | `git.rs` |
-| `Hooks.swift` | Claude Code hook payload → `HookUpdate`; merge glassmux hooks into `.claude/settings.local.json` without clobbering the user's hooks. | `hooks.rs` |
+| `Hooks.swift` | Hook payload (Claude Code, Codex, Gemini CLI) → `HookUpdate`; merge glassmux hooks into `.claude/settings.local.json` or `.gemini/settings.json` without clobbering the user's hooks; Codex's `-c hooks.…` overrides. | `hooks.rs` |
+| `AgentKind.swift` | The agents glassmux knows (`claude`, `codex`, `gemini`), from a command line's first word: how each starts or resumes a conversation and takes its prompt. Plan: [AGENTS_PLAN.md](AGENTS_PLAN.md). | — |
 | `GhosttyUserConfig.swift` | Find the user's Ghostty config files, pull out `theme`, pin relative includes, map libghostty diagnostics back to file:line. | — |
 | `SplitTree.swift` | `SplitNode`: split, remove (with the focus target), layout with gaps, dividers by path, ratios, keyboard nudge, equalize, swap, `neighbor(of:_:in:)`. | `layout.rs` |
 | `WorkspaceList.swift` | Workspaces, selection, focus rules for every action (split, close, move, swap, zoom). | `server.rs` (tab logic) |
@@ -151,7 +152,9 @@ glassmux report ─────────────────────�
   `report(target:)` resolves an agent name first, then a workspace name.
   Agent panes get `GLASSMUX_AGENT`, every pane gets `GLASSMUX_WORKSPACE`,
   and the CLI targets `--agent`, then `$GLASSMUX_AGENT`, then
-  `$GLASSMUX_WORKSPACE`. Hooks are installed as `hook --agent <name>`.
+  `$GLASSMUX_WORKSPACE`. Hooks are installed as `hook --agent <name>`
+  (Gemini's add `--reply-json`: it reads a hook's stdout as JSON, so the
+  CLI prints `{}`).
   Renaming a workspace never renames its agents. An agent's name is its
   branch and worktree.
 - **Attention:** set on becoming *waiting* (shown as *blocked*), or on
@@ -166,6 +169,22 @@ glassmux report ─────────────────────�
   agent (`permission_prompt`, `elicitation_dialog`, …) mean *waiting*.
   Informational ones, above all `idle_prompt` (a finished agent untouched
   for a minute), are logged without changing the status (`Hooks.swift`).
+- **One interpreter for every agent:** Codex and Gemini CLI send the same
+  payload shape as Claude Code with their own event names, so
+  `Hooks.interpret` maps them all: Codex's `PermissionRequest` and
+  Gemini's `ToolPermission` notification mean *waiting*; `Interrupt` and
+  `AfterAgent` end a turn like `Stop`; `BeforeAgent`/`BeforeTool`/`AfterTool`
+  mirror `UserPromptSubmit`/`PreToolUse`/`PostToolUse`.
+- **Where each agent's hooks go:** Claude Code's in
+  `.claude/settings.local.json`, Gemini's in `.gemini/settings.json` (both
+  merged and git-excluded; a Gemini settings file the repository tracks is
+  left alone, and that agent runs without status). Codex's go on its
+  command line as `-c hooks.<Event>=[…]` TOML overrides: Codex only reads a
+  project's `.codex/` once the folder is trusted, and a repository may
+  commit its own hooks there. Codex skips a hook until the user trusts it
+  in `/hooks`, and trust is keyed by the hook's content, so the Codex hook
+  is `glassmux hook` without `--agent`: one command for every agent, found
+  through the pane's `$GLASSMUX_AGENT`, trusted once.
 - **Pane headers:** `PaneContainerView` carves a 24-pt `PaneHeaderBar`
   (SwiftUI in `NSHostingView`) from the top of each agent pane. It holds the
   status, action and branch, and an ⋯ menu that also opens on right-click.
@@ -192,7 +211,7 @@ glassmux report ─────────────────────�
   frontmost, unless you're already looking at that workspace.
 - **Claude Code trust prompt:** each new worktree is a new folder, so
   Claude asks to trust it once and mentions our hooks. glassmux doesn't
-  bypass that prompt.
+  bypass that prompt, nor Codex's or Gemini's review of new hooks.
 
 ## Session restore and packaging (M5)
 
@@ -207,7 +226,8 @@ glassmux report ─────────────────────�
   unique per run), keeps layouts, focus and zoom, and skips name clashes.
   Agents come back as **exited**, because processes don't survive, and their
   panes reopen as login shells in the worktree. **Claude Code agents then
-  resume automatically** (`relaunch`, using `claude --resume <id>`), since
+  resume automatically** (`relaunch`, using `claude --resume <id>`; Codex and
+  Gemini agents too), since
   that only reopens the conversation. Other agents wait for Restart Agent. If that folder is gone, the
   pane opens in the repository (or home), with a note in the header.
 - **Resume / Restart Agent** (header ⋯ menu, sidebar): runs
@@ -220,7 +240,12 @@ glassmux report ─────────────────────�
   `session_id`, so `/clear` or a new session updates it (`setSessionID`).
   The ID is saved in the session. Resume runs `claude --resume <id>`, or
   `--continue` for agents from before IDs were tracked (latest conversation
-  in their own worktree). Other agents just restart.
+  in their own worktree). Codex and Gemini CLI can't be given an id up
+  front, so theirs comes from their first hook event; Resume runs
+  `codex resume <id>` / `gemini --resume <id>`, or before any hook
+  `codex resume --last` / `gemini --resume latest`, which both look only at
+  the current folder, the agent's own worktree (`AgentKind.commandLine`).
+  Restore resumes them automatically too. Other agents just restart.
 - **Inherited environment:** launched from inside a Claude Code session
   (e.g. `make run` typed in Claude Code), glassmux would pass that session's
   markers (`CLAUDECODE`, `CLAUDE_CODE_CHILD_SESSION`, its session ID and
