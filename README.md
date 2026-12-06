@@ -471,6 +471,7 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] `glassmux ls`, `glassmux focus` and `glassmux send`
 - [ ] Later: remote agents over SSH, starting with live status (sidebar and notifications) from a forwarded socket that only accepts status reports
 - [ ] Later: the rest of the CLI and socket API (`new`, `capture`, `kill`)
+- [ ] Later: an Android remote-control app: see your agents' status, get notified when one needs you, and reply from your phone
 
 ## Contributing
 
