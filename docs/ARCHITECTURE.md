@@ -749,8 +749,9 @@ brings the window forward) with one window and one `TerminalPane`.
   resolves `theme =` from the resources' 900-odd themes, and skips bad
   lines with a diagnostic, exactly as Ghostty does. So the Linux app
   doesn't use `GhosttyUserConfig` (that exists for the macOS package's
-  limits). Diagnostics are logged and shown once in a dialog. Linux will
-  need its own reserved-keys list once it has shortcuts (M3).
+  limits). Diagnostics are logged and shown once in a dialog. Linux has no
+  reserved-keys list: the window takes its shortcuts before the terminal
+  sees the key (M3, below).
 - **Keys and input methods.** Every key event goes through a
   `GtkIMMulticontext` first. `InputMethodState` (GlassmuxCore, tested)
   decides what reaches libghostty: text committed during a plain press
@@ -773,11 +774,15 @@ brings the window forward) with one window and one `TerminalPane`.
   (GTK 4.20+, the desktop's setting) or `gtk-application-prefer-dark-theme`
   (older GTK), passes it to `ghostty_app_set_color_scheme` and each
   surface, and follows changes. That picks the half of a
-  `theme = light:A,dark:B`.
+  `theme = light:A,dark:B`. It also sets
+  `gtk-application-prefer-dark-theme` to match: plain GTK (4.22) reports
+  the desktop's scheme but keeps its own widgets light until the app asks
+  (libadwaita would do this for us; we don't use it). That also overrides
+  a stale `gtk-application-prefer-dark-theme=0` in `settings.ini`.
 - **Other actions:** title, OSC 7 working directory (`glassmux: pwd: …`),
   mouse shape and visibility, bell (`gtk_widget_error_bell`), open URL
-  (`GtkUriLauncher`), fullscreen, maximize, quit. Splits, tabs and new
-  windows are ignored until M3.
+  (`GtkUriLauncher`), fullscreen, maximize, quit. New windows are
+  ignored; tabs and splits are in M3, below.
 - **Closing.** `close_surface_cb` runs inside libghostty's handling of
   that surface, so the pane closes the window from an idle callback, not
   in place. The window asks first if `ghostty_surface_needs_confirm_quit`.
@@ -789,6 +794,96 @@ brings the window forward) with one window and one `TerminalPane`.
 - C callbacks and GTK signal handlers run on the main thread; they enter
   the main actor with `MainActor.assumeIsolated`, and raw pointers cross
   in as `nonisolated(unsafe)` locals.
+
+### Workspaces, splits and sidebar (Linux, M3)
+
+As on macOS, `WorkspaceList` and `SplitNode` (GlassmuxCore) are the truth,
+and `WorkspaceController.render()` mirrors them into widgets. A
+`GtkStack` holds one pane container per workspace.
+
+- **Pane container.** `GlassmuxPaneContainer` (C, CSS name
+  `glassmux-panes`) measures 0, so it never sizes the window, and its
+  `size_allocate` calls back into Swift (`PaneContainer.layout`), which
+  places every child from the split tree with `gtk_widget_size_allocate`.
+  Terminals are added once and only moved, hidden (zoom) or shown: **never
+  re-parented**. Each pane has a header (icon, title, working directory;
+  click to focus) and a dim overlay (`can_target` off) on top; dividers
+  are raised above everything, with a 7 px grab area around the 1 px line
+  (the container's background showing through the gap). Drag sets the
+  ratio; double-click resets it to ½.
+- **Dim.** Unfocused panes are veiled like Ghostty's: color
+  `unfocused-split-fill` (else `background`), alpha
+  1 − `unfocused-split-opacity`, read with `ghostty_config_get` at start
+  and on an app-targeted `CONFIG_CHANGE`, written into the app's CSS
+  (`Styles`).
+- **Occlusion.** Panes in hidden workspaces, or behind a zoom, get
+  `ghostty_surface_set_occlusion(false)` so they stop rendering.
+- **Shortcuts.** `LinuxShortcuts` (GlassmuxCore, tested) is the table. A
+  window-level `GtkEventControllerKey` in **capture phase** sees each key
+  before the terminal (and works from the sidebar). A press reads as the
+  level-0 character of its keycode (`gdk_display_map_keycode`), plus a
+  level-1 digit (AZERTY) and the Latin character from any other layout
+  group, so shortcuts work on non-Latin layouts. Rule: a glassmux shortcut
+  only takes a key Ghostty's Linux defaults leave free, or one where
+  Ghostty does the same thing (tested against Ghostty's list). Ghostty's
+  own `goto_tab` previous/next arrives as `GHOSTTY_ACTION_GOTO_TAB`
+  (−1, −2) and switches workspaces; numbered tabs are declined so Alt+digit
+  reaches the shell. Ghostty's split and close actions don't arrive: the
+  same keys are glassmux's and are taken first.
+- **Sidebar.** A `GtkListBox` (`navigation-sidebar`) of workspace rows and
+  agent child rows, rebuilt only when the list of items changes. The robot
+  icon is an embedded SVG recolored per status and loaded with
+  `gdk_texture_new_from_bytes`: GTK's symbolic recoloring fills shapes,
+  which ruins an outline icon. Right-click: rename (errors from
+  `WorkspaceList` shown inline) and close.
+- **Closing.** Pane, workspace and window close ask first when
+  `ghostty_surface_needs_confirm_quit` says something is running. Focus
+  after a close follows `WorkspaceList`. `TerminalPane.close()` removes its
+  event controllers and disconnects its input method's signals before the
+  surface is freed: otherwise GTK's focus-out reaches a freed input-method
+  context. The widget leaves the container before the surface is freed,
+  because leaving sends focus-leave.
+
+### Agents, status and notifications (Linux, M4)
+
+The same GlassmuxCore code as macOS (`AgentWorkspace`, `Hooks`,
+`SocketServer`, `SessionSnapshot`, `EventStore`); the app side mirrors
+`App/Agents/` in `Linux/GlassmuxLinux/Agents/`.
+
+- **Main thread.** On Linux the GTK main loop owns the main thread and
+  never drains Dispatch's main queue, so `DispatchQueue.main` and
+  `MainActor.run` don't run there. Socket requests come back with
+  `onMainLoopAndWait` (a `g_idle_add` plus a semaphore); git work runs on
+  a global queue and returns with `onMainLoop`.
+- **The CLI** is built next to the app (`make build` builds both), and the
+  app finds it beside its own executable. Panes get `GLASSMUX`,
+  `GLASSMUX_WORKSPACE`, `GLASSMUX_SOCKET`, `GLASSMUX_AGENT` (agents) and
+  the CLI's directory first on `PATH`.
+- **Launching.** An agent runs as the surface's `command`
+  (`ghostty_surface_config_s.command`, `env_vars`): its command line in
+  the user's login shell (`LoginShell`), ending in a shell when it exits.
+  libghostty copies the environment but keeps the command pointer, so the
+  pane owns that string for its life. The dialog's state and rules are
+  `NewAgentForm` (GlassmuxCore, tested).
+- **`glassmux send`** uses `ghostty_surface_text`, which is a bracketed
+  paste without paste protection, then a press and release of Return
+  (XKB keycode 36).
+- **Notifications** go to `org.freedesktop.Notifications` over GDBus
+  (`Notify`, `CloseNotification`, and the `ActionInvoked`,
+  `ActivationToken` and `NotificationClosed` signals). Not
+  `GNotification`: on GNOME it goes through `org.gtk.Notifications`,
+  which drops notifications from apps without an installed .desktop file.
+  A click's activation token goes to `gtk_window_set_startup_id` before
+  the window is presented, so Wayland lets it come forward. Text and
+  when to notify: `AgentNotification` (GlassmuxCore).
+- **Status in the UI.** Agent pane headers (robot tinted by status, name,
+  "status · age", detail, branch, ⋯ menu) and a pulsing orange ring
+  (CSS animation, `can_target` off) around a waiting agent's pane.
+- **Session.** Saved on the 15 s timer and when the window closes, to
+  `session.json` in the state directory; restored at launch. Known agents
+  resume their conversation; others wait for Restart Agent.
+- **Closing an agent keeps its worktree and branch** (logged); the
+  confirm-and-clean-up dialog is M5.
 
 ### Presenting frames (`Linux/GlassmuxGtkShims`)
 
@@ -850,8 +945,8 @@ make check       # tests, lint, test-libghostty, zero-warning build
 
 - Clipboard MIME types other than text (images, Kitty's clipboard
   protocol beyond text).
-- Desktop notifications (M4), splits and tabs (M3), Linux reserved keys
-  (M3).
+- Shortcuts aren't configurable yet (M6). No browser panes, traces or
+  cost yet; `glassmux browser` says so.
 - The resources ship Ghostty's shell-integration scripts, which are GPL.
   The macOS app ships the same scripts through libghostty-spm, unmodified
   and as separate files, and so does the Linux app; we don't copy their

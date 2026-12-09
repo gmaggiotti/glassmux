@@ -57,9 +57,11 @@ LINUX_BIN := .build/debug/GlassmuxLinux
 # unused GTK 3 target. Not from our code; see ARCHITECTURE.md.
 KNOWN_SWIFTPM_WARNINGS := ^warning: '(glassmux|swift-cross-ui)': (prohibited flag|you may be able to install gtk\+-3\.0)
 
-## Build the Linux app (Debug). Needs make bootstrap first.
+## Build the Linux app (Debug), and the glassmux CLI its agents and hooks
+## call, which it finds next to itself. Needs make bootstrap first.
 build:
 	$(LINUX_APP) swift build --product GlassmuxLinux
+	$(LINUX_APP) swift build --product glassmux
 
 ## What CI runs on Linux: tests, lint, the libghostty check, and a build of
 ## everything that fails on any compiler warning.
