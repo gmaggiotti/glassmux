@@ -27,6 +27,9 @@ func runApp() -> Int32 {
             if let ghosttyApp = GhosttyRuntime.shared.app {
                 ghostty_app_set_color_scheme(ghosttyApp, Appearance.shared.colorScheme)
             }
+            if let config = GhosttyRuntime.shared.config {
+                Styles.install(dim: GhosttyRuntime.dimStyle(config))
+            }
             let main = MainWindow(window: window)
             MainWindow.all.append(main)
             main.show()

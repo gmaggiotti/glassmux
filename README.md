@@ -42,8 +42,8 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
 [website](https://gmaggiotti.github.io/glassmux/)
 
 **Linux (developer preview):** a native GTK 4 port is under way. Today it
-opens a terminal window with your Ghostty config; workspaces, agents and
-status come next. There's no package yet: [build it from source](#linux-developer-preview).
+has workspaces, splits and the sidebar, with your Ghostty config; agents
+and status come next. There's no package yet: [build it from source](#linux-developer-preview).
 Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -267,10 +267,11 @@ Application certificate and a notarytool keychain profile, created once with
 
 ### Linux (developer preview)
 
-The Linux app is early: one window running your shell through libghostty,
-with your Ghostty config, theme, clipboard and input methods. Workspaces,
-splits and agents aren't there yet ([roadmap](docs/LINUX_APP_PLAN.md)).
-It's for trying it out and contributing, not daily use.
+The Linux app is early: workspaces, splits and a sidebar of terminals
+running through libghostty, with your Ghostty config, theme, clipboard and
+input methods. Agents and status aren't there yet
+([roadmap](docs/LINUX_APP_PLAN.md)). It's for trying it out and
+contributing, not daily use.
 
 Needs Swift 6.2 or later ([swift.org/install/linux](https://swift.org/install/linux)),
 and on Debian/Ubuntu:
@@ -284,6 +285,39 @@ make run         # builds and opens the Linux app
 ```
 
 `make check` runs the tests, lint and a zero-warning build, as CI does.
+
+#### Linux shortcuts
+
+The macOS set, with ⌘ becoming Ctrl+Shift as in Ghostty on Linux.
+Ghostty's own Linux bindings keep working: glassmux only takes keys
+Ghostty leaves free, or ones where Ghostty does the same thing. So
+Ghostty's previous and next tab (Ctrl+Shift+← / →, Ctrl+Page Up / Down,
+Ctrl+Tab) switch workspaces, and Ctrl+Shift+↑ / ↓ still jump between
+prompts. The ☰ menu lists them too.
+
+| Action | Keys |
+| --- | --- |
+| New workspace | Ctrl+Shift+T |
+| Workspace 1–9 | Ctrl+Shift+1…9 |
+| Next / previous workspace | Ctrl+Shift+] / Ctrl+Shift+[ |
+| Rename workspace | right-click it in the sidebar |
+| Close pane | Ctrl+Shift+W |
+| Close workspace | Ctrl+Alt+Shift+W |
+| Toggle sidebar | Ctrl+Shift+B |
+| Split right / down | Ctrl+Shift+O / Ctrl+Shift+E |
+| Focus pane left/right/up/down | Ctrl+Alt+Arrow |
+| Focus pane 1–9 | Ctrl+Alt+1…9 |
+| Move divider | Ctrl+Alt+Shift+Arrow |
+| Swap pane left / down / up / right | Ctrl+Alt+Shift+H / N / K / L |
+| Zoom pane | Ctrl+Shift+Enter |
+| Equalize panes | Ctrl+Alt+= |
+| Quit | Ctrl+Shift+Q |
+
+Some desktops take Ctrl+Alt+Arrow and Ctrl+Alt+Shift+Arrow to switch
+workspaces or move windows; there, use the mouse (click a pane, drag a
+divider) until shortcuts are configurable
+([M6](docs/LINUX_APP_PLAN.md)). A new pane starts in the focused pane's
+directory.
 
 ## Quick start
 
