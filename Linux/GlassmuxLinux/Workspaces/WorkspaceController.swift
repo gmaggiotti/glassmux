@@ -24,12 +24,33 @@ final class WorkspaceController {
     /// Show the sidebar if it's hidden (renaming happens there).
     var onRevealSidebar: (() -> Void)?
 
-    private(set) var list = WorkspaceList()
-    private var panes: [PaneID: TerminalPane] = [:]
-    private var containers: [WorkspaceID: PaneContainer] = [:]
+    var list = WorkspaceList()
+    var panes: [PaneID: TerminalPane] = [:]
+    var containers: [WorkspaceID: PaneContainer] = [:]
     private var ageTimer: guint = 0
 
+    let paths = Paths()
+    let store: EventStore?
+    let notifier = Notifier()
+    var socketServer: SocketServer?
+    /// The open New Agent dialog, if any.
+    var agentDialog: NewAgentDialog?
+    /// What was last written to the session file (to skip identical saves).
+    var lastSavedSession: [SessionSnapshot.WorkspaceSnapshot]?
+
+    /// The `glassmux` CLI that hooks and agents call: built and installed
+    /// next to the app's own executable.
+    let cliPath =
+        (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
+        .deletingLastPathComponent().appendingPathComponent("glassmux").path
+
     init() {
+        do {
+            store = try EventStore(path: paths.database)
+        } catch {
+            log("event log off: \(error)")
+            store = nil
+        }
         widget = gtk_stack_new()!
         g_object_ref_sink(widget.raw)
         sidebar.onSelect = { [weak self] id in self?.selectWorkspace(id) }
@@ -37,12 +58,22 @@ final class WorkspaceController {
         sidebar.onRename = { [weak self] id, name in self?.rename(id, to: name) }
         sidebar.onClose = { [weak self] id in self?.closeWorkspace(id) }
         sidebar.onNew = { [weak self] in self?.newWorkspace() }
-        // Ages in the sidebar ("working · 3m") need to tick.
+        sidebar.onAgentAction = { [weak self] pane, action in self?.agentAction(action, pane: pane) }
+        Notifier.shared = notifier
+        notifier.onOpen = { [weak self] name, token in
+            guard let self, let window = self.window else { return }
+            if let token { gtk_window_set_startup_id(window, token) }
+            self.show(target: name)
+        }
+        // Ages in the sidebar ("working · 3m") need to tick; the session is
+        // saved on the same beat, so a crash loses little.
         ageTimer = g_timeout_add_seconds(
             15,
             { data in
                 MainActor.assumeIsolated {
-                    Unmanaged<WorkspaceController>.fromOpaque(data!).takeUnretainedValue().renderSidebar()
+                    let controller = Unmanaged<WorkspaceController>.fromOpaque(data!).takeUnretainedValue()
+                    controller.renderSidebar()
+                    controller.saveSession()
                 }
                 return 1  // G_SOURCE_CONTINUE
             }, Unmanaged.passUnretained(self).toOpaque())
@@ -82,6 +113,8 @@ final class WorkspaceController {
         case .previousWorkspace:
             list.selectPrevious()
             render()
+        case .newAgent: newAgent()
+        case .jumpToWaitingAgent: jumpToWaitingAgent()
         case .quit:
             // The window asks first if programs are running.
             if let window { gtk_window_close(window) }
@@ -111,7 +144,7 @@ final class WorkspaceController {
         render()
     }
 
-    private func focus(pane: PaneID) {
+    func focus(pane: PaneID) {
         list.focus(pane: pane)
         render()
     }
@@ -132,13 +165,13 @@ final class WorkspaceController {
         }
     }
 
-    private func closeWorkspace(_ id: WorkspaceID) {
+    func closeWorkspace(_ id: WorkspaceID) {
         guard let ws = list.workspaces.first(where: { $0.id == id }) else { return }
         requestClose(panes: ws.panes, what: .workspace)
     }
 
     /// Directory for a new pane: wherever the focused pane's shell is.
-    private var currentDirectory: String {
+    var currentDirectory: String {
         list.focusedPane.flatMap { panes[$0]?.workingDirectory }
             ?? FileManager.default.homeDirectoryForCurrentUser.path
     }
@@ -156,7 +189,7 @@ final class WorkspaceController {
     var allPanes: [PaneID] { list.workspaces.flatMap(\.panes) }
 
     /// Closes panes, asking first if any is running something.
-    private func requestClose(panes ids: [PaneID], what: Closing) {
+    func requestClose(panes ids: [PaneID], what: Closing) {
         let busy = busyPanes(ids)
         guard !busy.isEmpty else {
             for id in ids { closePane(id) }
@@ -190,6 +223,7 @@ final class WorkspaceController {
     /// Removes a pane now (its shell exited, or the user agreed). Focus
     /// goes where the model says: the pane that was next to it.
     func closePane(_ id: PaneID) {
+        let agent = list.agent(in: id)
         let result = list.close(pane: id)
         guard result != .notFound else { return }
         let pane = panes.removeValue(forKey: id)
@@ -200,6 +234,7 @@ final class WorkspaceController {
         if case let .workspaceClosed(ws) = result, let container = containers.removeValue(forKey: ws) {
             gtk_stack_remove(widget.cast(), container.widget)
         }
+        if let agent { finishAgent(agent) }
         if list.workspaces.isEmpty {
             onEmpty?()
         } else {
@@ -207,8 +242,12 @@ final class WorkspaceController {
         }
     }
 
-    /// Frees every pane; the window is going away.
+    /// Frees every pane; the window is going away. The session is saved
+    /// first, so the panes come back next time.
     func closeAll() {
+        saveSession()
+        socketServer?.stop()
+        socketServer = nil
         g_source_remove(ageTimer)
         for pane in panes.values { pane.close() }
         panes = [:]
@@ -216,7 +255,7 @@ final class WorkspaceController {
 
     // MARK: - Panes
 
-    private func makeContainer(for workspace: WorkspaceID) {
+    func makeContainer(for workspace: WorkspaceID) {
         let container = PaneContainer()
         container.onRatioChange = { [weak self] path, ratio in
             self?.list.setRatio(ratio, at: path, in: workspace)
@@ -227,12 +266,36 @@ final class WorkspaceController {
             self?.render(focus: false)
         }
         container.onHeaderClick = { [weak self] pane in self?.focus(pane: pane) }
+        container.onAgentAction = { [weak self] pane, action in self?.agentAction(action, pane: pane) }
         gtk_stack_add_child(widget.cast(), container.widget)
         containers[workspace] = container
     }
 
-    private func makePane(_ id: PaneID, in workspace: WorkspaceID, cwd: String) {
-        let pane = TerminalPane(id: id, workingDirectory: cwd)
+    /// Every terminal knows which workspace it's in and how to reach the
+    /// app, so `glassmux report` and hooks work from inside it. An agent's
+    /// pane also gets `GLASSMUX_AGENT`, so a report there is that agent's.
+    private func environment(for workspace: WorkspaceID, agent: String?) -> [String: String] {
+        var env = [
+            "GLASSMUX": "1",
+            "GLASSMUX_WORKSPACE": list.workspaces.first { $0.id == workspace }?.name ?? "",
+            "GLASSMUX_SOCKET": paths.socket.path,
+        ]
+        if let agent { env["GLASSMUX_AGENT"] = agent }
+        // So `glassmux` in a pane is this app's CLI.
+        let bin = (cliPath as NSString).deletingLastPathComponent
+        if FileManager.default.isExecutableFile(atPath: cliPath) {
+            env["PATH"] = CommandPath.prepending(bin, to: ProcessInfo.processInfo.environment["PATH"])
+        }
+        return env
+    }
+
+    /// A terminal for pane `id`: the user's shell, or `command` (an agent).
+    func makePane(
+        _ id: PaneID, in workspace: WorkspaceID, cwd: String, command: String? = nil, agent: String? = nil
+    ) {
+        let pane = TerminalPane(
+            id: id, workingDirectory: cwd, command: command,
+            environment: environment(for: workspace, agent: agent))
         pane.window = window
         pane.onFocus = { [weak self] in self?.paneGotFocus(id) }
         pane.onClose = { [weak self] in self?.closePane(id) }
@@ -278,6 +341,10 @@ final class WorkspaceController {
                 // first, then the terminal takes the keyboard.
                 onIdle { pane.focus() }
             }
+            for pane in ws.agentPanes where ws.isVisible(pane) {
+                notifier.clear(ws.agents[pane]!.name)
+            }
+            notifier.clear(ws.name)
         }
         renderSidebar()
         updateTitle()
@@ -298,7 +365,8 @@ final class WorkspaceController {
                         pane: pane, name: agent.name, status: agent.status.status, detail: agent.status.detail,
                         age: RelativeAge.format(since: agent.status.since, now: now), label: agent.status.label,
                         attention: agent.status.attention, branch: agent.launch.workdir.branch,
-                        focused: list.selectedID == ws.id && ws.focused == pane)
+                        focused: list.selectedID == ws.id && ws.focused == pane,
+                        resumes: agent.resumeConversation != nil)
                 })
         }
         var selectedItem: Sidebar.Item?
@@ -314,10 +382,22 @@ final class WorkspaceController {
         if let ws = list.selected { containers[ws.id]?.updateHeaders(headers(for: ws)) }
     }
 
-    /// Each terminal pane's header: its title (or directory) and directory.
+    /// Each pane's header: an agent's name and status, or a shell's title
+    /// (or directory) and directory.
     private func headers(for ws: Workspace) -> [PaneID: PaneHeaderInfo] {
+        let now = Date()
         var out: [PaneID: PaneHeaderInfo] = [:]
         for id in ws.panes {
+            if let agent = ws.agents[id] {
+                let status = agent.status
+                out[id] = PaneHeaderInfo(
+                    title: agent.name, detail: status.detail, focused: id == ws.focused,
+                    agent: AgentHeaderInfo(
+                        status: status.status, attention: status.attention,
+                        label: "\(status.label) · \(RelativeAge.format(since: status.since, now: now))",
+                        branch: agent.launch.workdir.branch, resumes: agent.resumeConversation != nil))
+                continue
+            }
             guard let pane = panes[id] else { continue }
             let dir = abbreviate(pane.workingDirectory)
             let title = pane.title.isEmpty ? dir : pane.title
@@ -345,7 +425,7 @@ final class WorkspaceController {
         return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
     }
 
-    private func beep() {
+    func beep() {
         if let window { gtk_widget_error_bell(window.cast()) }
     }
 }

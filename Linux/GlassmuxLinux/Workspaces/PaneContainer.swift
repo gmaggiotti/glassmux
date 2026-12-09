@@ -3,11 +3,23 @@ import Foundation
 import GlassmuxCore
 import GlassmuxGtkShims
 
-/// What a terminal pane's header shows: an icon, its title and directory.
+/// What a pane's header shows: a shell's title and directory, or an
+/// agent's name, status and what it's doing.
 struct PaneHeaderInfo: Equatable {
     var title: String
     var detail: String
     var focused: Bool
+    var agent: AgentHeaderInfo?
+}
+
+struct AgentHeaderInfo: Equatable {
+    var status: AgentStatus
+    var attention: Attention?
+    /// "working · 3m"
+    var label: String
+    var branch: String?
+    /// Restart Agent resumes its conversation.
+    var resumes: Bool
 }
 
 /// Shows one workspace's panes, like the macOS `PaneContainerView`: every
@@ -26,11 +38,14 @@ final class PaneContainer {
     var onRatioChange: (([Bool], Double) -> Void)?
     var onResetSplit: (([Bool]) -> Void)?
     var onHeaderClick: ((PaneID) -> Void)?
+    var onAgentAction: ((PaneID, AgentAction) -> Void)?
 
     private struct Pane {
         let terminal: UnsafeMutablePointer<GtkWidget>
         let header: PaneHeader
         let dim: UnsafeMutablePointer<GtkWidget>
+        /// Pulses around an agent that's waiting for you.
+        let ring: UnsafeMutablePointer<GtkWidget>
     }
 
     private var panes: [PaneID: Pane] = [:]
@@ -53,19 +68,24 @@ final class PaneContainer {
         glassmux_pane_container_add(widget.raw, view.raw)
         let header = PaneHeader()
         header.onClick = { [weak self] in self?.onHeaderClick?(id) }
+        header.onAction = { [weak self] action in self?.onAgentAction?(id, action) }
         glassmux_pane_container_add(widget.raw, header.widget.raw)
         let dim = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0)!
         gtk_widget_add_css_class(dim, "glassmux-dim")
-        gtk_widget_set_can_target(dim, 0)  // clicks go to the terminal below
-        glassmux_pane_container_add(widget.raw, dim.raw)
-        panes[id] = Pane(terminal: view, header: header, dim: dim)
+        let ring = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0)!
+        gtk_widget_add_css_class(ring, "glassmux-ring")
+        for overlay in [dim, ring] {
+            gtk_widget_set_can_target(overlay, 0)  // clicks go to the terminal below
+            glassmux_pane_container_add(widget.raw, overlay.raw)
+        }
+        panes[id] = Pane(terminal: view, header: header, dim: dim, ring: ring)
     }
 
     /// Takes the pane's widgets out. The caller frees the terminal after:
     /// leaving the window sends it focus-leave, which needs its surface.
     func removePane(_ id: PaneID) {
         guard let pane = panes.removeValue(forKey: id) else { return }
-        for child in [pane.terminal, pane.header.widget, pane.dim] {
+        for child in [pane.terminal, pane.header.widget, pane.dim, pane.ring] {
             glassmux_pane_container_remove(child.raw)
         }
     }
@@ -80,6 +100,7 @@ final class PaneContainer {
             if let info = headers[id] { pane.header.update(info) }
             gtk_widget_set_visible(pane.header.widget, visible && headers[id] != nil ? 1 : 0)
             gtk_widget_set_visible(pane.dim, visible && showDims && id != workspace.focused ? 1 : 0)
+            gtk_widget_set_visible(pane.ring, visible && workspace.agents[id]?.status.status == .waiting ? 1 : 0)
         }
         rebuildDividers(count: workspace.tree.dividers(in: .zero, gap: Self.gap).count)
         for divider in dividers {
@@ -87,6 +108,7 @@ final class PaneContainer {
         }
         // Dims over the panes, dividers over everything so they stay grabbable.
         for pane in panes.values { glassmux_pane_container_raise(pane.dim.raw) }
+        for pane in panes.values { glassmux_pane_container_raise(pane.ring.raw) }
         for divider in dividers { glassmux_pane_container_raise(divider.widget.raw) }
         gtk_widget_queue_allocate(widget)
     }
@@ -114,6 +136,7 @@ final class PaneContainer {
             }
             place(pane.terminal, terminal)
             place(pane.dim, frame)
+            place(pane.ring, frame)
         }
         let entries = workspace.tree.dividers(in: bounds, gap: Self.gap)
         for (divider, entry) in zip(dividers, entries) where !workspace.zoomed {
@@ -155,33 +178,58 @@ private let layoutCallback: glassmux_container_layout_cb = { data, width, height
     }
 }
 
-/// A terminal pane's header: terminal icon, title, directory. Click to
-/// focus the pane.
+/// A pane's header. A shell's: terminal icon, title, directory. An
+/// agent's: robot tinted by status, name, "status · age", what it's doing,
+/// branch, and a ⋯ menu. Click to focus the pane.
 @MainActor
 private final class PaneHeader {
     let widget: UnsafeMutablePointer<GtkWidget>
     var onClick: (() -> Void)?
+    var onAction: ((AgentAction) -> Void)?
+    private let icon: UnsafeMutablePointer<GtkWidget>
     private let title: UnsafeMutablePointer<GtkWidget>
+    private let status: UnsafeMutablePointer<GtkWidget>
     private let detail: UnsafeMutablePointer<GtkWidget>
+    private let branch: UnsafeMutablePointer<GtkWidget>
+    private let menuButton: UnsafeMutablePointer<GtkWidget>
+    private let menu: UnsafeMutablePointer<GtkWidget>
     private var info: PaneHeaderInfo?
+    private var robotColor: String?
+    private var menuShape: (branch: Bool, resumes: Bool)?
 
     init() {
         widget = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6)!
         gtk_widget_add_css_class(widget, "glassmux-pane-header")
-        let icon = gtk_image_new_from_icon_name("utilities-terminal-symbolic")!
-        gtk_widget_add_css_class(icon, "dim-label")
+        icon = gtk_image_new()!
+        gtk_image_set_pixel_size(icon.cast(), 14)
         title = gtk_label_new(nil)!
         gtk_widget_add_css_class(title, "name")
+        status = gtk_label_new(nil)!
         detail = gtk_label_new(nil)!
         gtk_widget_add_css_class(detail, "dim-label")
-        for label in [title, detail] {
-            gtk_label_set_ellipsize(label.cast(), PANGO_ELLIPSIZE_START)
+        branch = gtk_label_new(nil)!
+        gtk_widget_add_css_class(branch, "dim-label")
+        for label in [title, status, detail, branch] {
             gtk_label_set_single_line_mode(label.cast(), 1)
             gtk_label_set_xalign(label.cast(), 0)
         }
-        // The title keeps its room; the directory gives way first.
+        gtk_label_set_ellipsize(title.cast(), PANGO_ELLIPSIZE_START)
+        gtk_label_set_ellipsize(detail.cast(), PANGO_ELLIPSIZE_START)
+        gtk_label_set_ellipsize(branch.cast(), PANGO_ELLIPSIZE_MIDDLE)
+        // The title keeps its room; the detail gives way first.
         gtk_widget_set_hexpand(detail, 1)
-        for child in [icon, title, detail] { gtk_box_append(widget.cast(), child) }
+
+        menuButton = gtk_menu_button_new()!
+        gtk_menu_button_set_icon_name(menuButton.cast(), "view-more-symbolic")
+        gtk_widget_add_css_class(menuButton, "flat")
+        gtk_widget_add_css_class(menuButton, "glassmux-header-menu")
+        gtk_widget_set_tooltip_text(menuButton, "Agent")
+        menu = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)!
+        let popover = gtk_popover_new()!
+        gtk_popover_set_child(popover.cast(), menu)
+        gtk_menu_button_set_popover(menuButton.cast(), popover)
+
+        for child in [icon, title, status, detail, branch, menuButton] { gtk_box_append(widget.cast(), child) }
 
         typealias ClickHandler = @convention(c) (OpaquePointer?, gint, gdouble, gdouble, gpointer?) -> Void
         let click = gtk_gesture_click_new()!
@@ -206,6 +254,64 @@ private final class PaneHeader {
         } else {
             gtk_widget_remove_css_class(widget, "focused")
         }
+        let agent = info.agent
+        for child in [status, menuButton] { gtk_widget_set_visible(child, agent == nil ? 0 : 1) }
+        gtk_widget_set_visible(branch, agent?.branch == nil ? 0 : 1)
+        guard let agent else {
+            robotColor = nil
+            gtk_image_set_from_icon_name(icon.cast(), "utilities-terminal-symbolic")
+            gtk_widget_add_css_class(icon, "dim-label")
+            return
+        }
+        gtk_widget_remove_css_class(icon, "dim-label")
+        let color = Styles.statusColor(agent.status, attention: agent.attention)
+        if color != robotColor, let texture = Styles.robot(color: color) {
+            robotColor = color
+            gtk_image_set_from_paintable(icon.cast(), texture)
+        }
+        gtk_label_set_text(status.cast(), agent.label)
+        for name in ["status-working", "status-waiting", "status-done"] { gtk_widget_remove_css_class(status, name) }
+        if let name = Styles.statusClass(agent.status, attention: agent.attention) {
+            gtk_widget_add_css_class(status, name)
+        } else {
+            gtk_widget_add_css_class(status, "dim-label")
+        }
+        gtk_label_set_text(branch.cast(), agent.branch.map { "⎇ \($0)" } ?? "")
+        rebuildMenu(branch: agent.branch != nil, resumes: agent.resumes)
+    }
+
+    private func rebuildMenu(branch: Bool, resumes: Bool) {
+        guard menuShape.map({ $0 != (branch, resumes) }) ?? true else { return }
+        menuShape = (branch, resumes)
+        while let child = gtk_widget_get_first_child(menu) { gtk_box_remove(menu.cast(), child) }
+        actions = []
+        addItem("Open Folder", .openFolder)
+        if branch { addItem("Copy Branch Name", .copyBranch) }
+        addItem(resumes ? "Resume Agent…" : "Restart Agent…", .restart)
+        addItem("Close Agent", .close)
+    }
+
+    /// One box per menu item, alive as long as the menu shows it.
+    private var actions: [Box<(PaneHeader, AgentAction)>] = []
+
+    private func addItem(_ label: String, _ action: AgentAction) {
+        let button = gtk_button_new_with_label(label)!
+        gtk_widget_add_css_class(button, "flat")
+        if let text = gtk_button_get_child(button.cast()) { gtk_label_set_xalign(text.cast(), 0) }
+        let box = Box((self, action))
+        actions.append(box)
+        typealias Clicked = @convention(c) (gpointer?, gpointer?) -> Void
+        let clicked: Clicked = { _, data in
+            MainActor.assumeIsolated {
+                let (header, action) = Unmanaged<Box<(PaneHeader, AgentAction)>>.fromOpaque(data!)
+                    .takeUnretainedValue().value
+                gtk_menu_button_popdown(header.menuButton.cast())
+                // After the popover is down: the action may close this pane.
+                onIdle { header.onAction?(action) }
+            }
+        }
+        connectSignal(button.raw, "clicked", clicked, data: Unmanaged.passUnretained(box).toOpaque())
+        gtk_box_append(menu.cast(), button)
     }
 }
 

@@ -28,12 +28,19 @@ final class TerminalPane {
 
     private let inputMethod: UnsafeMutablePointer<GtkIMContext>
     private var inputMethodState = InputMethodState()
+    /// What runs instead of the user's shell (an agent), as a C string
+    /// kept for the pane's life: libghostty holds on to it, uncopied.
+    private let command: UnsafeMutablePointer<CChar>?
+    /// Extra environment for the shell or command.
+    private let environment: [String: String]
     /// An allocation that came before the surface existed.
     private var pendingSize: (width: UInt32, height: UInt32, scale: Double)?
 
-    init(id: PaneID, workingDirectory: String) {
+    init(id: PaneID, workingDirectory: String, command: String? = nil, environment: [String: String] = [:]) {
         self.id = id
         self.workingDirectory = workingDirectory
+        self.command = command.map { strdup($0) }
+        self.environment = environment
         view = glassmux_terminal_view_new()!.assumingMemoryBound(to: GtkWidget.self)
         g_object_ref_sink(view.raw)
         inputMethod = gtk_im_multicontext_new()
@@ -59,9 +66,22 @@ final class TerminalPane {
         config.platform.egl.egl_display = glassmux_gdk_egl_display()
         config.userdata = userdata
         config.scale_factor = scale
+        // libghostty copies the environment; the strings only need to last
+        // through ghostty_surface_new.
+        let names = environment.keys.sorted()
+        let copies = names.flatMap { [strdup($0), strdup(environment[$0]!)] }
+        defer { for copy in copies { free(copy) } }
+        var variables = names.indices.map { i in
+            ghostty_env_var_s(key: copies[2 * i]!, value: copies[2 * i + 1]!)
+        }
+        config.command = UnsafePointer(command)
         let created = workingDirectory.withCString { cwd in
             config.working_directory = cwd
-            return ghostty_surface_new(app, &config)
+            return variables.withUnsafeMutableBufferPointer { buffer in
+                config.env_vars = buffer.baseAddress
+                config.env_var_count = buffer.count
+                return ghostty_surface_new(app, &config)
+            }
         }
         guard let created else {
             log("couldn't create a terminal surface")
@@ -93,6 +113,28 @@ final class TerminalPane {
         gtk_im_context_set_client_widget(inputMethod, nil)
         g_object_unref(inputMethod.raw)
         g_object_unref(view.raw)
+        free(command)
+    }
+
+    /// Types text into the terminal as a bracketed paste (`glassmux send`):
+    /// newlines stay text and no control keys slip through. Returns false
+    /// before the shell has started.
+    func paste(_ text: String) -> Bool {
+        guard let surface else { return false }
+        text.withCString { ghostty_surface_text(surface, $0, UInt(strlen($0))) }
+        return true
+    }
+
+    /// Presses and releases Enter, to submit what was pasted.
+    func pressEnter() {
+        guard let surface else { return }
+        var key = ghostty_input_key_s()
+        key.keycode = 36  // XKB keycode of Return (evdev 28 + 8)
+        key.unshifted_codepoint = 0x0D
+        for action in [GHOSTTY_ACTION_PRESS, GHOSTTY_ACTION_RELEASE] {
+            key.action = action
+            _ = ghostty_surface_key(surface, key)
+        }
     }
 
     var needsConfirmClose: Bool {

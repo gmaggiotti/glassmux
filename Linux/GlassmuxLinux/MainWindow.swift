@@ -82,7 +82,8 @@ final class MainWindow {
 
     func show() {
         gtk_window_present(gtkWindow)
-        workspaces.newWorkspace()
+        workspaces.startSocketServer()
+        if !workspaces.restoreSession() { workspaces.newWorkspace() }
         showConfigIssues()
     }
 
@@ -157,6 +158,9 @@ final class MainWindow {
             bar.cast(), button("sidebar-show-symbolic", .toggleSidebar, action: "toggle-sidebar"))
         gtk_header_bar_pack_start(
             bar.cast(), button("tab-new-symbolic", .newWorkspace, action: "new-workspace"))
+        let newAgent = button(nil, .newAgent, action: "new-agent")
+        gtk_button_set_child(newAgent.cast(), gtk_image_new_from_paintable(Styles.robot(color: Styles.quiet)))
+        gtk_header_bar_pack_start(bar.cast(), newAgent)
 
         let menuButton = gtk_menu_button_new()!
         gtk_menu_button_set_icon_name(menuButton.cast(), "open-menu-symbolic")
@@ -167,10 +171,10 @@ final class MainWindow {
         return bar
     }
 
-    private func button(_ icon: String, _ command: WorkspaceCommand, action: String)
+    private func button(_ icon: String?, _ command: WorkspaceCommand, action: String)
         -> UnsafeMutablePointer<GtkWidget>
     {
-        let button = gtk_button_new_from_icon_name(icon)!
+        let button = icon.map { gtk_button_new_from_icon_name($0)! } ?? gtk_button_new()!
         let shortcut = LinuxShortcuts.chord(for: command).map { " (\($0.label))" } ?? ""
         gtk_widget_set_tooltip_text(button, command.title.replacingOccurrences(of: "…", with: "") + shortcut)
         gtk_actionable_set_action_name(OpaquePointer(button), "glassmux.\(action)")
@@ -191,6 +195,7 @@ final class MainWindow {
             ("next-workspace", .nextWorkspace), ("previous-workspace", .previousWorkspace),
             ("toggle-sidebar", .toggleSidebar),
         ],
+        [("new-agent", .newAgent), ("jump-to-waiting-agent", .jumpToWaitingAgent)],
         [("quit", .quit)],
     ]
 

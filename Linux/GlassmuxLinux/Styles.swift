@@ -30,6 +30,16 @@ enum Styles {
             }
             .glassmux-pane-header.focused { background-color: alpha(currentColor, 0.11); }
             .glassmux-pane-header .name { font-weight: bold; }
+            .glassmux-header-menu { min-height: 0; min-width: 0; padding: 0 4px; margin: 1px 0; }
+            .glassmux-ring {
+              border: 2px solid \(waiting);
+              border-radius: 3px;
+              animation: glassmux-pulse 1.2s ease-in-out infinite alternate;
+            }
+            @keyframes glassmux-pulse {
+              from { border-color: alpha(\(waiting), 1); }
+              to { border-color: alpha(\(waiting), 0.3); }
+            }
             .glassmux-sidebar-row { padding: 4px 2px; }
             .glassmux-sidebar-row .name { font-weight: 500; }
             .glassmux-sidebar-row .caption { font-size: smaller; }

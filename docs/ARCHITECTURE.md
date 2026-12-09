@@ -844,6 +844,47 @@ and `WorkspaceController.render()` mirrors them into widgets. A
   context. The widget leaves the container before the surface is freed,
   because leaving sends focus-leave.
 
+### Agents, status and notifications (Linux, M4)
+
+The same GlassmuxCore code as macOS (`AgentWorkspace`, `Hooks`,
+`SocketServer`, `SessionSnapshot`, `EventStore`); the app side mirrors
+`App/Agents/` in `Linux/GlassmuxLinux/Agents/`.
+
+- **Main thread.** On Linux the GTK main loop owns the main thread and
+  never drains Dispatch's main queue, so `DispatchQueue.main` and
+  `MainActor.run` don't run there. Socket requests come back with
+  `onMainLoopAndWait` (a `g_idle_add` plus a semaphore); git work runs on
+  a global queue and returns with `onMainLoop`.
+- **The CLI** is built next to the app (`make build` builds both), and the
+  app finds it beside its own executable. Panes get `GLASSMUX`,
+  `GLASSMUX_WORKSPACE`, `GLASSMUX_SOCKET`, `GLASSMUX_AGENT` (agents) and
+  the CLI's directory first on `PATH`.
+- **Launching.** An agent runs as the surface's `command`
+  (`ghostty_surface_config_s.command`, `env_vars`): its command line in
+  the user's login shell (`LoginShell`), ending in a shell when it exits.
+  libghostty copies the environment but keeps the command pointer, so the
+  pane owns that string for its life. The dialog's state and rules are
+  `NewAgentForm` (GlassmuxCore, tested).
+- **`glassmux send`** uses `ghostty_surface_text`, which is a bracketed
+  paste without paste protection, then a press and release of Return
+  (XKB keycode 36).
+- **Notifications** go to `org.freedesktop.Notifications` over GDBus
+  (`Notify`, `CloseNotification`, and the `ActionInvoked`,
+  `ActivationToken` and `NotificationClosed` signals). Not
+  `GNotification`: on GNOME it goes through `org.gtk.Notifications`,
+  which drops notifications from apps without an installed .desktop file.
+  A click's activation token goes to `gtk_window_set_startup_id` before
+  the window is presented, so Wayland lets it come forward. Text and
+  when to notify: `AgentNotification` (GlassmuxCore).
+- **Status in the UI.** Agent pane headers (robot tinted by status, name,
+  "status · age", detail, branch, ⋯ menu) and a pulsing orange ring
+  (CSS animation, `can_target` off) around a waiting agent's pane.
+- **Session.** Saved on the 15 s timer and when the window closes, to
+  `session.json` in the state directory; restored at launch. Known agents
+  resume their conversation; others wait for Restart Agent.
+- **Closing an agent keeps its worktree and branch** (logged); the
+  confirm-and-clean-up dialog is M5.
+
 ### Presenting frames (`Linux/GlassmuxGtkShims`)
 
 A small C target, because a `GtkWidget` subclass is GObject macros and the
@@ -904,7 +945,8 @@ make check       # tests, lint, test-libghostty, zero-warning build
 
 - Clipboard MIME types other than text (images, Kitty's clipboard
   protocol beyond text).
-- Desktop notifications (M4). Shortcuts aren't configurable yet (M6).
+- Shortcuts aren't configurable yet (M6). No browser panes, traces or
+  cost yet; `glassmux browser` says so.
 - The resources ship Ghostty's shell-integration scripts, which are GPL.
   The macOS app ships the same scripts through libghostty-spm, unmodified
   and as separate files, and so does the Linux app; we don't copy their

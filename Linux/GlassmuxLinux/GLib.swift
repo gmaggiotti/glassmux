@@ -1,4 +1,5 @@
 import CGtk
+import Foundation
 
 // Small helpers for calling GLib and GTK's C API from Swift. The binding
 // covers the application and windows; signals and async calls on anything
@@ -51,6 +52,44 @@ func onIdle(_ body: @escaping @MainActor () -> Void) {
             MainActor.assumeIsolated { body() }
             return 0  // G_SOURCE_REMOVE
         }, Box(body).retain())
+}
+
+/// Runs `body` on the main thread from any thread, without waiting.
+///
+/// Not `DispatchQueue.main` or `MainActor.run`: on Linux the GTK main loop
+/// owns the main thread and never drains Dispatch's main queue.
+func onMainLoop(_ body: @escaping @Sendable @MainActor () -> Void) {
+    g_idle_add(
+        { data in
+            let body = Box<@Sendable @MainActor () -> Void>.take(data)
+            MainActor.assumeIsolated { body() }
+            return 0  // G_SOURCE_REMOVE
+        }, Box(body).retain())
+}
+
+/// Runs `body` on the main thread and waits for its result. Only from a
+/// background thread: the main thread would wait for itself.
+func onMainLoopAndWait<T: Sendable>(_ body: @escaping @Sendable @MainActor () -> T) -> T {
+    let slot = ResultSlot<T>()
+    onMainLoop { slot.set(body()) }
+    return slot.wait()
+}
+
+/// Hands one value from the main thread to a waiting thread.
+final class ResultSlot<T: Sendable>: @unchecked Sendable {
+    private let done = DispatchSemaphore(value: 0)
+    private var value: T?
+
+    func set(_ value: T) {
+        self.value = value
+        done.signal()
+    }
+
+    /// The semaphore orders the write before this read.
+    func wait() -> T {
+        done.wait()
+        return value!
+    }
 }
 
 /// Asks the user to choose, with a GtkAlertDialog. `completion` gets the

@@ -204,6 +204,23 @@ a close.
 → waiting → idle in the sidebar, the notification works, and the app can be
 driven headlessly with an isolated `GLASSMUX_HOME` and the CLI.
 
+> **Done (2026-12-09):** agents start from the New Agent dialog in their
+> own worktree, report status through hooks and `glassmux report`, and
+> show it in the sidebar, pane headers and a ring around waiting panes.
+> Notifications go over D-Bus, and a click focuses the agent. `report`,
+> `hook`, `ls`, `focus`, `ping` and `send` work, checked headlessly with
+> an isolated `GLASSMUX_HOME`. The session saves and restores, and agents
+> resume or restart. Changes from the plan:
+> - New Agent is Ctrl+Alt+Shift+A and Jump to Agent Needing You is
+>   Ctrl+Alt+Shift+U: Ctrl+Shift+A is Ghostty's select all, Ctrl+Shift+U
+>   the input method's Unicode entry.
+> - Closing an agent always keeps its worktree until M5's safe close.
+> - Traces and cost aren't in the Linux app yet.
+>
+> The dialog's rules (`NewAgentForm`) and notification text
+> (`AgentNotification`) are in GlassmuxCore with tests. Details are in
+> ARCHITECTURE.md → "Agents, status and notifications (Linux, M4)".
+
 ### M5: Parity and CI (1 week)
 - Light/dark/system appearance through GTK settings.
 - Safe close: refuse with uncommitted changes unless confirmed; always keep

@@ -18,6 +18,8 @@ public enum WorkspaceCommand: Hashable, Sendable {
     case selectWorkspace(Int)
     case nextWorkspace
     case previousWorkspace
+    case newAgent
+    case jumpToWaitingAgent
     case quit
 
     public var title: String {
@@ -38,6 +40,8 @@ public enum WorkspaceCommand: Hashable, Sendable {
         case let .selectWorkspace(index): "Workspace \(index + 1)"
         case .nextWorkspace: "Next Workspace"
         case .previousWorkspace: "Previous Workspace"
+        case .newAgent: "New Agent…"
+        case .jumpToWaitingAgent: "Jump to Agent Needing You"
         case .quit: "Quit"
         }
     }
@@ -136,6 +140,10 @@ public enum LinuxShortcuts {
             Shortcut(command: .nextWorkspace, chord: char("]", ctrlShift)),
             Shortcut(command: .previousWorkspace, chord: char("[", ctrlShift)),
             Shortcut(command: .quit, chord: char("q", ctrlShift)),
+            // macOS's ⇧⌘A and ⇧⌘U plus Alt: Ctrl+Shift+A is Ghostty's
+            // select all, Ctrl+Shift+U the input method's Unicode entry.
+            Shortcut(command: .newAgent, chord: char("a", ctrlAltShift)),
+            Shortcut(command: .jumpToWaitingAgent, chord: char("u", ctrlAltShift)),
         ]
         // Swap uses vim's h/k/l, with n for down: Ghostty has
         // Ctrl+Alt+Shift+J (write the screen to a file and open it).
