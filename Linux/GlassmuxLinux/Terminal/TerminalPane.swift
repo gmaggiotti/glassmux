@@ -8,15 +8,21 @@ import GlassmuxGtkShims
 /// and the input handling (keys through the input method, mouse, focus).
 @MainActor
 final class TerminalPane {
+    let id: PaneID
     /// The GlassmuxTerminalView, as a GtkWidget. We hold a reference.
     let view: UnsafeMutablePointer<GtkWidget>
     private(set) var surface: ghostty_surface_t?
     /// The window, for dialogs and window actions.
     var window: UnsafeMutablePointer<GtkWindow>?
-    /// The shell's working directory, from OSC 7.
-    private(set) var workingDirectory: String?
+    /// The shell's working directory: where it started, then OSC 7's.
+    private(set) var workingDirectory: String
+    /// What the shell or program set as its title (OSC 0/2), if anything.
+    private(set) var title = ""
 
-    var onTitleChange: ((String) -> Void)?
+    var onTitleChange: (() -> Void)?
+    var onWorkingDirectoryChange: (() -> Void)?
+    /// The terminal got keyboard focus (a click, or the app focused it).
+    var onFocus: (() -> Void)?
     /// The surface closed (the shell exited, or a close binding ran).
     var onClose: (() -> Void)?
 
@@ -25,7 +31,9 @@ final class TerminalPane {
     /// An allocation that came before the surface existed.
     private var pendingSize: (width: UInt32, height: UInt32, scale: Double)?
 
-    init() {
+    init(id: PaneID, workingDirectory: String) {
+        self.id = id
+        self.workingDirectory = workingDirectory
         view = glassmux_terminal_view_new()!.assumingMemoryBound(to: GtkWidget.self)
         g_object_ref_sink(view.raw)
         inputMethod = gtk_im_multicontext_new()
@@ -42,8 +50,9 @@ final class TerminalPane {
         pointer.map { Unmanaged<TerminalPane>.fromOpaque($0).takeUnretainedValue() }
     }
 
-    /// Starts the shell. Call once the widget is in a window.
-    func start(workingDirectory: String) {
+    /// Starts the shell in `workingDirectory`. Call once the widget is in a
+    /// window.
+    func start() {
         guard surface == nil, let app = GhosttyRuntime.shared.app else { return }
         var config = ghostty_surface_config_new()
         config.platform_tag = GHOSTTY_PLATFORM_LINUX
@@ -64,10 +73,19 @@ final class TerminalPane {
         }
         ghostty_surface_set_color_scheme(created, Appearance.shared.colorScheme)
         ghostty_surface_set_focus(created, gtk_widget_has_focus(view) != 0)
+        if !isVisible { ghostty_surface_set_occlusion(created, false) }
     }
 
     /// Frees the surface (ending the shell) and drops the widget.
     func close() {
+        // Nothing GTK delivers later (a focus change while the widget is
+        // torn down, a late resize) may reach this pane once it's gone:
+        // its handlers hold an unretained pointer to it.
+        for controller in controllers { gtk_widget_remove_controller(view, controller) }
+        controllers = []
+        g_signal_handlers_disconnect_matched(
+            inputMethod.raw, GSignalMatchType(rawValue: 16), 0, 0, nil, nil, userdata)  // G_SIGNAL_MATCH_DATA
+        glassmux_terminal_view_set_resize_callback(view.raw, nil, nil)
         if let surface {
             self.surface = nil
             ghostty_surface_free(surface)
@@ -80,6 +98,16 @@ final class TerminalPane {
     var needsConfirmClose: Bool {
         surface.map { ghostty_surface_needs_confirm_quit($0) } ?? false
     }
+
+    /// A pane nobody can see (another workspace, or behind a zoom) stops
+    /// rendering; its shell and scrollback live on.
+    func setVisible(_ visible: Bool) {
+        guard visible != isVisible else { return }
+        isVisible = visible
+        if let surface { ghostty_surface_set_occlusion(surface, visible) }
+    }
+
+    private var isVisible = true
 
     func setColorScheme(_ scheme: ghostty_color_scheme_e) {
         if let surface { ghostty_surface_set_color_scheme(surface, scheme) }
@@ -121,12 +149,17 @@ final class TerminalPane {
             }
             return true
         case GHOSTTY_ACTION_SET_TITLE:
-            onTitleChange?(String(cString: action.action.set_title.title))
+            let title = String(cString: action.action.set_title.title)
+            guard title != self.title else { return true }
+            self.title = title
+            onTitleChange?()
             return true
         case GHOSTTY_ACTION_PWD:
             let pwd = String(cString: action.action.pwd.pwd)
-            if pwd != workingDirectory { log("pwd: \(pwd)") }
+            guard pwd != workingDirectory else { return true }
+            log("pwd: \(pwd)")
             workingDirectory = pwd
+            onWorkingDirectoryChange?()
             return true
         case GHOSTTY_ACTION_MOUSE_SHAPE:
             let index = Int(action.action.mouse_shape.rawValue)
@@ -196,6 +229,13 @@ final class TerminalPane {
 
     // MARK: - Input
 
+    private var controllers: [OpaquePointer] = []
+
+    private func addController(_ controller: OpaquePointer) {
+        gtk_widget_add_controller(view, controller)
+        controllers.append(controller)
+    }
+
     private func addInputControllers() {
         let data = userdata
 
@@ -214,7 +254,7 @@ final class TerminalPane {
         }
         connectSignal(UnsafeMutableRawPointer(keys), "key-pressed", pressed, data: data)
         connectSignal(UnsafeMutableRawPointer(keys), "key-released", released, data: data)
-        gtk_widget_add_controller(view, keys)
+        addController(keys)
 
         typealias ClickHandler = @convention(c) (OpaquePointer?, gint, gdouble, gdouble, gpointer?) -> Void
         let click = gtk_gesture_click_new()!
@@ -231,7 +271,7 @@ final class TerminalPane {
         }
         connectSignal(UnsafeMutableRawPointer(click), "pressed", clickPressed, data: data)
         connectSignal(UnsafeMutableRawPointer(click), "released", clickReleased, data: data)
-        gtk_widget_add_controller(view, click)
+        addController(click)
 
         typealias MotionHandler = @convention(c) (OpaquePointer?, gdouble, gdouble, gpointer?) -> Void
         let motion = gtk_event_controller_motion_new()!
@@ -254,7 +294,7 @@ final class TerminalPane {
             }
         }
         connectSignal(UnsafeMutableRawPointer(motion), "leave", leftView, data: data)
-        gtk_widget_add_controller(view, motion)
+        addController(motion)
 
         typealias ScrollHandler = @convention(c) (OpaquePointer?, gdouble, gdouble, gpointer?) -> gboolean
         let scroll = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_BOTH_AXES)!
@@ -265,7 +305,7 @@ final class TerminalPane {
             return 1
         }
         connectSignal(UnsafeMutableRawPointer(scroll), "scroll", scrolled, data: data)
-        gtk_widget_add_controller(view, scroll)
+        addController(scroll)
 
         typealias FocusHandler = @convention(c) (OpaquePointer?, gpointer?) -> Void
         let focus = gtk_event_controller_focus_new()!
@@ -277,7 +317,7 @@ final class TerminalPane {
         }
         connectSignal(UnsafeMutableRawPointer(focus), "enter", entered, data: data)
         connectSignal(UnsafeMutableRawPointer(focus), "leave", left, data: data)
-        gtk_widget_add_controller(view, focus)
+        addController(focus)
 
         typealias IMHandler = @convention(c) (UnsafeMutablePointer<GtkIMContext>?, gpointer?) -> Void
         typealias CommitHandler =
@@ -467,6 +507,7 @@ final class TerminalPane {
             gtk_im_context_focus_out(inputMethod)
         }
         if let surface { ghostty_surface_set_focus(surface, focused) }
+        if focused { onFocus?() }
     }
 }
 

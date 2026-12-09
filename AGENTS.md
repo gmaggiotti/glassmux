@@ -114,8 +114,8 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |
 | `App/Terminal/GlassmuxTerminalView.swift` | Subclass of the package's view, with input fixes (dictation). |
 | `App/Terminal/FindBar.swift`, `App/Terminal/WorkspaceController+Find.swift` | Scrollback search: the find bar over a terminal pane and Edit → Find (⌘F, ⌘G, ⇧⌘G, ⌘E). |
-| `Linux/GlassmuxLinux/` | The GTK 4 app (in `Package.swift` only with `GLASSMUX_LINUX_APP=1`): `main.swift`, `MainWindow`, `Appearance`, `Terminal/` (`GhosttyRuntime`, `TerminalPane` with keys and input methods, `Clipboard`). |
-| `Linux/GlassmuxGtkShims/` | C: the terminal widget (presents libghostty's frames), EGL display, libghostty's path. `CLibghostty`, `CGtk4` expose the headers. |
+| `Linux/GlassmuxLinux/` | The GTK 4 app (in `Package.swift` only with `GLASSMUX_LINUX_APP=1`): `main.swift`, `MainWindow` (header bar, menu, shortcut capture), `Appearance`, `Styles` (CSS, status colors, robot icon), `Workspaces/` (`WorkspaceController`, `PaneContainer`, `KeyChords`), `Sidebar/`, `Terminal/` (`GhosttyRuntime`, `TerminalPane` with keys and input methods, `Clipboard`). Its shortcut table is `LinuxShortcuts` in GlassmuxCore. |
+| `Linux/GlassmuxGtkShims/` | C: the terminal widget (presents libghostty's frames), the pane container widget, EGL display, libghostty's path. `CLibghostty`, `CGtk4` expose the headers. |
 | `Scripts/build-libghostty.sh`, `patches/ghostty/` | Builds libghostty for Linux from the pinned Ghostty commit plus our patch (ARCHITECTURE.md → libghostty on Linux). |
 
 ## Conventions
@@ -136,6 +136,8 @@ Never touch the user's real `~/.glassmux` while testing. Use
   Ghostty's GPL shell-integration scripts.
 - **New shortcut? Add it to `GhosttyUserConfig.reservedKeys`,** or the
   terminal view may swallow it (see ARCHITECTURE.md → Reserved shortcuts).
+  On Linux, add it to `LinuxShortcuts`, on a key Ghostty's Linux defaults
+  leave free (`LinuxShortcutsTests` checks).
 - Pin dependencies exactly. libghostty's API is unstable.
 - Errors (`GlassmuxError`) tell the user what to do next.
 - Comments explain *why*, not *what*.

@@ -175,6 +175,20 @@ theme apply.
 **Done when** every shortcut works and focus lands somewhere sensible after
 a close.
 
+> **Done (2026-12-09):** workspaces, splits and the sidebar, checked by
+> hand: every shortcut, divider drag and double-click, zoom, rename,
+> closing with confirmation, and light and dark. Changes from the plan:
+> - Ghostty's own Linux bindings come first: a glassmux shortcut only
+>   takes keys Ghostty leaves free or uses for the same thing. So Ghostty's
+>   tab keys switch workspaces, Ctrl+Shift+Arrow stays Ghostty's, dividers
+>   move with Ctrl+Alt+Shift+Arrow, and swap is Ctrl+Alt+Shift+H/N/K/L (N,
+>   because Ghostty has Ctrl+Alt+Shift+J).
+> - Some desktops take Ctrl+Alt+Arrow and Ctrl+Alt+Shift+Arrow; M6's
+>   customization is the answer there.
+>
+> The shortcut table is in GlassmuxCore with tests. Details are in
+> ARCHITECTURE.md → "Workspaces, splits and sidebar (Linux, M3)".
+
 ### M4: Agents, status and notifications (1 week)
 - The socket server starts with the app; `glassmux-cli` `report`, `hook`,
   `ls`, `focus` and `ping` work against it.
