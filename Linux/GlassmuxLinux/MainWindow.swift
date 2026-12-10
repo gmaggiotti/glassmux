@@ -20,6 +20,9 @@ final class MainWindow {
     private let paned: UnsafeMutablePointer<GtkWidget>
     private let titleLabel: UnsafeMutablePointer<GtkWidget>
     private let subtitleLabel: UnsafeMutablePointer<GtkWidget>
+    private let appearanceButton = gtk_button_new()!
+    /// The stateful "appearance" action, so the menu's radio items follow.
+    private var appearanceAction: OpaquePointer?
     /// Set once the user agreed to close with programs still running.
     private var closeConfirmed = false
 
@@ -61,7 +64,13 @@ final class MainWindow {
             if let app = GhosttyRuntime.shared.app { ghostty_app_set_focus(app, active) }
         }
         Appearance.shared.onChange = { [weak self] scheme in
+            if let app = GhosttyRuntime.shared.app { ghostty_app_set_color_scheme(app, scheme) }
             self?.workspaces.setColorScheme(scheme)
+            self?.updateAppearanceButton()
+        }
+        Appearance.shared.onModeChange = { [weak self] mode in
+            guard let action = self?.appearanceAction else { return }
+            g_simple_action_set_state(action, g_variant_new_string(mode.rawValue))
         }
         addActions()
         addShortcutController()
@@ -168,6 +177,10 @@ final class MainWindow {
         gtk_widget_set_tooltip_text(menuButton, "Main Menu")
         gtk_header_bar_pack_end(bar.cast(), menuButton)
         gtk_header_bar_pack_end(bar.cast(), button("view-fullscreen-symbolic", .toggleZoom, action: "zoom-pane"))
+        gtk_widget_set_tooltip_text(appearanceButton, "Toggle Light/Dark")
+        gtk_actionable_set_action_name(OpaquePointer(appearanceButton), "glassmux.toggle-appearance")
+        gtk_header_bar_pack_end(bar.cast(), appearanceButton)
+        updateAppearanceButton()
         return bar
     }
 
@@ -179,6 +192,13 @@ final class MainWindow {
         gtk_widget_set_tooltip_text(button, command.title.replacingOccurrences(of: "…", with: "") + shortcut)
         gtk_actionable_set_action_name(OpaquePointer(button), "glassmux.\(action)")
         return button
+    }
+
+    /// The header bar's light/dark button shows where a click goes.
+    private func updateAppearanceButton() {
+        gtk_button_set_icon_name(
+            appearanceButton.cast(),
+            Appearance.shared.isDark ? "weather-clear-symbolic" : "weather-clear-night-symbolic")
     }
 
     /// The menu's commands, by section, with the action names they use.
@@ -196,7 +216,6 @@ final class MainWindow {
             ("toggle-sidebar", .toggleSidebar),
         ],
         [("new-agent", .newAgent), ("jump-to-waiting-agent", .jumpToWaitingAgent)],
-        [("quit", .quit)],
     ]
 
     private func makeMenu() -> UnsafeMutablePointer<GMenuModel> {
@@ -214,13 +233,41 @@ final class MainWindow {
             g_menu_append_section(menu, nil, UnsafeMutablePointer<GMenuModel>(part))
             g_object_unref(UnsafeMutableRawPointer(part))
         }
+        // Light and dark, as in macOS's View menu: a toggle, and the three
+        // modes as radio items (the stateful "appearance" action).
+        let appearance = g_menu_new()!
+        g_menu_append(appearance, "Toggle Light/Dark", "glassmux.toggle-appearance")
+        let modes = g_menu_new()!
+        for mode in AppearanceMode.allCases {
+            let item = g_menu_item_new(mode.title, nil)!
+            g_menu_item_set_action_and_target_value(item, "glassmux.appearance", g_variant_new_string(mode.rawValue))
+            g_menu_append_item(modes, item)
+            g_object_unref(UnsafeMutableRawPointer(item))
+        }
+        g_menu_append_submenu(appearance, "Appearance", UnsafeMutablePointer<GMenuModel>(modes))
+        g_object_unref(UnsafeMutableRawPointer(modes))
+        g_menu_append_section(menu, nil, UnsafeMutablePointer<GMenuModel>(appearance))
+        g_object_unref(UnsafeMutableRawPointer(appearance))
+
+        let quit = g_menu_new()!
+        let item = g_menu_item_new(WorkspaceCommand.quit.title, "glassmux.quit")!
+        if let accel = LinuxShortcuts.chord(for: .quit).flatMap(gtkAccelerator) {
+            g_menu_item_set_attribute_value(item, "accel", g_variant_new_string(accel))
+        }
+        g_menu_append_item(quit, item)
+        g_object_unref(UnsafeMutableRawPointer(item))
+        g_menu_append_section(menu, nil, UnsafeMutablePointer<GMenuModel>(quit))
+        g_object_unref(UnsafeMutableRawPointer(quit))
         return UnsafeMutablePointer(menu)
     }
 
     /// One `GSimpleAction` per menu command, in the window's "glassmux" group.
     private func addActions() {
         let group = g_simple_action_group_new()!
-        for (action, command) in Self.menuSections.joined() {
+        // Spelled out for Swift 6.2, which can't infer `[("quit", .quit)]` here.
+        let actions: [(action: String, command: WorkspaceCommand)] =
+            Self.menuSections.flatMap { $0 } + [(action: "quit", command: .quit)]
+        for (action, command) in actions {
             let simple = g_simple_action_new(action, nil)!
             typealias Activate = @convention(c) (gpointer?, gpointer?, gpointer?) -> Void
             let activated: Activate = { _, _, data in
@@ -236,8 +283,33 @@ final class MainWindow {
             g_action_map_add_action(OpaquePointer(group), simple)
             g_object_unref(UnsafeMutableRawPointer(simple))
         }
+        addAppearanceActions(OpaquePointer(group))
         gtk_widget_insert_action_group(gtkWindow.cast(), "glassmux", OpaquePointer(group))
         g_object_unref(UnsafeMutableRawPointer(group))
+    }
+
+    private func addAppearanceActions(_ group: OpaquePointer) {
+        typealias Activate = @convention(c) (gpointer?, OpaquePointer?, gpointer?) -> Void
+        let toggle = g_simple_action_new("toggle-appearance", nil)!
+        let toggled: Activate = { _, _, _ in MainActor.assumeIsolated { Appearance.shared.toggle() } }
+        connectSignal(UnsafeMutableRawPointer(toggle), "activate", toggled, data: nil)
+        g_action_map_add_action(group, toggle)
+        g_object_unref(UnsafeMutableRawPointer(toggle))
+
+        let type = g_variant_type_new("s")
+        defer { g_variant_type_free(type) }
+        let choose = g_simple_action_new_stateful(
+            "appearance", type, g_variant_new_string(Appearance.shared.mode.rawValue))!
+        let chosen: Activate = { _, parameter, _ in
+            guard let parameter, let raw = g_variant_get_string(parameter, nil),
+                let mode = AppearanceMode(rawValue: String(cString: raw))
+            else { return }
+            MainActor.assumeIsolated { Appearance.shared.set(mode) }
+        }
+        connectSignal(UnsafeMutableRawPointer(choose), "activate", chosen, data: nil)
+        g_action_map_add_action(group, choose)
+        appearanceAction = choose
+        g_object_unref(UnsafeMutableRawPointer(choose))  // the group keeps it
     }
 
     // MARK: - Shortcuts

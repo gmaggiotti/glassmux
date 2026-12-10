@@ -37,6 +37,10 @@ final class WorkspaceController {
     var agentDialog: NewAgentDialog?
     /// What was last written to the session file (to skip identical saves).
     var lastSavedSession: [SessionSnapshot.WorkspaceSnapshot]?
+    /// How to clean up an agent once its pane is gone. A pane that closes
+    /// without an entry (its shell exited) keeps its worktree: never
+    /// discard an agent's work without asking.
+    var cleanupOnClose: [PaneID: AgentWorkspace.CleanupOptions] = [:]
 
     /// The `glassmux` CLI that hooks and agents call: built and installed
     /// next to the app's own executable.
@@ -189,12 +193,21 @@ final class WorkspaceController {
     var allPanes: [PaneID] { list.workspaces.flatMap(\.panes) }
 
     /// Closes panes, asking first if any is running something.
+    ///
+    /// Agents with a worktree are asked about one by one afterwards (what
+    /// to do with their work), and Cancel stops there.
     func requestClose(panes ids: [PaneID], what: Closing) {
-        let busy = busyPanes(ids)
-        guard !busy.isEmpty else {
-            for id in ids { closePane(id) }
-            return
+        let agents = ids.filter { list.agent(in: $0)?.launch.workdir.repo != nil }
+        let others = ids.filter { !agents.contains($0) }
+        confirmBusy(others, what) { [weak self] in
+            for id in others { self?.closePane(id) }
+            self?.closeAgents(agents)
         }
+    }
+
+    private func confirmBusy(_ ids: [PaneID], _ what: Closing, then proceed: @escaping () -> Void) {
+        let busy = busyPanes(ids)
+        guard !busy.isEmpty else { return proceed() }
         if busy.count == 1 {
             list.focus(pane: busy[0])
             render()
@@ -206,9 +219,8 @@ final class WorkspaceController {
                 ? "A program is still running in the terminal. Closing ends it."
                 : "Programs are still running in \(busy.count) terminals. Closing ends them.",
             buttons: ["Cancel", button], cancel: 0, default: 0
-        ) { [weak self] choice in
-            guard let self, choice == 1 else { return }
-            for id in ids { self.closePane(id) }
+        ) { choice in
+            if choice == 1 { proceed() }
         }
     }
 
@@ -234,7 +246,7 @@ final class WorkspaceController {
         if case let .workspaceClosed(ws) = result, let container = containers.removeValue(forKey: ws) {
             gtk_stack_remove(widget.cast(), container.widget)
         }
-        if let agent { finishAgent(agent) }
+        if let agent { finishAgent(agent, pane: id) }
         if list.workspaces.isEmpty {
             onEmpty?()
         } else {

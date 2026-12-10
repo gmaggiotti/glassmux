@@ -233,6 +233,17 @@ driven headlessly with an isolated `GLASSMUX_HOME` and the CLI.
 
 **Done when** `make check` is green on both platforms in CI.
 
+> **Done (2026-12-09):** light, dark and system appearance (☰ menu and a
+> header bar toggle, saved in `settings.json`); safe close with macOS's
+> dialog; a `linux-app` CI job that builds libghostty (cached), runs
+> `make check` and `make smoke`, a launch smoke test under Xvfb with
+> llvmpipe. Checked by hand, and CI's steps rehearsed in the
+> `swift:6.2-noble` container, which caught a Swift 6.2 build error and
+> SwiftPM warnings worded differently there. Changes from the plan:
+> - Linux follows the desktop's light/dark by default (macOS starts dark).
+> - The core-only Linux job stays alongside `linux-app`, so a fresh clone
+>   without GTK or Zig keeps building.
+
 ### M6: Shortcut customization (1 week)
 Shared with macOS: this is [MAC_APP_PLAN.md](MAC_APP_PLAN.md) M8. Build it
 once in GlassmuxCore.
