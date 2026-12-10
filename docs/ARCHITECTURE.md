@@ -662,7 +662,7 @@ and checked in the app (`Linux/GlassmuxLinux`, M2).
   rebuilds; editing a patch rebuilds.
 - **Memory:** a `ReleaseFast` build runs one LLVM step of over 10 GB and
   can get a desktop OOM-killed. Debug with 2 jobs peaks around 3 GB in
-  about 70 s. Release builds for packaging are an M7 question. While
+  about 70 s. Release builds for packaging are a Linux M8 question. While
   developing, cap heavy builds:
   `systemd-run --user --scope -p MemoryMax=7G -p MemorySwapMax=0 <cmd>`.
 - System packages: `libgtk-4-dev`, `libegl-dev`, `libsqlite3-dev`,
