@@ -27,6 +27,10 @@ final class GhosttyRuntime {
             return false
         }
         guard let config = ghostty_config_new() else { return false }
+        if let freed = Shortcuts.freedKeysConfig() {
+            ghostty_config_load_file(config, freed.path)
+            try? FileManager.default.removeItem(at: freed)
+        }
         ghostty_config_load_default_files(config)
         ghostty_config_finalize(config)
         for index in 0..<ghostty_config_diagnostics_count(config) {

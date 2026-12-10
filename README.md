@@ -333,8 +333,8 @@ prompts. The ☰ menu lists them too.
 
 Some desktops take Ctrl+Alt+Arrow and Ctrl+Alt+Shift+Arrow to switch
 workspaces or move windows; there, use the mouse (click a pane, drag a
-divider) until shortcuts are configurable
-([M6](docs/LINUX_APP_PLAN.md)). A new pane starts in the focused pane's
+divider), or move those shortcuts ([Changing
+shortcuts](#changing-shortcuts)). A new pane starts in the focused pane's
 directory.
 
 ## Quick start
@@ -383,6 +383,56 @@ glassmux's. Every Codex agent runs the same hooks, so you trust them once
 | Full screen | ⌃⌘F |
 | Find in the terminal / next / previous | ⌘F / ⌘G / ⇧⌘G |
 | Find the selected text | ⌘E |
+
+### Changing shortcuts
+
+Rebind or free shortcuts in glassmux's `config` file (`~/.glassmux/config`
+on macOS, `~/.config/glassmux/config` on Linux, `$GLASSMUX_HOME/config` if
+set), one line each, in [Ghostty's trigger
+syntax](https://ghostty.org/docs/config/keybind). Restart glassmux to
+apply.
+
+```
+keybind = super+shift+x=split-right   # Split Right is now ⇧⌘X; ⌘D goes to the terminal
+keybind = ctrl+alt+h=focus-pane:left  # on Linux, instead of Ctrl+Alt+←
+keybind = super+e=unbind              # ⌘E does nothing in glassmux
+```
+
+- Binding an action replaces its default keys; bind it twice for two keys.
+- A key you take from another action leaves that action unbound.
+- A freed key goes to the terminal, where your own Ghostty keybinds (or
+  Ghostty's defaults) apply.
+- Modifiers are `ctrl`, `alt` (or `opt`), `shift` and `super` (or `cmd`).
+  Every shortcut needs `ctrl`, `alt` or `super`, so typing keeps working.
+- A line glassmux can't use keeps that action's default, and glassmux
+  says which line and why when it starts.
+
+| Action | macOS | Linux |
+| --- | --- | --- |
+| `new-workspace` | ⌘T | Ctrl+Shift+T |
+| `new-agent` | ⇧⌘A | Ctrl+Alt+Shift+A |
+| `rename-workspace` | — | — |
+| `close-pane` / `close-workspace` | ⌘W / ⇧⌘W | Ctrl+Shift+W / Ctrl+Alt+Shift+W |
+| `close-window` | ⌃⌘W | macOS only |
+| `toggle-sidebar` | ⌘B | Ctrl+Shift+B |
+| `toggle-trace-inspector` | ⌥⌘I | macOS only |
+| `toggle-full-screen` | ⌃⌘F | macOS only |
+| `split-right` / `split-down` | ⌘D / ⇧⌘D | Ctrl+Shift+O / Ctrl+Shift+E |
+| `open-browser` / `focus-address-bar` | ⇧⌘B / ⌘L | macOS only |
+| `zoom-pane` | ⇧⌘↩ | Ctrl+Shift+Enter |
+| `equalize-panes` | ⌃⌘= | Ctrl+Alt+= |
+| `focus-pane:left` (`right`, `up`, `down`) | ⌥⌘← … | Ctrl+Alt+← … |
+| `swap-pane:left` (`right`, `up`, `down`) | ⌥⇧⌘← … | Ctrl+Alt+Shift+H / L / K / N |
+| `move-divider:left` (`right`, `up`, `down`) | ⌃⌘← … | Ctrl+Alt+Shift+← … |
+| `focus-pane:1` … `focus-pane:9` | ⌃⌘1 … | Ctrl+Alt+1 … |
+| `focus-workspace:1` … `focus-workspace:9` | ⌘1 … | Ctrl+Shift+1 … |
+| `next-workspace` / `previous-workspace` | ⇧⌘] / ⇧⌘[ | Ctrl+Shift+] / Ctrl+Shift+[ |
+| `jump-to-waiting-agent` | ⇧⌘U | Ctrl+Alt+Shift+U |
+| `find` / `find-next` / `find-previous` | ⌘F / ⌘G / ⇧⌘G | macOS only |
+| `use-selection-for-find` | ⌘E | macOS only |
+| `quit` | ⌘Q | Ctrl+Shift+Q |
+
+Push to talk (hold ⌥Space) isn't configurable yet.
 
 ## Command line
 
@@ -512,6 +562,7 @@ worktree if it was kept. To clean up by hand:
 | --- | --- |
 | Terminal fonts, theme, keybindings | Ghostty config: `$XDG_CONFIG_HOME/ghostty/config[.ghostty]`, `~/.config/ghostty/…`, or `~/Library/Application Support/com.mitchellh.ghostty/…` |
 | glassmux state (worktrees, event log, saved session, socket) | `~/.glassmux`, or set `GLASSMUX_HOME` |
+| Shortcuts | `~/.glassmux/config` (Linux: `~/.config/glassmux/config`): see [Changing shortcuts](#changing-shortcuts) |
 | Socket path | `GLASSMUX_SOCKET` |
 | Appearance | View → Appearance (System / Light / Dark; default Dark) |
 | Trace prices (USD per million tokens) | `~/.glassmux/pricing.json` overrides or adds models: `{"claude-opus-5-5": {"input": 4, "output": 20, "cacheRead": 0.2}}` (optional `cacheWrite5m`, `cacheWrite1h`) |

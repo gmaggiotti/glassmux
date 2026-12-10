@@ -80,19 +80,32 @@ public struct GhosttyUserConfig: Equatable, Sendable {
     /// Read whichever candidate files exist.
     public static func load(
         environment: [String: String] = ProcessInfo.processInfo.environment,
-        home: URL = FileManager.default.homeDirectoryForCurrentUser
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        keybindings: Keybindings = .defaults(for: .macOS)
     ) -> GhosttyUserConfig {
         let files = candidateFiles(environment: environment, home: home).compactMap { url -> (URL, String)? in
             guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
             return (url, text)
         }
-        return compose(files)
+        return compose(files, keybindings: keybindings)
     }
 
     /// Combine config files (pure; `load` does the I/O).
-    public static func compose(_ files: [(url: URL, text: String)]) -> GhosttyUserConfig {
+    public static func compose(
+        _ files: [(url: URL, text: String)], keybindings: Keybindings = .defaults(for: .macOS)
+    ) -> GhosttyUserConfig {
         var theme: ThemeSetting?
+        // Before the user's lines, so their own Ghostty binding for a key
+        // still wins; this only drops Ghostty's built-in one, which on
+        // macOS is often an action libghostty-spm silently ignores.
         var out: [Line] = []
+        let freed = keybindings.ghosttyTriggersFreed
+        if !freed.isEmpty {
+            out.append(Line(text: "# glassmux: shortcuts you freed go to the terminal", file: nil, number: 0))
+        }
+        for trigger in freed {
+            out.append(Line(text: "keybind = \(trigger)=unbind", file: nil, number: 0))
+        }
         for (url, text) in files {
             out.append(Line(text: "# from \(url.path)", file: nil, number: 0))
             for (index, raw) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
@@ -113,52 +126,26 @@ public struct GhosttyUserConfig: Equatable, Sendable {
             }
         }
         out.append(Line(text: "# glassmux: keys the app handles itself", file: nil, number: 0))
-        for trigger in reservedKeys {
+        for trigger in reservedKeys(keybindings) {
             out.append(Line(text: "keybind = \(trigger)=unbind", file: nil, number: 0))
         }
         return GhosttyUserConfig(files: files.map(\.url), lines: out, theme: theme)
     }
 
-    /// Shortcuts glassmux owns. Ghostty binds them by default to actions
-    /// libghostty-spm doesn't implement (`toggle_fullscreen`, `quit`,
-    /// `close_surface` …), and the terminal view swallows any bound key
-    /// before the menu bar sees it. Unbinding hands them back to AppKit.
-    /// These lines come after the user's, so they win. Every menu shortcut
-    /// must be listed here.
-    public static let reservedKeys: [String] = {
-        let arrows = ["arrow_left", "arrow_right", "arrow_up", "arrow_down"]
-        let digits = (1...9).map { "digit_\($0)" }
-        return [
-            "super+ctrl+f",  // Enter Full Screen
-            "super+q",  // Quit
-            "super+w",  // Close Pane
-            "super+shift+w",  // Close Workspace
-            "super+ctrl+w",  // Close Window
-            "super+t",  // New Workspace
-            "super+shift+a",  // New Agent
-            "super+shift+u",  // Jump to Agent Needing You
-            "super+b",  // Toggle Sidebar
-            "super+alt+i",  // Toggle Trace Inspector
-            "super+d",  // Split Right
-            "super+shift+d",  // Split Down
-            "super+shift+b",  // Open Browser
-            "super+l",  // Focus Address Bar
-            "super+f",  // Find…
-            "super+g",  // Find Next
-            "super+shift+g",  // Find Previous
-            "super+e",  // Use Selection for Find
-            "super+shift+enter",  // Zoom Pane
-            "super+ctrl+equal",  // Equalize Panes
-            "super+shift+bracket_left",  // Previous Workspace
-            "super+shift+bracket_right",  // Next Workspace
-            "alt+space",  // Push to Talk (held; a key monitor takes it before the terminal)
-        ]
-            + digits.map { "super+\($0)" }  // Select Workspace N
-            + digits.map { "super+ctrl+\($0)" }  // Focus Pane N
-            + arrows.map { "super+alt+\($0)" }  // Focus Pane <dir>
-            + arrows.map { "super+alt+shift+\($0)" }  // Swap Pane <dir>
-            + arrows.map { "super+ctrl+\($0)" }  // Resize Pane <dir>
-    }()
+    /// Shortcuts glassmux owns. Ghostty binds many of them by default to
+    /// actions libghostty-spm doesn't implement (`toggle_fullscreen`,
+    /// `quit`, `close_surface` …), and the terminal view swallows any bound
+    /// key before the menu bar sees it. Unbinding hands them back to AppKit.
+    /// These lines come after the user's, so they win. They follow the
+    /// live table, so a rebound shortcut moves with it.
+    public static func reservedKeys(_ keybindings: Keybindings) -> [String] {
+        // Push to Talk is held, so a key monitor takes it, not the table.
+        let pushToTalk = keybindings.platform == .macOS ? ["alt+space"] : []
+        return keybindings.ghosttyTriggersInUse + pushToTalk
+    }
+
+    /// The default table's reserved keys.
+    public static var reservedKeys: [String] { reservedKeys(.defaults(for: .macOS)) }
 
     /// A problem libghostty reported, mapped back to the user's file.
     public struct Diagnostic: Equatable, Sendable {

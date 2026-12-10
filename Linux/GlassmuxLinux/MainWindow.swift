@@ -7,7 +7,7 @@ import Gtk
 /// The window: a header bar, the workspace sidebar, and the selected
 /// workspace's panes.
 ///
-/// Shortcuts (`LinuxShortcuts`) are checked in the capture phase, before
+/// Shortcuts (`Shortcuts`, from the config) are checked in the capture phase, before
 /// the focused terminal sees the key, so they work from the sidebar too and
 /// win over the user's Ghostty keybinds. The menu shows them.
 @MainActor
@@ -137,11 +137,21 @@ final class MainWindow {
     }
 
     private func showConfigIssues() {
-        let issues = GhosttyRuntime.shared.configIssues
-        guard !issues.isEmpty else { return }
+        let ghostty = GhosttyRuntime.shared.configIssues
+        let ours = Shortcuts.problems.map(\.message)
+        guard !ghostty.isEmpty || !ours.isEmpty else { return }
+        var parts: [String] = []
+        if !ours.isEmpty {
+            parts.append(
+                "These glassmux shortcuts kept their defaults:\n" + ours.map { "• \($0)" }.joined(separator: "\n"))
+        }
+        if !ghostty.isEmpty {
+            parts.append(
+                "These Ghostty config lines were skipped:\n" + ghostty.map { "• \($0)" }.joined(separator: "\n"))
+        }
         showChoice(
-            parent: gtkWindow, message: "Some Ghostty config lines were skipped",
-            detail: issues.map { "• \($0)" }.joined(separator: "\n"), buttons: ["OK"], cancel: 0, default: 0
+            parent: gtkWindow, message: "Some config lines were skipped", detail: parts.joined(separator: "\n\n"),
+            buttons: ["OK"], cancel: 0, default: 0
         ) { _ in }
     }
 
@@ -188,7 +198,7 @@ final class MainWindow {
         -> UnsafeMutablePointer<GtkWidget>
     {
         let button = icon.map { gtk_button_new_from_icon_name($0)! } ?? gtk_button_new()!
-        let shortcut = LinuxShortcuts.chord(for: command).map { " (\($0.label))" } ?? ""
+        let shortcut = Shortcuts.table.chord(for: command).map { " (\($0.label))" } ?? ""
         gtk_widget_set_tooltip_text(button, command.title.replacingOccurrences(of: "…", with: "") + shortcut)
         gtk_actionable_set_action_name(OpaquePointer(button), "glassmux.\(action)")
         return button
@@ -224,7 +234,7 @@ final class MainWindow {
             let part = g_menu_new()!
             for (action, command) in section {
                 let item = g_menu_item_new(command.title, "glassmux.\(action)")!
-                if let accel = LinuxShortcuts.chord(for: command).flatMap(gtkAccelerator) {
+                if let accel = Shortcuts.table.chord(for: command).flatMap(gtkAccelerator) {
                     g_menu_item_set_attribute_value(item, "accel", g_variant_new_string(accel))
                 }
                 g_menu_append_item(part, item)
@@ -251,7 +261,7 @@ final class MainWindow {
 
         let quit = g_menu_new()!
         let item = g_menu_item_new(WorkspaceCommand.quit.title, "glassmux.quit")!
-        if let accel = LinuxShortcuts.chord(for: .quit).flatMap(gtkAccelerator) {
+        if let accel = Shortcuts.table.chord(for: .quit).flatMap(gtkAccelerator) {
             g_menu_item_set_attribute_value(item, "accel", g_variant_new_string(accel))
         }
         g_menu_append_item(quit, item)
@@ -322,7 +332,7 @@ final class MainWindow {
             MainActor.assumeIsolated {
                 let main = Unmanaged<MainWindow>.fromOpaque(data!).takeUnretainedValue()
                 guard let event = gtk_event_controller_get_current_event(controller),
-                    let command = LinuxShortcuts.command(
+                    let command = Shortcuts.table.command(
                         for: keyChords(event: event, display: gtk_widget_get_display(main.gtkWindow.cast())))
                 else { return 0 }
                 main.workspaces.perform(command)

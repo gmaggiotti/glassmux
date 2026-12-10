@@ -285,6 +285,11 @@ GlassmuxCore tests cover pane kinds and the browser protocol encoding.
 itself reaches the terminal again, and GlassmuxCore tests cover the parser
 and the reserved-key list.
 
+> **Built (2026-12-09)** with the Linux port's M6 (see its note in
+> [LINUX_APP_PLAN.md](LINUX_APP_PLAN.md)): the menu and `reservedKeys`
+> follow `Keybindings`. Still to confirm on a Mac: rebinding ⌘D, restarting,
+> and ⌘D reaching the terminal.
+
 ## Working rules for the agent
 
 - After every change: `make build` (and `swift test` once it exists). Don't

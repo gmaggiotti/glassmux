@@ -1,5 +1,6 @@
 import AppKit
 import GhosttyTerminal
+import GlassmuxCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowController: MainWindowController?
@@ -9,9 +10,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // AppKit insert a second one.
         UserDefaults.standard.set(false, forKey: "NSFullScreenMenuItemEverywhere")
         AppearanceController.shared.apply()
-        let runtime = GhosttyRuntime.make()
+        // Shortcuts first: the terminal's config unbinds the keys they use.
+        let (keys, keyProblems) = Keybindings.load()
+        let runtime = GhosttyRuntime.make(config: .load(keybindings: keys))
         let controller = MainWindowController(runtime: runtime)
-        NSApp.mainMenu = MainMenu.make(workspaces: controller.workspaces, voice: controller.voice)
+        NSApp.mainMenu = MainMenu.make(workspaces: controller.workspaces, voice: controller.voice, keys: keys)
         controller.showWindow(nil)
         windowController = controller
         // Restore the last session, or start with one shell.
@@ -21,7 +24,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.workspaces.startSocketServer()
         controller.workspaces.refreshAllTraces()
         NSApp.activate()
-        if let issue = runtime.configIssue {
+        var issues: [String] = []
+        if !keyProblems.isEmpty {
+            issues.append(
+                "These glassmux shortcuts kept their defaults:\n"
+                    + keyProblems.map { "• \($0.message)" }.joined(separator: "\n"))
+        }
+        if let issue = runtime.configIssue { issues.append(issue) }
+        if !issues.isEmpty {
+            let issue = issues.joined(separator: "\n\n")
             NSLog("glassmux: config issue: %@", issue)
             controller.presentConfigIssue(issue)
         }

@@ -262,6 +262,24 @@ once in GlassmuxCore.
 **Done when** rebinding a split works after a restart on both platforms,
 and the old key reaches the terminal again.
 
+> **Built (2026-12-09):** `Keybindings` in GlassmuxCore replaces
+> `LinuxShortcuts`: named actions, defaults for both platforms, the
+> `keybind` parser and its errors, with unit tests. Both apps read
+> `Paths.config` at launch. The macOS menu takes its key equivalents from
+> the table, and `reservedKeys` follows it. Freed defaults are unbound
+> *before* the user's Ghostty config (macOS: in the generated config;
+> Linux: a small file loaded first), so the key reaches the terminal and
+> the user's own Ghostty binding still wins. Choices the plan left open:
+> - Binding an action replaces its default keys; taking another action's
+>   key unbinds that action. A key bound twice in the file keeps the
+>   first line.
+> - A shortcut must hold Ctrl, Alt or Super, so typing keeps working.
+> - Ghostty's `global:`/`all:` prefixes and key sequences are refused.
+> - Push to Talk (⌥Space) stays fixed.
+>
+> Verified headlessly: a bad line is reported with file, line and fix.
+> Pressing keys is verified by hand on Linux and by Gabe on macOS.
+
 ### M7: Packaging
 - `.deb` (`make deb`) and Flatpak (manifest in the repo) with the app, the
   CLI, `libghostty.so`, a `.desktop` file and the icon.

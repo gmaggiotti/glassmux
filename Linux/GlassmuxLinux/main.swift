@@ -7,6 +7,7 @@ import Gtk
 
 @MainActor
 func runApp() -> Int32 {
+    Shortcuts.load()  // first: freed shortcuts change libghostty's config
     guard GhosttyRuntime.shared.start() else {
         log("couldn't start libghostty")
         return 1

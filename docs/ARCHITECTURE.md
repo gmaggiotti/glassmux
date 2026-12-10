@@ -612,10 +612,15 @@ So `glassmux send <agent> <text>` = `paste(text:)` then `sendKey(.enter)`.
   Ghostty binds by default is **silently dropped**: `toggle_fullscreen`
   (Ctrl-Cmd-F), `quit` (Cmd-Q), `close_surface` (Cmd-W), and also
   `new_tab`, `new_split`, `goto_split`, `goto_tab`, `toggle_split_zoom`,
-  which are M2's shortcuts. `GhosttyUserConfig.reservedKeys` appends
-  `keybind = <key>=unbind` after the user's config, so those keys fall
-  through to our menu items. **Every shortcut glassmux adds must be listed
-  there.**
+  which are M2's shortcuts. `GhosttyUserConfig.reservedKeys(_:)` appends
+  `keybind = <key>=unbind` after the user's config for every key in the
+  live `Keybindings` table, so those keys fall through to our menu items,
+  which take their key equivalents from the same table. Default keys the
+  user freed (a rebound or `unbind` line in glassmux's `config`) are
+  unbound *before* the user's Ghostty config: Ghostty's built-in binding
+  (often an action the package drops) goes, and the user's own binding, if
+  any, still wins. **A new shortcut goes in `Keybindings`' defaults**;
+  only Push to Talk (⌥Space, held) is reserved by hand.
 - **Light/dark:** `AppearanceController` sets `NSApp.appearance` (System,
   Light or Dark, saved in UserDefaults). `AppTerminalView` reacts to the
   effective-appearance change and calls `controller.setColorScheme`, which
@@ -823,7 +828,12 @@ and `WorkspaceController.render()` mirrors them into widgets. A
   (`Styles`).
 - **Occlusion.** Panes in hidden workspaces, or behind a zoom, get
   `ghostty_surface_set_occlusion(false)` so they stop rendering.
-- **Shortcuts.** `LinuxShortcuts` (GlassmuxCore, tested) is the table. A
+- **Shortcuts.** `Keybindings` (GlassmuxCore, tested) is the table: the
+  Linux defaults plus the `keybind` lines in `~/.config/glassmux/config`,
+  read at launch (`Shortcuts` in the app). Defaults the user freed are
+  unbound in a small Ghostty config file loaded *before* the user's
+  Ghostty files (`ghostty_config_load_file`), so the key reaches the
+  terminal and the user's own Ghostty binding still wins. A
   window-level `GtkEventControllerKey` in **capture phase** sees each key
   before the terminal (and works from the sidebar). A press reads as the
   level-0 character of its keycode (`gdk_display_map_keycode`), plus a
