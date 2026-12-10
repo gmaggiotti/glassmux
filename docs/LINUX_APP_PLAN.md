@@ -175,6 +175,20 @@ theme apply.
 **Done when** every shortcut works and focus lands somewhere sensible after
 a close.
 
+> **Done (2026-12-09):** workspaces, splits and the sidebar, checked by
+> hand: every shortcut, divider drag and double-click, zoom, rename,
+> closing with confirmation, and light and dark. Changes from the plan:
+> - Ghostty's own Linux bindings come first: a glassmux shortcut only
+>   takes keys Ghostty leaves free or uses for the same thing. So Ghostty's
+>   tab keys switch workspaces, Ctrl+Shift+Arrow stays Ghostty's, dividers
+>   move with Ctrl+Alt+Shift+Arrow, and swap is Ctrl+Alt+Shift+H/N/K/L (N,
+>   because Ghostty has Ctrl+Alt+Shift+J).
+> - Some desktops take Ctrl+Alt+Arrow and Ctrl+Alt+Shift+Arrow; M6's
+>   customization is the answer there.
+>
+> The shortcut table is in GlassmuxCore with tests. Details are in
+> ARCHITECTURE.md → "Workspaces, splits and sidebar (Linux, M3)".
+
 ### M4: Agents, status and notifications (1 week)
 - The socket server starts with the app; `glassmux-cli` `report`, `hook`,
   `ls`, `focus` and `ping` work against it.
@@ -190,6 +204,23 @@ a close.
 → waiting → idle in the sidebar, the notification works, and the app can be
 driven headlessly with an isolated `GLASSMUX_HOME` and the CLI.
 
+> **Done (2026-12-09):** agents start from the New Agent dialog in their
+> own worktree, report status through hooks and `glassmux report`, and
+> show it in the sidebar, pane headers and a ring around waiting panes.
+> Notifications go over D-Bus, and a click focuses the agent. `report`,
+> `hook`, `ls`, `focus`, `ping` and `send` work, checked headlessly with
+> an isolated `GLASSMUX_HOME`. The session saves and restores, and agents
+> resume or restart. Changes from the plan:
+> - New Agent is Ctrl+Alt+Shift+A and Jump to Agent Needing You is
+>   Ctrl+Alt+Shift+U: Ctrl+Shift+A is Ghostty's select all, Ctrl+Shift+U
+>   the input method's Unicode entry.
+> - Closing an agent always keeps its worktree until M5's safe close.
+> - Traces and cost aren't in the Linux app yet.
+>
+> The dialog's rules (`NewAgentForm`) and notification text
+> (`AgentNotification`) are in GlassmuxCore with tests. Details are in
+> ARCHITECTURE.md → "Agents, status and notifications (Linux, M4)".
+
 ### M5: Parity and CI (1 week)
 - Light/dark/system appearance through GTK settings.
 - Safe close: refuse with uncommitted changes unless confirmed; always keep
@@ -201,6 +232,17 @@ driven headlessly with an isolated `GLASSMUX_HOME` and the CLI.
 - `AGENTS.md`: the Linux code map and how to verify without a screen.
 
 **Done when** `make check` is green on both platforms in CI.
+
+> **Done (2026-12-09):** light, dark and system appearance (☰ menu and a
+> header bar toggle, saved in `settings.json`); safe close with macOS's
+> dialog; a `linux-app` CI job that builds libghostty (cached), runs
+> `make check` and `make smoke`, a launch smoke test under Xvfb with
+> llvmpipe. Checked by hand, and CI's steps rehearsed in the
+> `swift:6.2-noble` container, which caught a Swift 6.2 build error and
+> SwiftPM warnings worded differently there. Changes from the plan:
+> - Linux follows the desktop's light/dark by default (macOS starts dark).
+> - The core-only Linux job stays alongside `linux-app`, so a fresh clone
+>   without GTK or Zig keeps building.
 
 ### M6: Shortcut customization (1 week)
 Shared with macOS: this is [MAC_APP_PLAN.md](MAC_APP_PLAN.md) M8. Build it
@@ -220,7 +262,58 @@ once in GlassmuxCore.
 **Done when** rebinding a split works after a restart on both platforms,
 and the old key reaches the terminal again.
 
-### M7: Packaging
+> **Built (2026-12-09):** `Keybindings` in GlassmuxCore replaces
+> `LinuxShortcuts`: named actions, defaults for both platforms, the
+> `keybind` parser and its errors, with unit tests. Both apps read
+> `Paths.config` at launch. The macOS menu takes its key equivalents from
+> the table, and `reservedKeys` follows it. Freed defaults are unbound
+> *before* the user's Ghostty config (macOS: in the generated config;
+> Linux: a small file loaded first), so the key reaches the terminal and
+> the user's own Ghostty binding still wins. Choices the plan left open:
+> - Binding an action replaces its default keys; taking another action's
+>   key unbinds that action. A key bound twice in the file keeps the
+>   first line.
+> - A shortcut must hold Ctrl, Alt or Super, so typing keeps working.
+> - Ghostty's `global:`/`all:` prefixes and key sequences are refused.
+> - Push to Talk (⌥Space) stays fixed.
+>
+> Verified headlessly: a bad line is reported with file, line and fix.
+> Pressing keys is verified by hand on Linux and by Gabe on macOS, and
+> automatically from M7 on.
+
+### M7: Functional tests
+Repeatable, headless checks of what M3–M6 verified by hand, run in CI.
+- **Harness.** `Scripts/smoke-linux.sh`'s setup moves into a sourced
+  helper: D-Bus, Xvfb with GDK's X11 backend (or the user's own display),
+  and an isolated `GLASSMUX_HOME`, `XDG_CONFIG_HOME` and socket. It
+  provides `launch` (with an optional glassmux config and Ghostty config),
+  `key <trigger>` (xdotool, aimed at the app's window), `wait_for`
+  (polling with a timeout, never fixed sleeps) and `quit`. Each test is a
+  shell function and gets a fresh app. `make functional` runs them; CI's
+  `linux-app` job runs it after `make smoke`.
+- **Real keys.** xdotool sends real X events, so a press goes through GTK,
+  the capture-phase controller and libghostty as a user's does.
+- **Assertions through the socket.** Splits, closes, focus, swap and
+  workspace selection through `glassmux ls --json`; status through
+  `report` and `hook`. Whether a key reached the terminal: the test's
+  Ghostty config binds it to `text:<marker>` while the pane runs
+  `cat > <file>`.
+- **Socket additions** where `ls` can't see the result, each useful to
+  scripts too: zoom and pane sizes, sidebar visibility, the open dialog
+  (its title and buttons, and answering it by button name, so safe close
+  and the config-problems dialog are testable), and `glassmux keys` (the
+  live shortcut table). Documented in ARCHITECTURE.md → socket protocol.
+- **First tests:** M6's rebind, unbind and bad-line cases; splits, focus,
+  swap, zoom, equalize and workspace switching; safe close (dirty, clean,
+  Cancel, several agents); appearance persisting across restarts.
+- macOS comes after Linux proves out: the same shell tests with the socket
+  assertions, keys sent through the menu path (an AppleScript keystroke,
+  which needs Accessibility) or an XCUITest target. Decide which then.
+
+**Done when** `make functional` passes locally and in CI, covers the
+first tests above, and the M6 manual checklist is no longer needed.
+
+### M8: Packaging
 - `.deb` (`make deb`) and Flatpak (manifest in the repo) with the app, the
   CLI, `libghostty.so`, a `.desktop` file and the icon.
 - "Install command-line tool" puts `glassmux` on the PATH
@@ -250,7 +343,7 @@ and the old key reaches the terminal again.
 - **Rendering in CI (low–medium).** No GPU on CI runners: smoke-test under
   `Xvfb` + `llvmpipe` and keep pixel checks out of CI.
 - **Flatpak sandbox (medium).** glassmux starts shells and agents in the
-  user's repos, which a sandbox gets in the way of. Settle this in M7
+  user's repos, which a sandbox gets in the way of. Settle this in M8
   before promising Flatpak.
 
 ## Open questions

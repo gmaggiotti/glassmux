@@ -5,11 +5,14 @@ import GlassmuxCore
 /// chain to the focused terminal view, which implements those actions.
 /// macOS adds Start Dictation and Emoji & Symbols to the Edit menu itself.
 ///
-/// Every shortcut here must also be in `GhosttyUserConfig.reservedKeys`, or
-/// the terminal view may swallow it (see docs/ARCHITECTURE.md).
+/// Shortcuts come from `Keybindings` (the user's `keybind` lines over the
+/// defaults); `GhosttyUserConfig.reservedKeys` is built from the same table,
+/// so the terminal view doesn't swallow them (see docs/ARCHITECTURE.md).
+/// Only system items (Hide, Copy, Paste, Minimize …) keep fixed keys.
 enum MainMenu {
     @MainActor
-    static func make(workspaces ws: WorkspaceController, voice: VoiceController) -> NSMenu {
+    static func make(workspaces ws: WorkspaceController, voice: VoiceController, keys: Keybindings) -> NSMenu {
+        NSMenu.keys = keys
         let appMenu = NSMenu(title: "Glassmux")
         appMenu.add("About Glassmux", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), icon: "info.circle")
         appMenu.addItem(.separator())
@@ -19,25 +22,24 @@ enum MainMenu {
             modifiers: [.command, .option], icon: "rectangle.on.rectangle.slash")
         appMenu.add("Show All", #selector(NSApplication.unhideAllApplications(_:)), icon: "eye")
         appMenu.addItem(.separator())
-        appMenu.add("Quit Glassmux", #selector(NSApplication.terminate(_:)), key: "q", icon: "power")
+        appMenu.add("Quit Glassmux", #selector(NSApplication.terminate(_:)), command: .quit, icon: "power")
 
         let fileMenu = NSMenu(title: "File")
         fileMenu.add(
-            "New Workspace", #selector(WorkspaceController.newWorkspace(_:)), key: "t",
+            "New Workspace", #selector(WorkspaceController.newWorkspace(_:)), command: .newWorkspace,
             icon: "plus.square.on.square", target: ws)
         fileMenu.add(
-            "New Agent…", #selector(WorkspaceController.newAgent(_:)), key: "a",
-            modifiers: [.command, .shift], icon: "sparkles", target: ws)
+            "New Agent…", #selector(WorkspaceController.newAgent(_:)), command: .newAgent, icon: "sparkles", target: ws)
         fileMenu.add(
             "Rename Workspace…", #selector(WorkspaceController.renameSelectedWorkspace(_:)),
             icon: "pencil", target: ws)
         fileMenu.addItem(.separator())
         fileMenu.add(
-            "Close Pane", #selector(WorkspaceController.closeFocusedPane(_:)), key: "w",
+            "Close Pane", #selector(WorkspaceController.closeFocusedPane(_:)), command: .closePane,
             icon: "xmark.square", target: ws)
         fileMenu.add(
-            "Close Workspace", #selector(WorkspaceController.closeSelectedWorkspace(_:)), key: "w",
-            modifiers: [.command, .shift], icon: "xmark.rectangle", target: ws)
+            "Close Workspace", #selector(WorkspaceController.closeSelectedWorkspace(_:)), command: .closeWorkspace,
+            icon: "xmark.rectangle", target: ws)
 
         let editMenu = NSMenu(title: "Edit")
         editMenu.add("Copy", #selector(NSText.copy(_:)), key: "c", icon: "doc.on.doc")
@@ -47,16 +49,18 @@ enum MainMenu {
         // Scrollback search in the focused terminal (libghostty's search).
         let findMenu = NSMenu(title: "Find")
         findMenu.add(
-            "Find…", #selector(WorkspaceController.findInTerminal(_:)), key: "f", icon: "magnifyingglass",
+            "Find…", #selector(WorkspaceController.findInTerminal(_:)), command: .find, icon: "magnifyingglass",
             target: ws)
         findMenu.add(
-            "Find Next", #selector(WorkspaceController.findNextInTerminal(_:)), key: "g", icon: "chevron.down",
+            "Find Next", #selector(WorkspaceController.findNextInTerminal(_:)), command: .findNext,
+            icon: "chevron.down",
             target: ws)
         findMenu.add(
-            "Find Previous", #selector(WorkspaceController.findPreviousInTerminal(_:)), key: "g",
-            modifiers: [.command, .shift], icon: "chevron.up", target: ws)
+            "Find Previous", #selector(WorkspaceController.findPreviousInTerminal(_:)), command: .findPrevious,
+            icon: "chevron.up", target: ws)
         findMenu.add(
-            "Use Selection for Find", #selector(WorkspaceController.useSelectionForFind(_:)), key: "e",
+            "Use Selection for Find", #selector(WorkspaceController.useSelectionForFind(_:)),
+            command: .useSelectionForFind,
             icon: "text.magnifyingglass", target: ws)
         editMenu.addSubmenu(findMenu, icon: "magnifyingglass")
         let voiceMenu = NSMenu(title: "Voice")
@@ -71,11 +75,11 @@ enum MainMenu {
 
         let viewMenu = NSMenu(title: "View")
         viewMenu.add(
-            "Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), key: "b",
+            "Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), command: .toggleSidebar,
             icon: "sidebar.left")
         viewMenu.add(
-            "Toggle Trace Inspector", #selector(WorkspaceController.toggleTraceInspector(_:)), key: "i",
-            modifiers: [.command, .option], icon: "chart.bar.doc.horizontal", target: ws)
+            "Toggle Trace Inspector", #selector(WorkspaceController.toggleTraceInspector(_:)),
+            command: .toggleTraceInspector, icon: "chart.bar.doc.horizontal", target: ws)
         viewMenu.addItem(.separator())
         let appearance = AppearanceController.shared
         viewMenu.add(
@@ -91,35 +95,35 @@ enum MainMenu {
         viewMenu.addItem(withTitle: "Appearance", action: nil, keyEquivalent: "").submenu = appearanceMenu
         viewMenu.addItem(.separator())
         viewMenu.add(
-            "Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), key: "f",
-            modifiers: [.command, .control], icon: "arrow.up.backward.and.arrow.down.forward.rectangle")
+            "Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), command: .toggleFullScreen,
+            icon: "arrow.up.backward.and.arrow.down.forward.rectangle")
 
         let paneMenu = NSMenu(title: "Pane")
         paneMenu.add(
-            "Split Right", #selector(WorkspaceController.splitRight(_:)), key: "d",
+            "Split Right", #selector(WorkspaceController.splitRight(_:)), command: .split(.right),
             icon: "rectangle.split.2x1", target: ws)
         paneMenu.add(
-            "Split Down", #selector(WorkspaceController.splitDown(_:)), key: "d",
-            modifiers: [.command, .shift], icon: "rectangle.split.1x2", target: ws)
+            "Split Down", #selector(WorkspaceController.splitDown(_:)), command: .split(.down),
+            icon: "rectangle.split.1x2", target: ws)
         paneMenu.add(
-            "Open Browser", #selector(WorkspaceController.openBrowser(_:)), key: "b",
-            modifiers: [.command, .shift], icon: "globe", target: ws)
+            "Open Browser", #selector(WorkspaceController.openBrowser(_:)), command: .openBrowser, icon: "globe",
+            target: ws)
         paneMenu.add(
-            "Focus Address Bar", #selector(WorkspaceController.focusAddressBar(_:)), key: "l",
+            "Focus Address Bar", #selector(WorkspaceController.focusAddressBar(_:)), command: .focusAddressBar,
             icon: "character.cursor.ibeam", target: ws)
         paneMenu.addItem(.separator())
         paneMenu.add(
-            "Zoom Pane", #selector(WorkspaceController.toggleZoom(_:)), key: "\r",
-            modifiers: [.command, .shift], icon: "arrow.up.left.and.arrow.down.right.square", target: ws)
+            "Zoom Pane", #selector(WorkspaceController.toggleZoom(_:)), command: .toggleZoom,
+            icon: "arrow.up.left.and.arrow.down.right.square", target: ws)
         paneMenu.add(
-            "Equalize Panes", #selector(WorkspaceController.equalizePanes(_:)), key: "=",
-            modifiers: [.command, .control], icon: "square.grid.2x2", target: ws)
+            "Equalize Panes", #selector(WorkspaceController.equalizePanes(_:)), command: .equalize,
+            icon: "square.grid.2x2", target: ws)
         paneMenu.addItem(.separator())
-        let arrows: [(String, String, Int)] = [
-            ("Left", "arrow.left.square", NSLeftArrowFunctionKey),
-            ("Right", "arrow.right.square", NSRightArrowFunctionKey),
-            ("Up", "arrow.up.square", NSUpArrowFunctionKey),
-            ("Down", "arrow.down.square", NSDownArrowFunctionKey),
+        let arrows: [(String, String, FocusDirection)] = [
+            ("Left", "arrow.left.square", .left),
+            ("Right", "arrow.right.square", .right),
+            ("Up", "arrow.up.square", .up),
+            ("Down", "arrow.down.square", .down),
         ]
         let focus = [
             #selector(WorkspaceController.focusPaneLeft(_:)), #selector(WorkspaceController.focusPaneRight(_:)),
@@ -135,20 +139,16 @@ enum MainMenu {
         ]
         let swapMenu = NSMenu(title: "Swap Pane")
         let resizeMenu = NSMenu(title: "Resize Pane")
-        for (i, (name, icon, key)) in arrows.enumerated() {
-            let k = String(Character(UnicodeScalar(key)!))
-            paneMenu.add(
-                "Focus Pane \(name)", focus[i], key: k, modifiers: [.command, .option], icon: icon, target: ws)
-            swapMenu.add(
-                "Swap \(name)", swap[i], key: k, modifiers: [.command, .option, .shift], icon: icon, target: ws)
-            resizeMenu.add(
-                "Move Divider \(name)", resize[i], key: k, modifiers: [.command, .control], icon: icon, target: ws)
+        for (i, (name, icon, direction)) in arrows.enumerated() {
+            paneMenu.add("Focus Pane \(name)", focus[i], command: .focus(direction), icon: icon, target: ws)
+            swapMenu.add("Swap \(name)", swap[i], command: .swap(direction), icon: icon, target: ws)
+            resizeMenu.add("Move Divider \(name)", resize[i], command: .resize(direction), icon: icon, target: ws)
         }
         let focusNumberMenu = NSMenu(title: "Focus Pane Number")
         for n in 1...9 {
             focusNumberMenu.add(
-                "Pane \(n)", #selector(WorkspaceController.focusPaneByTag(_:)), key: "\(n)",
-                modifiers: [.command, .control], icon: "\(n).square", target: ws
+                "Pane \(n)", #selector(WorkspaceController.focusPaneByTag(_:)), command: .focusPane(n - 1),
+                icon: "\(n).square", target: ws
             ).tag = n - 1
         }
         paneMenu.addItem(.separator())
@@ -164,23 +164,23 @@ enum MainMenu {
         windowMenu.add("Minimize", #selector(NSWindow.performMiniaturize(_:)), key: "m", icon: "minus.rectangle")
         windowMenu.add("Zoom", #selector(NSWindow.performZoom(_:)), icon: "arrow.up.left.and.arrow.down.right")
         windowMenu.add(
-            "Close Window", #selector(NSWindow.performClose(_:)), key: "w",
-            modifiers: [.command, .control], icon: "macwindow")
+            "Close Window", #selector(NSWindow.performClose(_:)), command: .closeWindow, icon: "macwindow")
         windowMenu.addItem(.separator())
         windowMenu.add(
-            "Next Workspace", #selector(WorkspaceController.selectNextWorkspace(_:)), key: "}",
+            "Next Workspace", #selector(WorkspaceController.selectNextWorkspace(_:)), command: .nextWorkspace,
             icon: "chevron.right.square", target: ws)
         windowMenu.add(
-            "Previous Workspace", #selector(WorkspaceController.selectPreviousWorkspace(_:)), key: "{",
+            "Previous Workspace", #selector(WorkspaceController.selectPreviousWorkspace(_:)),
+            command: .previousWorkspace,
             icon: "chevron.left.square", target: ws)
         windowMenu.add(
-            "Jump to Agent Needing You", #selector(WorkspaceController.jumpToWaitingAgent(_:)), key: "u",
-            modifiers: [.command, .shift], icon: "exclamationmark.bubble", target: ws)
+            "Jump to Agent Needing You", #selector(WorkspaceController.jumpToWaitingAgent(_:)),
+            command: .jumpToWaitingAgent, icon: "exclamationmark.bubble", target: ws)
         windowMenu.addItem(.separator())
         for n in 1...9 {
             windowMenu.add(
-                "Workspace \(n)", #selector(WorkspaceController.selectWorkspaceByTag(_:)), key: "\(n)",
-                icon: "terminal", target: ws
+                "Workspace \(n)", #selector(WorkspaceController.selectWorkspaceByTag(_:)),
+                command: .selectWorkspace(n - 1), icon: "terminal", target: ws
             ).tag = n - 1
         }
 
@@ -194,6 +194,30 @@ enum MainMenu {
 }
 
 extension NSMenu {
+    /// The table `MainMenu.make` was given, for `add(_:_:command:…)`.
+    @MainActor fileprivate static var keys = Keybindings.defaults(for: .macOS)
+
+    /// Add an item whose shortcut is the command's in the table, if any.
+    @discardableResult
+    fileprivate func add(
+        _ title: String,
+        _ action: Selector,
+        command: WorkspaceCommand,
+        icon: String,
+        target: AnyObject? = nil
+    ) -> NSMenuItem {
+        guard let chord = NSMenu.keys.chord(for: command) else {
+            return add(title, action, key: "", modifiers: [], icon: icon, target: target)
+        }
+        let (key, mods) = chord.macKeyEquivalent
+        var flags: NSEvent.ModifierFlags = []
+        if mods.contains(.super) { flags.insert(.command) }
+        if mods.contains(.ctrl) { flags.insert(.control) }
+        if mods.contains(.alt) { flags.insert(.option) }
+        if mods.contains(.shift) { flags.insert(.shift) }
+        return add(title, action, key: key, modifiers: flags, icon: icon, target: target)
+    }
+
     /// Add an item with an SF Symbol icon, matching the icons macOS shows on
     /// the items it adds itself (Start Dictation, Emoji & Symbols).
     @discardableResult

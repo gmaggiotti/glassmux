@@ -66,7 +66,7 @@ final class MainWindowController: NSWindowController {
     func presentConfigIssue(_ message: String) {
         guard let window else { return }
         let alert = NSAlert()
-        alert.messageText = "Ghostty configuration"
+        alert.messageText = "Configuration"
         alert.informativeText = message
         alert.alertStyle = .warning
         alert.beginSheetModal(for: window) { [weak self] _ in self?.workspaces.render() }

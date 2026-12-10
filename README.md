@@ -42,8 +42,8 @@ or **[build from source](#build-from-source)** · [install notes](#install) ·
 [website](https://gmaggiotti.github.io/glassmux/)
 
 **Linux (developer preview):** a native GTK 4 port is under way. Today it
-opens a terminal window with your Ghostty config; workspaces, agents and
-status come next. There's no package yet: [build it from source](#linux-developer-preview).
+has workspaces, splits, agents with live status, and notifications, with
+your Ghostty config. There's no package yet: [build it from source](#linux-developer-preview).
 Roadmap: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -267,10 +267,24 @@ Application certificate and a notarytool keychain profile, created once with
 
 ### Linux (developer preview)
 
-The Linux app is early: one window running your shell through libghostty,
-with your Ghostty config, theme, clipboard and input methods. Workspaces,
-splits and agents aren't there yet ([roadmap](docs/LINUX_APP_PLAN.md)).
-It's for trying it out and contributing, not daily use.
+The Linux app is early: workspaces, splits and a sidebar of terminals
+running through libghostty, with your Ghostty config, theme, clipboard and
+input methods. Agents (Claude Code, Codex, Gemini or any command) start
+from the New Agent dialog in their own worktree, report status to the
+sidebar, and send desktop notifications; `glassmux` CLI commands work from
+any pane, and the session comes back on the next launch. Closing an agent
+asks what to do with its worktree and branch, as on macOS. Light and dark
+follow the desktop, or pick one from the ☰ menu or the header bar
+([roadmap](docs/LINUX_APP_PLAN.md)). It's for trying it out and
+contributing, not daily use.
+
+On Linux, glassmux keeps its state in `~/.local/state/glassmux`, worktrees
+in `~/.local/share/glassmux/worktrees`, and the socket in
+`$XDG_RUNTIME_DIR`, and its settings in `~/.config/glassmux/settings.json`.
+`GLASSMUX_HOME` and `GLASSMUX_SOCKET` override them, as on macOS.
+
+`make smoke` launches the app headlessly and checks that a terminal works
+(under Xvfb with software rendering when there's no display, as CI does).
 
 Needs Swift 6.2 or later ([swift.org/install/linux](https://swift.org/install/linux)),
 and on Debian/Ubuntu:
@@ -284,6 +298,44 @@ make run         # builds and opens the Linux app
 ```
 
 `make check` runs the tests, lint and a zero-warning build, as CI does.
+
+#### Linux shortcuts
+
+The macOS set, with ⌘ becoming Ctrl+Shift as in Ghostty on Linux.
+Ghostty's own Linux bindings keep working: glassmux only takes keys
+Ghostty leaves free, or ones where Ghostty does the same thing (New
+Agent and Jump add Alt to macOS's ⇧⌘A and ⇧⌘U, since Ctrl+Shift+A is
+Ghostty's select all and Ctrl+Shift+U the input method's Unicode entry). So
+Ghostty's previous and next tab (Ctrl+Shift+← / →, Ctrl+Page Up / Down,
+Ctrl+Tab) switch workspaces, and Ctrl+Shift+↑ / ↓ still jump between
+prompts. The ☰ menu lists them too.
+
+| Action | Keys |
+| --- | --- |
+| New workspace | Ctrl+Shift+T |
+| Workspace 1–9 | Ctrl+Shift+1…9 |
+| Next / previous workspace | Ctrl+Shift+] / Ctrl+Shift+[ |
+| Rename workspace | right-click it in the sidebar |
+| Close pane | Ctrl+Shift+W |
+| Close workspace | Ctrl+Alt+Shift+W |
+| Toggle sidebar | Ctrl+Shift+B |
+| Split right / down | Ctrl+Shift+O / Ctrl+Shift+E |
+| Focus pane left/right/up/down | Ctrl+Alt+Arrow |
+| Focus pane 1–9 | Ctrl+Alt+1…9 |
+| Move divider | Ctrl+Alt+Shift+Arrow |
+| Swap pane left / down / up / right | Ctrl+Alt+Shift+H / N / K / L |
+| Zoom pane | Ctrl+Shift+Enter |
+| Equalize panes | Ctrl+Alt+= |
+| New agent | Ctrl+Alt+Shift+A |
+| Jump to agent needing you | Ctrl+Alt+Shift+U |
+| Agent actions (open folder, copy branch, resume, close) | ⋯ in its header, or right-click it in the sidebar |
+| Quit | Ctrl+Shift+Q |
+
+Some desktops take Ctrl+Alt+Arrow and Ctrl+Alt+Shift+Arrow to switch
+workspaces or move windows; there, use the mouse (click a pane, drag a
+divider), or move those shortcuts ([Changing
+shortcuts](#changing-shortcuts)). A new pane starts in the focused pane's
+directory.
 
 ## Quick start
 
@@ -331,6 +383,56 @@ glassmux's. Every Codex agent runs the same hooks, so you trust them once
 | Full screen | ⌃⌘F |
 | Find in the terminal / next / previous | ⌘F / ⌘G / ⇧⌘G |
 | Find the selected text | ⌘E |
+
+### Changing shortcuts
+
+Rebind or free shortcuts in glassmux's `config` file (`~/.glassmux/config`
+on macOS, `~/.config/glassmux/config` on Linux, `$GLASSMUX_HOME/config` if
+set), one line each, in [Ghostty's trigger
+syntax](https://ghostty.org/docs/config/keybind). Restart glassmux to
+apply.
+
+```
+keybind = super+shift+x=split-right   # Split Right is now ⇧⌘X; ⌘D goes to the terminal
+keybind = ctrl+alt+h=focus-pane:left  # on Linux, instead of Ctrl+Alt+←
+keybind = super+e=unbind              # ⌘E does nothing in glassmux
+```
+
+- Binding an action replaces its default keys; bind it twice for two keys.
+- A key you take from another action leaves that action unbound.
+- A freed key goes to the terminal, where your own Ghostty keybinds (or
+  Ghostty's defaults) apply.
+- Modifiers are `ctrl`, `alt` (or `opt`), `shift` and `super` (or `cmd`).
+  Every shortcut needs `ctrl`, `alt` or `super`, so typing keeps working.
+- A line glassmux can't use keeps that action's default, and glassmux
+  says which line and why when it starts.
+
+| Action | macOS | Linux |
+| --- | --- | --- |
+| `new-workspace` | ⌘T | Ctrl+Shift+T |
+| `new-agent` | ⇧⌘A | Ctrl+Alt+Shift+A |
+| `rename-workspace` | — | — |
+| `close-pane` / `close-workspace` | ⌘W / ⇧⌘W | Ctrl+Shift+W / Ctrl+Alt+Shift+W |
+| `close-window` | ⌃⌘W | macOS only |
+| `toggle-sidebar` | ⌘B | Ctrl+Shift+B |
+| `toggle-trace-inspector` | ⌥⌘I | macOS only |
+| `toggle-full-screen` | ⌃⌘F | macOS only |
+| `split-right` / `split-down` | ⌘D / ⇧⌘D | Ctrl+Shift+O / Ctrl+Shift+E |
+| `open-browser` / `focus-address-bar` | ⇧⌘B / ⌘L | macOS only |
+| `zoom-pane` | ⇧⌘↩ | Ctrl+Shift+Enter |
+| `equalize-panes` | ⌃⌘= | Ctrl+Alt+= |
+| `focus-pane:left` (`right`, `up`, `down`) | ⌥⌘← … | Ctrl+Alt+← … |
+| `swap-pane:left` (`right`, `up`, `down`) | ⌥⇧⌘← … | Ctrl+Alt+Shift+H / L / K / N |
+| `move-divider:left` (`right`, `up`, `down`) | ⌃⌘← … | Ctrl+Alt+Shift+← … |
+| `focus-pane:1` … `focus-pane:9` | ⌃⌘1 … | Ctrl+Alt+1 … |
+| `focus-workspace:1` … `focus-workspace:9` | ⌘1 … | Ctrl+Shift+1 … |
+| `next-workspace` / `previous-workspace` | ⇧⌘] / ⇧⌘[ | Ctrl+Shift+] / Ctrl+Shift+[ |
+| `jump-to-waiting-agent` | ⇧⌘U | Ctrl+Alt+Shift+U |
+| `find` / `find-next` / `find-previous` | ⌘F / ⌘G / ⇧⌘G | macOS only |
+| `use-selection-for-find` | ⌘E | macOS only |
+| `quit` | ⌘Q | Ctrl+Shift+Q |
+
+Push to talk (hold ⌥Space) isn't configurable yet.
 
 ## Command line
 
@@ -460,6 +562,7 @@ worktree if it was kept. To clean up by hand:
 | --- | --- |
 | Terminal fonts, theme, keybindings | Ghostty config: `$XDG_CONFIG_HOME/ghostty/config[.ghostty]`, `~/.config/ghostty/…`, or `~/Library/Application Support/com.mitchellh.ghostty/…` |
 | glassmux state (worktrees, event log, saved session, socket) | `~/.glassmux`, or set `GLASSMUX_HOME` |
+| Shortcuts | `~/.glassmux/config` (Linux: `~/.config/glassmux/config`): see [Changing shortcuts](#changing-shortcuts) |
 | Socket path | `GLASSMUX_SOCKET` |
 | Appearance | View → Appearance (System / Light / Dark; default Dark) |
 | Trace prices (USD per million tokens) | `~/.glassmux/pricing.json` overrides or adds models: `{"claude-opus-5-5": {"input": 4, "output": 20, "cacheRead": 0.2}}` (optional `cacheWrite5m`, `cacheWrite1h`) |

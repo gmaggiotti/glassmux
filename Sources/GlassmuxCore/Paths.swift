@@ -46,6 +46,10 @@ public struct Paths: Sendable {
     public let session: URL
     /// Optional price overrides for the trace inspector's cost estimates.
     public let pricing: URL
+    /// glassmux's own config: `keybind` lines (Keybindings).
+    public let config: URL
+    /// The Linux app's settings (the macOS app uses UserDefaults).
+    public let settings: URL
     /// Worktrees live under `<worktrees>/<repo-name>/<workspace>`.
     public let worktrees: URL
 
@@ -92,6 +96,8 @@ public struct Paths: Sendable {
         database = state.appendingPathComponent("state.db")
         session = state.appendingPathComponent("session.json")
         pricing = config.appendingPathComponent("pricing.json")
+        settings = config.appendingPathComponent("settings.json")
+        self.config = config.appendingPathComponent("config")
         worktrees = data.appendingPathComponent("worktrees", isDirectory: true)
         if let custom = value("GLASSMUX_SOCKET") {
             socket = URL(fileURLWithPath: custom)

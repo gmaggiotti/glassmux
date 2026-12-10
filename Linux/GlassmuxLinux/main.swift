@@ -7,6 +7,7 @@ import Gtk
 
 @MainActor
 func runApp() -> Int32 {
+    Shortcuts.load()  // first: freed shortcuts change libghostty's config
     guard GhosttyRuntime.shared.start() else {
         log("couldn't start libghostty")
         return 1
@@ -26,6 +27,9 @@ func runApp() -> Int32 {
             Appearance.shared.start()
             if let ghosttyApp = GhosttyRuntime.shared.app {
                 ghostty_app_set_color_scheme(ghosttyApp, Appearance.shared.colorScheme)
+            }
+            if let config = GhosttyRuntime.shared.config {
+                Styles.install(dim: GhosttyRuntime.dimStyle(config))
             }
             let main = MainWindow(window: window)
             MainWindow.all.append(main)
