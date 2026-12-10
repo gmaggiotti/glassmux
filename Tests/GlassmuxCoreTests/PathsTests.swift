@@ -30,6 +30,7 @@ struct PathsTests {
         #expect(p.database.path == "/home/u/.local/state/glassmux/state.db")
         #expect(p.session.path == "/home/u/.local/state/glassmux/session.json")
         #expect(p.pricing.path == "/home/u/.config/glassmux/pricing.json")
+        #expect(p.settings.path == "/home/u/.config/glassmux/settings.json")
         #expect(p.worktrees.path == "/home/u/.local/share/glassmux/worktrees")
         // No runtime directory: the socket falls back to the state directory.
         #expect(p.socket.path == "/home/u/.local/state/glassmux/glassmux.sock")

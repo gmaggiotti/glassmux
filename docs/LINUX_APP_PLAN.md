@@ -175,6 +175,20 @@ theme apply.
 **Done when** every shortcut works and focus lands somewhere sensible after
 a close.
 
+> **Done (2026-12-09):** workspaces, splits and the sidebar, checked by
+> hand: every shortcut, divider drag and double-click, zoom, rename,
+> closing with confirmation, and light and dark. Changes from the plan:
+> - Ghostty's own Linux bindings come first: a glassmux shortcut only
+>   takes keys Ghostty leaves free or uses for the same thing. So Ghostty's
+>   tab keys switch workspaces, Ctrl+Shift+Arrow stays Ghostty's, dividers
+>   move with Ctrl+Alt+Shift+Arrow, and swap is Ctrl+Alt+Shift+H/N/K/L (N,
+>   because Ghostty has Ctrl+Alt+Shift+J).
+> - Some desktops take Ctrl+Alt+Arrow and Ctrl+Alt+Shift+Arrow; M6's
+>   customization is the answer there.
+>
+> The shortcut table is in GlassmuxCore with tests. Details are in
+> ARCHITECTURE.md → "Workspaces, splits and sidebar (Linux, M3)".
+
 ### M4: Agents, status and notifications (1 week)
 - The socket server starts with the app; `glassmux-cli` `report`, `hook`,
   `ls`, `focus` and `ping` work against it.
@@ -190,6 +204,23 @@ a close.
 → waiting → idle in the sidebar, the notification works, and the app can be
 driven headlessly with an isolated `GLASSMUX_HOME` and the CLI.
 
+> **Done (2026-12-09):** agents start from the New Agent dialog in their
+> own worktree, report status through hooks and `glassmux report`, and
+> show it in the sidebar, pane headers and a ring around waiting panes.
+> Notifications go over D-Bus, and a click focuses the agent. `report`,
+> `hook`, `ls`, `focus`, `ping` and `send` work, checked headlessly with
+> an isolated `GLASSMUX_HOME`. The session saves and restores, and agents
+> resume or restart. Changes from the plan:
+> - New Agent is Ctrl+Alt+Shift+A and Jump to Agent Needing You is
+>   Ctrl+Alt+Shift+U: Ctrl+Shift+A is Ghostty's select all, Ctrl+Shift+U
+>   the input method's Unicode entry.
+> - Closing an agent always keeps its worktree until M5's safe close.
+> - Traces and cost aren't in the Linux app yet.
+>
+> The dialog's rules (`NewAgentForm`) and notification text
+> (`AgentNotification`) are in GlassmuxCore with tests. Details are in
+> ARCHITECTURE.md → "Agents, status and notifications (Linux, M4)".
+
 ### M5: Parity and CI (1 week)
 - Light/dark/system appearance through GTK settings.
 - Safe close: refuse with uncommitted changes unless confirmed; always keep
@@ -201,6 +232,17 @@ driven headlessly with an isolated `GLASSMUX_HOME` and the CLI.
 - `AGENTS.md`: the Linux code map and how to verify without a screen.
 
 **Done when** `make check` is green on both platforms in CI.
+
+> **Done (2026-12-09):** light, dark and system appearance (☰ menu and a
+> header bar toggle, saved in `settings.json`); safe close with macOS's
+> dialog; a `linux-app` CI job that builds libghostty (cached), runs
+> `make check` and `make smoke`, a launch smoke test under Xvfb with
+> llvmpipe. Checked by hand, and CI's steps rehearsed in the
+> `swift:6.2-noble` container, which caught a Swift 6.2 build error and
+> SwiftPM warnings worded differently there. Changes from the plan:
+> - Linux follows the desktop's light/dark by default (macOS starts dark).
+> - The core-only Linux job stays alongside `linux-app`, so a fresh clone
+>   without GTK or Zig keeps building.
 
 ### M6: Shortcut customization (1 week)
 Shared with macOS: this is [MAC_APP_PLAN.md](MAC_APP_PLAN.md) M8. Build it

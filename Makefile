@@ -9,7 +9,7 @@ SHELL := /bin/bash
 CLT_TESTING_PLUGINS := /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
 SWIFT_TEST_FLAGS := $(if $(filter /Library/Developer/CommandLineTools,$(shell xcode-select -p 2>/dev/null)),-Xswiftc -plugin-path -Xswiftc $(CLT_TESTING_PLUGINS))
 
-.PHONY: bootstrap test test-libghostty core lint format check
+.PHONY: bootstrap test test-libghostty core lint format check smoke
 
 ## Check the toolchain needed to build the app.
 bootstrap:
@@ -54,12 +54,15 @@ ifeq ($(shell uname -s),Linux)
 LINUX_APP := GLASSMUX_LINUX_APP=1
 LINUX_BIN := .build/debug/GlassmuxLinux
 # SwiftPM's own warnings about GTK's pkg-config flags and swift-cross-ui's
-# unused GTK 3 target. Not from our code; see ARCHITECTURE.md.
-KNOWN_SWIFTPM_WARNINGS := ^warning: '(glassmux|swift-cross-ui)': (prohibited flag|you may be able to install gtk\+-3\.0)
+# unused GTK 3 target. Not from our code; see ARCHITECTURE.md. Swift 6.2
+# prints them without the package name.
+KNOWN_SWIFTPM_WARNINGS := ^warning: ('(glassmux|swift-cross-ui)': )?(prohibited flag|you may be able to install gtk\+-3\.0)
 
-## Build the Linux app (Debug). Needs make bootstrap first.
+## Build the Linux app (Debug), and the glassmux CLI its agents and hooks
+## call, which it finds next to itself. Needs make bootstrap first.
 build:
 	$(LINUX_APP) swift build --product GlassmuxLinux
+	$(LINUX_APP) swift build --product glassmux
 
 ## What CI runs on Linux: tests, lint, the libghostty check, and a build of
 ## everything that fails on any compiler warning.
@@ -69,6 +72,11 @@ check: test lint test-libghostty
 	@if grep 'warning:' build/check.log | grep -Ev "$(KNOWN_SWIFTPM_WARNINGS)" | grep -q .; then \
 		echo "✗ build has warnings (see above)"; exit 1; fi
 	@echo "✓ make check passed"
+
+## Launch the built Linux app headlessly and check a terminal works
+## (Xvfb and software rendering when there's no display, as in CI).
+smoke: build
+	Scripts/smoke-linux.sh
 
 ## Build and launch the Linux app.
 run: build
