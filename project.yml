@@ -56,8 +56,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Glassmux
-        CFBundleShortVersionString: "0.6.0"
-        CFBundleVersion: "6"
+        CFBundleShortVersionString: "0.6.1"
+        CFBundleVersion: "7"
         LSMinimumSystemVersion: "14.0"
         NSPrincipalClass: NSApplication
         NSHighResolutionCapable: true
