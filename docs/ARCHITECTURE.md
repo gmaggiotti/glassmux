@@ -693,8 +693,8 @@ No redraw callback was needed: a new frame is announced with
 
 `make test-libghostty` (`Scripts/libghostty-smoke.c`) checks the patch
 headlessly: a surface renders, frames arrive, and reporting unhealthy
-brings CPU frames. It needs no display; without a GPU it should get
-Mesa's software renderer, which M5's CI job will confirm.
+brings CPU frames. It needs no display; without a GPU it gets Mesa's
+software renderer, as in CI's `linux-app` job.
 
 Keep the patch minimal and rebase it with every Ghostty bump (and bump the
 macOS package in the same change).
@@ -770,10 +770,15 @@ brings the window forward) with one window and one `TerminalPane`.
   libghostty's until completed or denied. Text only for now: requests for
   other MIME types complete empty. `confirm_read_clipboard_cb` (unsafe
   paste, OSC 52 read) and writes with `confirm` ask with a `GtkAlertDialog`.
-- **Light/dark.** `Appearance` reads GTK's `gtk-interface-color-scheme`
-  (GTK 4.20+, the desktop's setting) or `gtk-application-prefer-dark-theme`
-  (older GTK), passes it to `ghostty_app_set_color_scheme` and each
-  surface, and follows changes. That picks the half of a
+- **Light/dark.** A mode, as on macOS: System (the default on Linux),
+  Light or Dark, from the ☰ menu's radio items (a stateful `appearance`
+  action) or the header bar's toggle, saved in `settings.json`
+  (`AppSettings`). In System mode, `Appearance` reads GTK's
+  `gtk-interface-color-scheme` (GTK 4.20+, the desktop's setting) or
+  `gtk-application-prefer-dark-theme` (older GTK, where a pick of Light or
+  Dark overwrites the desktop's value until System is chosen again). The
+  scheme goes to `ghostty_app_set_color_scheme` and each surface, and
+  follows changes. That picks the half of a
   `theme = light:A,dark:B`. It also sets
   `gtk-application-prefer-dark-theme` to match: plain GTK (4.22) reports
   the desktop's scheme but keeps its own widgets light until the app asks
@@ -882,8 +887,20 @@ The same GlassmuxCore code as macOS (`AgentWorkspace`, `Hooks`,
 - **Session.** Saved on the 15 s timer and when the window closes, to
   `session.json` in the state directory; restored at launch. Known agents
   resume their conversation; others wait for Restart Agent.
-- **Closing an agent keeps its worktree and branch** (logged); the
-  confirm-and-clean-up dialog is M5.
+- **Safe close (M5).** Closing an agent's pane or workspace asks how,
+  with macOS's wording (`CloseAgentText`): Keep Worktree, Discard
+  Changes (only with uncommitted changes, and marked destructive) or
+  Close, and an unticked "also delete branch". `CloseAgentDialog` is a
+  window of our own because GtkAlertDialog has no checkbox. Agents are
+  asked about one by one; Cancel leaves the rest open. An agent whose
+  shell exits, and every agent when the app quits (they come back with
+  the session), keep their worktree.
+- **CI.** The `linux-app` job builds libghostty (cached on the build
+  script and patches), runs `make check`, then `make smoke`
+  (`Scripts/smoke-linux.sh`): the app under Xvfb with Mesa's llvmpipe and
+  `dbus-run-session`, an isolated `GLASSMUX_HOME` and Ghostty config, a
+  shell that must run what `glassmux send` types, frames presented, and
+  no GTK criticals.
 
 ### Presenting frames (`Linux/GlassmuxGtkShims`)
 

@@ -28,6 +28,7 @@ The retired Rust TUI is commit `4f7ff88` (`git show 4f7ff88`), for reference onl
 | Check the toolchain (Xcode 26+, xcodegen; on Linux GTK 4, EGL, and build libghostty) | `make bootstrap` |
 | Core unit tests (no Xcode needed; also runs on Linux) | `make test` |
 | Linux: headless check of the patched libghostty | `make test-libghostty` |
+| Linux: launch smoke test (headless under Xvfb when there's no display) | `make smoke` |
 | Everything CI runs: tests, lint, zero-warning build (on Linux also `test-libghostty`) | `make check` |
 | Lint / fix formatting (`swift-format`, config in `.swift-format`) | `make lint` / `make format` |
 | Build the app (Debug; on Linux the GTK app) | `make build` |
@@ -82,7 +83,28 @@ PR.
   sheet (or M4's `glassmux new`). For a one-off check, a temporary,
   never-committed launch hook in `AppDelegate` works.
 
-Never touch the user's real `~/.glassmux` while testing. Use
+- **The Linux app** works the same way, with Linux tools:
+  ```bash
+  make build        # the app and the glassmux CLI, in .build/debug
+  make smoke        # launch, socket, a shell that runs, frames, no GTK criticals
+  export GLASSMUX_HOME=$(mktemp -d) GLASSMUX_SOCKET=$(mktemp -u).sock
+  .build/debug/GlassmuxLinux 2>&1 | grep glassmux: &
+  .build/debug/glassmux ls
+  .build/debug/glassmux send shell 'echo hi > /tmp/out'   # proves the terminal runs
+  ```
+  `XDG_CONFIG_HOME` pointed at a temp dir tries Ghostty configs (and the
+  app's `settings.json`) without the user's own. Without a display,
+  `make smoke` uses Xvfb and Mesa's software renderer, as CI does; run it
+  in the `swift:6.2-noble` container to reproduce CI exactly. Watch D-Bus
+  notifications with
+  `dbus-monitor "interface='org.freedesktop.Notifications'"`. Starting an
+  agent needs the New Agent dialog; for a one-off check, a temporary,
+  never-committed hook in `MainWindow.show()` works. Linux builds of
+  libghostty and the app can each take several GB: cap them
+  (`systemd-run --user --scope -p MemoryMax=7G …`) on a busy desktop.
+
+Never touch the user's real `~/.glassmux` (on Linux, `~/.local/state/glassmux`,
+`~/.local/share/glassmux` and `~/.config/glassmux`) while testing. Use
 `GLASSMUX_HOME` set to a temp directory (`Paths(environment:)` in tests).
 
 ## Code map
@@ -114,8 +136,9 @@ Never touch the user's real `~/.glassmux` while testing. Use
 | `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |
 | `App/Terminal/GlassmuxTerminalView.swift` | Subclass of the package's view, with input fixes (dictation). |
 | `App/Terminal/FindBar.swift`, `App/Terminal/WorkspaceController+Find.swift` | Scrollback search: the find bar over a terminal pane and Edit → Find (⌘F, ⌘G, ⇧⌘G, ⌘E). |
-| `Linux/GlassmuxLinux/` | The GTK 4 app (in `Package.swift` only with `GLASSMUX_LINUX_APP=1`): `main.swift`, `MainWindow` (header bar, menu, shortcut capture), `Appearance`, `Styles` (CSS, status colors, robot icon), `Workspaces/` (`WorkspaceController`, `PaneContainer`, `KeyChords`), `Sidebar/`, `Agents/` (socket, launching and agent actions, session, `NewAgentDialog`, D-Bus `Notifier`), `Terminal/` (`GhosttyRuntime`, `TerminalPane` with keys and input methods, `Clipboard`). Its shortcut table is `LinuxShortcuts` in GlassmuxCore. |
+| `Linux/GlassmuxLinux/` | The GTK 4 app (in `Package.swift` only with `GLASSMUX_LINUX_APP=1`): `main.swift`, `MainWindow` (header bar, menu, shortcut capture), `Appearance`, `Styles` (CSS, status colors, robot icon), `Workspaces/` (`WorkspaceController`, `PaneContainer`, `KeyChords`), `Sidebar/`, `Agents/` (socket, launching and agent actions, session, `NewAgentDialog`, `CloseAgentDialog`, D-Bus `Notifier`), `Terminal/` (`GhosttyRuntime`, `TerminalPane` with keys and input methods, `Clipboard`). Its shortcut table is `LinuxShortcuts` in GlassmuxCore. |
 | `Linux/GlassmuxGtkShims/` | C: the terminal widget (presents libghostty's frames), the pane container widget, EGL display, libghostty's path. `CLibghostty`, `CGtk4` expose the headers. |
+| `Scripts/smoke-linux.sh` | `make smoke`: launches the Linux app headlessly (Xvfb, llvmpipe) and checks a terminal works; CI runs it. |
 | `Scripts/build-libghostty.sh`, `patches/ghostty/` | Builds libghostty for Linux from the pinned Ghostty commit plus our patch (ARCHITECTURE.md → libghostty on Linux). |
 
 ## Conventions

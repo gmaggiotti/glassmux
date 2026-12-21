@@ -251,10 +251,40 @@ extension WorkspaceController {
         }
     }
 
-    /// An agent's pane is gone. Its worktree and branch are kept: nothing
-    /// an agent did is thrown away without asking (asking comes in M5).
-    func finishAgent(_ agent: PaneAgent) {
-        let kept = agent.launch.workdir.repo != nil ? "kept worktree \(agent.launch.workdir.dir.path)" : ""
-        record(agent.name, kind: "closed", detail: kept)
+    /// Closes agents one by one, asking each how (see `CloseAgentDialog`).
+    func closeAgents(_ ids: [PaneID]) {
+        guard let id = ids.first else { return }
+        guard let agent = list.agent(in: id) else { return closeAgents(Array(ids.dropFirst())) }
+        list.focus(pane: id)
+        render()
+        let workdir = agent.launch.workdir
+        let dirty = FileManager.default.fileExists(atPath: workdir.dir.path) ? Git.dirtySummary(workdir.dir) : nil
+        let commits = workdir.branch.flatMap { branch in workdir.repo.flatMap { Git.commitsOnlyOn(branch, in: $0) } }
+        let text = CloseAgentText(
+            agent: agent.name, worktree: abbreviate(workdir.dir.path),
+            checkout: workdir.repo.map { abbreviate($0.path) },
+            branch: workdir.branch, dirty: dirty, commits: commits)
+        CloseAgentDialog.ask(text, dirty: dirty != nil, parent: window) { [weak self] options in
+            guard let self, let options else { return }  // Cancel: leave the rest open
+            self.cleanupOnClose[id] = options
+            self.closePane(id)
+            self.closeAgents(Array(ids.dropFirst()))
+        }
+    }
+
+    /// An agent's pane is gone: clean up its worktree as the user chose, or
+    /// keep everything if they weren't asked (its shell exited).
+    func finishAgent(_ agent: PaneAgent, pane: PaneID) {
+        let options = cleanupOnClose.removeValue(forKey: pane) ?? .init(keepWorktree: true)
+        do {
+            let notes = try AgentWorkspace.cleanup(agent.launch.workdir, options: options)
+            record(agent.name, kind: "closed", detail: notes.joined(separator: "; "))
+        } catch {
+            record(agent.name, kind: "closed", detail: "cleanup failed: \(error.localizedDescription)")
+            showChoice(
+                parent: window, message: "Couldn't clean up “\(agent.name)”", detail: error.localizedDescription,
+                buttons: ["OK"], cancel: 0, default: 0
+            ) { _ in }
+        }
     }
 }

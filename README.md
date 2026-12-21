@@ -273,13 +273,18 @@ input methods. Agents (Claude Code, Codex, Gemini or any command) start
 from the New Agent dialog in their own worktree, report status to the
 sidebar, and send desktop notifications; `glassmux` CLI commands work from
 any pane, and the session comes back on the next launch. Closing an agent
-always keeps its worktree for now ([roadmap](docs/LINUX_APP_PLAN.md)).
-It's for trying it out and contributing, not daily use.
+asks what to do with its worktree and branch, as on macOS. Light and dark
+follow the desktop, or pick one from the ☰ menu or the header bar
+([roadmap](docs/LINUX_APP_PLAN.md)). It's for trying it out and
+contributing, not daily use.
 
 On Linux, glassmux keeps its state in `~/.local/state/glassmux`, worktrees
 in `~/.local/share/glassmux/worktrees`, and the socket in
-`$XDG_RUNTIME_DIR`. `GLASSMUX_HOME` and `GLASSMUX_SOCKET` override them,
-as on macOS.
+`$XDG_RUNTIME_DIR`, and its settings in `~/.config/glassmux/settings.json`.
+`GLASSMUX_HOME` and `GLASSMUX_SOCKET` override them, as on macOS.
+
+`make smoke` launches the app headlessly and checks that a terminal works
+(under Xvfb with software rendering when there's no display, as CI does).
 
 Needs Swift 6.2 or later ([swift.org/install/linux](https://swift.org/install/linux)),
 and on Debian/Ubuntu:

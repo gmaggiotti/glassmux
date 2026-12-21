@@ -43,9 +43,8 @@ jobs:
         run: make check
 
   linux:
-    # GlassmuxCore and the CLI on Linux (docs/LINUX_APP_PLAN.md). Lint runs in
-    # the macOS job only: the sources are the same, and two swift-format
-    # versions could disagree.
+    # GlassmuxCore and the CLI on Linux alone, as a fresh clone builds them:
+    # no GTK, no Zig (docs/LINUX_APP_PLAN.md). The app is linux-app's job.
     runs-on: ubuntu-latest
     container: swift:6.2-noble
     timeout-minutes: 20
@@ -70,3 +69,44 @@ jobs:
 
       - name: make test
         run: make test
+
+  linux-app:
+    # The GTK app (docs/LINUX_APP_PLAN.md): libghostty built from the pinned
+    # Ghostty commit, then make check (tests, lint, the libghostty check, a
+    # zero-warning build) and a launch smoke test under Xvfb with Mesa's
+    # software renderer.
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system packages
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq make git curl xz-utils pkg-config \
+            libsqlite3-dev libgtk-4-dev libegl-dev xvfb dbus libgl1-mesa-dri
+
+      # The build script's pins and our patch decide what gets built.
+      - name: Cache libghostty
+        uses: actions/cache@v4
+        with:
+          path: |
+            vendor/libghostty-linux
+            vendor/zig-*
+          key: libghostty-${{ runner.os }}-${{ hashFiles('Scripts/build-libghostty.sh', 'patches/ghostty/*.patch') }}
+
+      - name: Build libghostty
+        run: Scripts/build-libghostty.sh
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: .build
+          key: spm-linux-app-${{ hashFiles('Package.swift') }}
+
+      - name: make check
+        run: make check
+
+      - name: Launch smoke test
+        run: make smoke
