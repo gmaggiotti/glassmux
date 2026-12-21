@@ -299,6 +299,18 @@ public struct KeyChord: Hashable, Sendable {
         return parts.joined(separator: "+")
     }
 
+    /// Every trigger Ghostty might have this chord bound under, to unbind
+    /// it. Ghostty keeps a key's position (`digit_1`, `bracket_left`) and
+    /// the character it types (`1`, `[`) as separate triggers: unbinding
+    /// one leaves the other bound, and its defaults use both kinds.
+    public var ghosttyTriggers: [String] {
+        let trigger = ghosttyTrigger
+        guard case let .character(character) = key, character != " " else { return [trigger] }
+        let name = trigger.split(separator: "+").last.map(String.init) ?? ""
+        guard name.count > 1 else { return [trigger] }
+        return [trigger, trigger.dropLast(name.count) + String(character)]
+    }
+
     // MARK: - macOS menus
 
     /// How a macOS menu item spells this chord: its key equivalent and
@@ -395,13 +407,13 @@ public struct Keybindings: Equatable, Sendable {
     /// Triggers glassmux handles, so the terminal mustn't (macOS's
     /// libghostty swallows any key Ghostty binds).
     public var ghosttyTriggersInUse: [String] {
-        shortcuts.map(\.chord.ghosttyTrigger)
+        shortcuts.flatMap(\.chord.ghosttyTriggers)
     }
 
     /// Default triggers the user freed: they belong to the terminal now.
     public var ghosttyTriggersFreed: [String] {
         let used = Set(shortcuts.map(\.chord))
-        return defaultChords.filter { !used.contains($0) }.map(\.ghosttyTrigger)
+        return defaultChords.filter { !used.contains($0) }.flatMap(\.ghosttyTriggers)
     }
 
     // MARK: - The config file

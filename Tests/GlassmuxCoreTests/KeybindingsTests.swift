@@ -121,6 +121,20 @@ struct KeybindingParserTests {
         }
     }
 
+    @Test func unbindsAKeyByPositionAndCharacter() throws {
+        #expect(try KeyChord(trigger: "super+1").ghosttyTriggers == ["super+digit_1", "super+1"])
+        #expect(
+            try KeyChord(trigger: "super+shift+[").ghosttyTriggers == ["super+shift+bracket_left", "super+shift+["])
+        #expect(try KeyChord(trigger: "ctrl+alt+=").ghosttyTriggers == ["ctrl+alt+equal", "ctrl+alt+="])
+        // One name covers these.
+        for trigger in ["super+d", "super+shift+enter", "ctrl+alt+arrow_left", "alt+space"] {
+            #expect(try KeyChord(trigger: trigger).ghosttyTriggers == [trigger])
+        }
+        // Freed keys too, or Ghostty's own binding would keep them.
+        let (table, _) = parse("keybind = super+1=unbind", .macOS)
+        #expect(table.ghosttyTriggersFreed == ["super+digit_1", "super+1"])
+    }
+
     @Test func actionNamesRoundTrip() {
         for command in WorkspaceCommand.all {
             #expect(WorkspaceCommand(name: command.name) == command)
@@ -240,6 +254,10 @@ struct MacKeybindingTests {
             ] + digits.map { "super+\($0)" } + digits.map { "super+ctrl+\($0)" }
             + arrows.map { "super+alt+\($0)" } + arrows.map { "super+alt+shift+\($0)" }
             + arrows.map { "super+ctrl+\($0)" }
+            // The same keys by character: Ghostty's defaults for ⌘1–9, ⇧⌘[,
+            // ⇧⌘] and ⌃⌘= are bound that way, and position names miss them.
+            + (1...9).map { "super+\($0)" } + (1...9).map { "super+ctrl+\($0)" }
+            + ["super+shift+[", "super+shift+]", "super+ctrl+="]
         #expect(Set(GhosttyUserConfig.reservedKeys) == Set(before))
         #expect(GhosttyUserConfig.reservedKeys.count == before.count)
     }

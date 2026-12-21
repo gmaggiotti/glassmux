@@ -615,7 +615,10 @@ So `glassmux send <agent> <text>` = `paste(text:)` then `sendKey(.enter)`.
   which are M2's shortcuts. `GhosttyUserConfig.reservedKeys(_:)` appends
   `keybind = <key>=unbind` after the user's config for every key in the
   live `Keybindings` table, so those keys fall through to our menu items,
-  which take their key equivalents from the same table. Default keys the
+  which take their key equivalents from the same table. Digits and
+  punctuation need two lines, by position (`super+digit_1`) and by
+  character (`super+1`): Ghostty treats them as separate bindings. Default
+  keys the
   user freed (a rebound or `unbind` line in glassmux's `config`) are
   unbound *before* the user's Ghostty config: Ghostty's built-in binding
   (often an action the package drops) goes, and the user's own binding, if

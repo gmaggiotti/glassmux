@@ -2,6 +2,12 @@
 
 Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/releases).
 
+## Unreleased
+
+- ⌘1–⌘9 (go to a workspace), ⇧⌘[ and ⇧⌘] (previous and next workspace) and
+  ⌃⌘= (equalize panes) work while a terminal is focused. The terminal was
+  taking those keys and doing nothing with them.
+
 ## 0.6.0 (2026-12-20)
 
 - Change glassmux's keyboard shortcuts. Add lines like
