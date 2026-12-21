@@ -2,6 +2,18 @@
 
 Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/releases).
 
+## 0.6.0 (2026-12-20)
+
+- Change glassmux's keyboard shortcuts. Add lines like
+  `keybind = super+shift+x=split-right` to `~/.glassmux/config` and restart.
+  An action can have several keys, `unbind` frees a key for the terminal, and
+  a line glassmux can't use is reported when it starts. The README lists every
+  action under Changing shortcuts. The default shortcuts haven't changed.
+- The Linux app, built from source, now has workspaces, splits, a sidebar,
+  agents with live status and notifications, session restore, light and dark,
+  and safe close. There's no Linux package yet: this release's download is
+  for the Mac.
+
 ## 0.5.1 (2026-12-06)
 
 - Find in the terminal. ⌘F opens a find bar over the focused pane:
