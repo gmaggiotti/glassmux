@@ -7,6 +7,8 @@ Preview builds are on [GitHub Releases](https://github.com/gmaggiotti/glassmux/r
 - ⌘1–⌘9 (go to a workspace), ⇧⌘[ and ⇧⌘] (previous and next workspace) and
   ⌃⌘= (equalize panes) work while a terminal is focused. The terminal was
   taking those keys and doing nothing with them.
+- Switching workspaces several times very quickly no longer leaves glassmux
+  jumping between them on its own.
 
 ## 0.6.0 (2026-12-20)
 
