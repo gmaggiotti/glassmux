@@ -24,13 +24,17 @@ declare -A ZIG_SHA256=(
 # get a busy desktop OOM-killed. Override with JOBS=n and OPTIMIZE=mode.
 JOBS=${JOBS:-2}
 OPTIMIZE=${OPTIMIZE:-Debug}
+# Not Zig's default, the building machine's own CPU: CI caches the library
+# and reuses it on runners with older CPUs, where it died with an illegal
+# instruction. CPU=native is faster to run, on this machine only.
+CPU=${CPU:-baseline}
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 vendor=$root/vendor
 out=$vendor/libghostty-linux
 stamp=$out/.stamp
 patches=("$root"/patches/ghostty/*.patch)
-want="$GHOSTTY_COMMIT $OPTIMIZE $(cat "${patches[@]}" | sha256sum | cut -c1-16)"
+want="$GHOSTTY_COMMIT $OPTIMIZE $CPU $(cat "${patches[@]}" | sha256sum | cut -c1-16)"
 
 if [[ -f $stamp && $(cat "$stamp") == "$want" ]]; then
   echo "libghostty $GHOSTTY_COMMIT ($OPTIMIZE) is already built in $out"
@@ -81,7 +85,7 @@ for patch in "${patches[@]}"; do
 done
 
 echo "Building libghostty ($OPTIMIZE, $JOBS jobs)..."
-(cd "$src" && "$zig" build -Dapp-runtime=none -Doptimize="$OPTIMIZE" \
+(cd "$src" && "$zig" build -Dapp-runtime=none -Doptimize="$OPTIMIZE" -Dcpu="$CPU" \
   -j"$JOBS" --summary failures)
 
 rm -rf "$out"
