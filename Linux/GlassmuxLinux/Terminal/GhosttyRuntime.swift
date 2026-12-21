@@ -55,6 +55,23 @@ final class GhosttyRuntime {
         return true
     }
 
+    /// How to veil unfocused panes, from the user's Ghostty config:
+    /// `unfocused-split-fill` (else the background) at
+    /// 1 − `unfocused-split-opacity`, as Ghostty's own apps do.
+    static func dimStyle(_ config: ghostty_config_t) -> (color: ghostty_config_color_s, alpha: Double) {
+        var opacity = 0.7
+        _ = get(config, "unfocused-split-opacity", &opacity)
+        var color = ghostty_config_color_s(r: 40, g: 44, b: 52)
+        if !get(config, "unfocused-split-fill", &color) { _ = get(config, "background", &color) }
+        return (color, 1 - opacity)
+    }
+
+    private static func get<T>(_ config: ghostty_config_t, _ key: String, _ value: inout T) -> Bool {
+        withUnsafeMutablePointer(to: &value) { pointer in
+            ghostty_config_get(config, pointer, key, UInt(key.utf8.count))
+        }
+    }
+
     func tick() {
         if let app { ghostty_app_tick(app) }
     }
@@ -99,9 +116,33 @@ private let actionCallback: ghostty_runtime_action_cb = { app, target, action in
     MainActor.assumeIsolated {
         switch action.tag {
         case GHOSTTY_ACTION_QUIT:
-            g_application_quit(g_application_get_default())
+            // Through the window, which asks first if programs are running.
+            for window in MainWindow.all { window.workspaces.perform(.quit) }
             return true
-        case GHOSTTY_ACTION_COLOR_CHANGE, GHOSTTY_ACTION_CONFIG_CHANGE:
+        case GHOSTTY_ACTION_CONFIG_CHANGE:
+            // The app's config changes with light/dark (a `theme =
+            // light:A,dark:B`) and on reload: re-read the dim color.
+            if target.tag == GHOSTTY_TARGET_APP {
+                Styles.install(dim: GhosttyRuntime.dimStyle(action.action.config_change.config))
+            }
+            return true
+        case GHOSTTY_ACTION_COLOR_CHANGE:
+            return true
+        case GHOSTTY_ACTION_GOTO_TAB:
+            // Ghostty's tabs are glassmux's workspaces: its previous/next
+            // tab bindings (Ctrl+Shift+Left/Right, Ctrl+Page Up/Down,
+            // Ctrl+Tab) switch workspaces. A numbered tab is left
+            // unhandled, so Ghostty's Alt+1…9 reach the shell.
+            let command: WorkspaceCommand
+            switch action.action.goto_tab {
+            case GHOSTTY_GOTO_TAB_PREVIOUS: command = .previousWorkspace
+            case GHOSTTY_GOTO_TAB_NEXT: command = .nextWorkspace
+            default: return false
+            }
+            guard let window = MainWindow.all.first, window.workspaces.list.workspaces.count > 1 else {
+                return false
+            }
+            window.workspaces.perform(command)
             return true
         default:
             guard target.tag == GHOSTTY_TARGET_SURFACE, let surface = target.target.surface,

@@ -19,6 +19,7 @@ final class Appearance {
     func start() {
         guard let settings = gtk_settings_get_default() else { return }
         colorScheme = Self.read(settings)
+        Self.applyToTheme(colorScheme, settings)
         typealias NotifyHandler = @convention(c) (gpointer?, gpointer?, gpointer?) -> Void
         let changed: NotifyHandler = { _, _, _ in
             MainActor.assumeIsolated {
@@ -27,6 +28,7 @@ final class Appearance {
                 let scheme = Appearance.read(settings)
                 guard scheme != appearance.colorScheme else { return }
                 appearance.colorScheme = scheme
+                Appearance.applyToTheme(scheme, settings)
                 log("color scheme: \(scheme == GHOSTTY_COLOR_SCHEME_DARK ? "dark" : "light")")
                 appearance.onChange?(scheme)
             }
@@ -34,6 +36,21 @@ final class Appearance {
         for property in [Self.schemeProperty, Self.preferDarkProperty] {
             connectSignal(UnsafeMutableRawPointer(settings), "notify::\(property)", changed, data: nil)
         }
+    }
+
+    /// Plain GTK reports the desktop's scheme but keeps its own theme
+    /// light until the app asks for dark (libadwaita apps get this done for
+    /// them). Asking also overrides a stale
+    /// `gtk-application-prefer-dark-theme` in the user's settings.ini.
+    /// On GTK before 4.20 that setting is also what we read, so this
+    /// writes back the value just read and changes nothing.
+    private static func applyToTheme(_ scheme: ghostty_color_scheme_e, _ settings: OpaquePointer) {
+        let object = UnsafeMutablePointer<GObject>(settings)
+        var value = GValue()
+        g_value_init(&value, GType(5 << 2))  // G_TYPE_BOOLEAN
+        defer { g_value_unset(&value) }
+        g_value_set_boolean(&value, scheme == GHOSTTY_COLOR_SCHEME_DARK ? 1 : 0)
+        g_object_set_property(object, preferDarkProperty, &value)
     }
 
     private static func read(_ settings: OpaquePointer) -> ghostty_color_scheme_e {
@@ -54,7 +71,7 @@ final class Appearance {
         g_value_init(&value, spec.pointee.value_type)
         defer { g_value_unset(&value) }
         g_object_get_property(object, name, &value)
-        if g_type_check_value_holds(&value, GType(20 << 2)) != 0 {  // G_TYPE_BOOLEAN
+        if g_type_check_value_holds(&value, GType(5 << 2)) != 0 {  // G_TYPE_BOOLEAN
             return Int(g_value_get_boolean(&value))
         }
         return Int(g_value_get_enum(&value))

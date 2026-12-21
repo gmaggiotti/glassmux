@@ -35,6 +35,10 @@ extension UnsafeMutablePointer {
         UnsafeMutableRawPointer(self).assumingMemoryBound(to: T.self)
     }
 
+    /// The same object as a final GTK class, which Swift imports as an
+    /// opaque pointer (GtkLabel, GtkPaned …).
+    func cast() -> OpaquePointer { OpaquePointer(self) }
+
     var raw: UnsafeMutableRawPointer { UnsafeMutableRawPointer(self) }
 }
 

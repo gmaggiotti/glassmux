@@ -37,4 +37,21 @@ void *glassmux_gdk_egl_display(void);
 // The path of the libghostty.so this process loaded, or NULL.
 const char *glassmux_libghostty_path(void);
 
+// Called when the container is allocated; the callback places every
+// visible child with glassmux_pane_container_place.
+typedef void (*glassmux_container_layout_cb)(void *userdata, int width, int height);
+
+// A GtkWidget (CSS name `glassmux-panes`) that asks for no size and puts
+// its children where the layout callback says. Children added later draw
+// on top.
+void *glassmux_pane_container_new(glassmux_container_layout_cb cb, void *userdata);
+// Replaces the userdata given to the layout callback.
+void glassmux_pane_container_set_userdata(void *container, void *userdata);
+void glassmux_pane_container_add(void *container, void *child);
+void glassmux_pane_container_remove(void *child);
+// Moves a child to the top of the stack (drawn last, hit first).
+void glassmux_pane_container_raise(void *child);
+// Only from the layout callback. Hidden children are skipped.
+void glassmux_pane_container_place(void *child, int x, int y, int width, int height);
+
 #endif
