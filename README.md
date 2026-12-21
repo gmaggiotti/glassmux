@@ -600,6 +600,11 @@ exact version. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Voice control: push-to-talk (⌥Space) with on-device speech recognition, talking to a specific agent ("socket-api, run the tests"). Plan: [docs/VOICE_PLAN.md](docs/VOICE_PLAN.md).
 - [ ] Maybe: a higher-accuracy speech engine (WhisperKit), if Apple's recognizer isn't good enough
 - [x] `glassmux ls`, `glassmux focus` and `glassmux send`
+- [x] Configurable shortcuts on macOS and Linux: `keybind` lines in glassmux's `config` file ([Changing shortcuts](#changing-shortcuts))
+- [x] Linux app (GTK 4), built from source: workspaces, splits, sidebar, agents with live status and notifications, session restore, light/dark, safe close. Plan: [docs/LINUX_APP_PLAN.md](docs/LINUX_APP_PLAN.md).
+- [x] Linux app in CI: tests, lint, a zero-warning build and a launch smoke test on every PR
+- [ ] Next for Linux: functional tests with real key presses, then packages to install
+- [ ] Later: browser panes and traces in the Linux app
 - [ ] Later: remote agents over SSH, starting with live status (sidebar and notifications) from a forwarded socket that only accepts status reports
 - [ ] Later: conflict radar: warn as soon as two agents edit the same code ("socket-api and ui are both editing `Router.swift`, lines 40–80"), in the sidebar before anyone merges, with one click to tell both agents or pause one
 - [ ] Later: the rest of the CLI and socket API (`new`, `capture`, `kill`)
