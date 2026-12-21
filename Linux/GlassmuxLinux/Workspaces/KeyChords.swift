@@ -1,8 +1,36 @@
 import CGtk
+import Foundation
 import GlassmuxCore
 
+/// The app's shortcuts: the Linux defaults plus the `keybind` lines in
+/// `~/.config/glassmux/config`, read once at launch.
+@MainActor
+enum Shortcuts {
+    static private(set) var table = Keybindings.defaults(for: .linux)
+    /// The config's bad lines, to show the user once.
+    static private(set) var problems: [GlassmuxError] = []
+
+    static func load() {
+        (table, problems) = Keybindings.load(paths: Paths(), platform: .linux)
+        for problem in problems { log("config: \(problem.message)") }
+    }
+
+    /// A Ghostty config file that drops Ghostty's own bindings for the
+    /// defaults the user freed, so those keys reach the terminal. Loaded
+    /// before the user's Ghostty files, whose bindings still win.
+    static func freedKeysConfig() -> URL? {
+        let freed = table.ghosttyTriggersFreed
+        guard !freed.isEmpty else { return nil }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("glassmux-freed-keys-\(getpid()).ghostty")
+        let text = freed.map { "keybind = \($0)=unbind" }.joined(separator: "\n") + "\n"
+        guard (try? text.write(to: url, atomically: true, encoding: .utf8)) != nil else { return nil }
+        return url
+    }
+}
+
 /// The ways a GDK key press can read as a `KeyChord`, for
-/// `LinuxShortcuts.command(for:)`.
+/// `Keybindings.command(for:)`.
 ///
 /// Characters come from the key's unshifted level in the active layout (so
 /// Ctrl+Shift+1 is `1`, not `!`), then from its shifted level if that's a
@@ -17,8 +45,9 @@ func keyChords(event: OpaquePointer, display: OpaquePointer?) -> [KeyChord] {
     if state & GDK_SHIFT_MASK.rawValue != 0 { modifiers.insert(.shift) }
     if state & GDK_ALT_MASK.rawValue != 0 { modifiers.insert(.alt) }
     if state & GDK_SUPER_MASK.rawValue != 0 { modifiers.insert(.super) }
-    // Every shortcut holds Ctrl: skip the lookup for ordinary typing.
-    guard modifiers.contains(.ctrl) else { return [] }
+    // Every shortcut holds Ctrl, Alt or Super (the parser insists): skip
+    // the lookup for ordinary typing.
+    guard !modifiers.subtracting(.shift).isEmpty else { return [] }
 
     let keyval = gdk_key_event_get_keyval(event)
     switch keyval {

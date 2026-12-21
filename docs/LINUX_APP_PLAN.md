@@ -262,7 +262,58 @@ once in GlassmuxCore.
 **Done when** rebinding a split works after a restart on both platforms,
 and the old key reaches the terminal again.
 
-### M7: Packaging
+> **Built (2026-12-09):** `Keybindings` in GlassmuxCore replaces
+> `LinuxShortcuts`: named actions, defaults for both platforms, the
+> `keybind` parser and its errors, with unit tests. Both apps read
+> `Paths.config` at launch. The macOS menu takes its key equivalents from
+> the table, and `reservedKeys` follows it. Freed defaults are unbound
+> *before* the user's Ghostty config (macOS: in the generated config;
+> Linux: a small file loaded first), so the key reaches the terminal and
+> the user's own Ghostty binding still wins. Choices the plan left open:
+> - Binding an action replaces its default keys; taking another action's
+>   key unbinds that action. A key bound twice in the file keeps the
+>   first line.
+> - A shortcut must hold Ctrl, Alt or Super, so typing keeps working.
+> - Ghostty's `global:`/`all:` prefixes and key sequences are refused.
+> - Push to Talk (⌥Space) stays fixed.
+>
+> Verified headlessly: a bad line is reported with file, line and fix.
+> Pressing keys is verified by hand on Linux and by Gabe on macOS, and
+> automatically from M7 on.
+
+### M7: Functional tests
+Repeatable, headless checks of what M3–M6 verified by hand, run in CI.
+- **Harness.** `Scripts/smoke-linux.sh`'s setup moves into a sourced
+  helper: D-Bus, Xvfb with GDK's X11 backend (or the user's own display),
+  and an isolated `GLASSMUX_HOME`, `XDG_CONFIG_HOME` and socket. It
+  provides `launch` (with an optional glassmux config and Ghostty config),
+  `key <trigger>` (xdotool, aimed at the app's window), `wait_for`
+  (polling with a timeout, never fixed sleeps) and `quit`. Each test is a
+  shell function and gets a fresh app. `make functional` runs them; CI's
+  `linux-app` job runs it after `make smoke`.
+- **Real keys.** xdotool sends real X events, so a press goes through GTK,
+  the capture-phase controller and libghostty as a user's does.
+- **Assertions through the socket.** Splits, closes, focus, swap and
+  workspace selection through `glassmux ls --json`; status through
+  `report` and `hook`. Whether a key reached the terminal: the test's
+  Ghostty config binds it to `text:<marker>` while the pane runs
+  `cat > <file>`.
+- **Socket additions** where `ls` can't see the result, each useful to
+  scripts too: zoom and pane sizes, sidebar visibility, the open dialog
+  (its title and buttons, and answering it by button name, so safe close
+  and the config-problems dialog are testable), and `glassmux keys` (the
+  live shortcut table). Documented in ARCHITECTURE.md → socket protocol.
+- **First tests:** M6's rebind, unbind and bad-line cases; splits, focus,
+  swap, zoom, equalize and workspace switching; safe close (dirty, clean,
+  Cancel, several agents); appearance persisting across restarts.
+- macOS comes after Linux proves out: the same shell tests with the socket
+  assertions, keys sent through the menu path (an AppleScript keystroke,
+  which needs Accessibility) or an XCUITest target. Decide which then.
+
+**Done when** `make functional` passes locally and in CI, covers the
+first tests above, and the M6 manual checklist is no longer needed.
+
+### M8: Packaging
 - `.deb` (`make deb`) and Flatpak (manifest in the repo) with the app, the
   CLI, `libghostty.so`, a `.desktop` file and the icon.
 - "Install command-line tool" puts `glassmux` on the PATH
@@ -292,7 +343,7 @@ and the old key reaches the terminal again.
 - **Rendering in CI (low–medium).** No GPU on CI runners: smoke-test under
   `Xvfb` + `llvmpipe` and keep pixel checks out of CI.
 - **Flatpak sandbox (medium).** glassmux starts shells and agents in the
-  user's repos, which a sandbox gets in the way of. Settle this in M7
+  user's repos, which a sandbox gets in the way of. Settle this in M8
   before promising Flatpak.
 
 ## Open questions

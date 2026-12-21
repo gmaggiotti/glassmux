@@ -122,6 +122,9 @@ final class WorkspaceController {
         case .quit:
             // The window asks first if programs are running.
             if let window { gtk_window_close(window) }
+        case .closeWindow, .toggleTraceInspector, .toggleFullScreen, .openBrowser, .focusAddressBar, .find,
+            .findNext, .findPrevious, .useSelectionForFind:
+            break  // macOS only so far; the config parser refuses them here
         }
     }
 

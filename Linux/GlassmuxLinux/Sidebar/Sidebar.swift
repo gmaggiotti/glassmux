@@ -86,7 +86,7 @@ final class Sidebar {
         gtk_box_append(content.cast(), gtk_label_new("New Workspace"))
         gtk_button_set_child(newButton.cast(), content)
         gtk_widget_add_css_class(newButton, "flat")
-        if let chord = LinuxShortcuts.chord(for: .newWorkspace) {
+        if let chord = Shortcuts.table.chord(for: .newWorkspace) {
             gtk_widget_set_tooltip_text(newButton, "New Workspace (\(chord.label))")
         }
         gtk_box_append(footer.cast(), newButton)
@@ -286,7 +286,7 @@ private final class SidebarRowView {
     }
 
     private func shortcut(_ position: Int) -> String {
-        position < 9 ? (LinuxShortcuts.chord(for: .selectWorkspace(position))?.label ?? "") : ""
+        position < 9 ? (Shortcuts.table.chord(for: .selectWorkspace(position))?.label ?? "") : ""
     }
 
     private func showAttention(_ attention: Attention?) {

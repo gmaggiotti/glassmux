@@ -113,7 +113,7 @@ Never touch the user's real `~/.glassmux` (on Linux, `~/.local/state/glassmux`,
 | --- | --- |
 | `project.yml` | XcodeGen spec for the app. Edit this, never the generated `.xcodeproj`. |
 | `Package.swift` | SwiftPM: `GlassmuxCore` (+ the CLI from M4). |
-| `Sources/GlassmuxCore/` | Everything that doesn't need AppKit: split tree and workspace/focus rules, paths, git worktrees, agent kinds and their hooks (Claude Code, Codex, Gemini CLI), agent workspaces, browser pane kinds and addresses, Ghostty config parsing, transcript traces (Claude Code, Codex) and pricing. |
+| `Sources/GlassmuxCore/` | Everything that doesn't need AppKit: split tree and workspace/focus rules, paths, git worktrees, agent kinds and their hooks (Claude Code, Codex, Gemini CLI), agent workspaces, browser pane kinds and addresses, Ghostty config parsing, the keybinding table and its config file, transcript traces (Claude Code, Codex) and pricing. |
 | `App/AppDelegate.swift`, `App/MainMenu.swift` | App lifecycle and menu bar. |
 | `App/AppearanceController.swift` | Light/dark/system appearance, persisted. |
 | `App/MainWindowController.swift` | The window: native sidebar split, toolbar. |
@@ -136,7 +136,7 @@ Never touch the user's real `~/.glassmux` (on Linux, `~/.local/state/glassmux`,
 | `App/Terminal/TerminalPane.swift` | One terminal surface and its delegate callbacks. |
 | `App/Terminal/GlassmuxTerminalView.swift` | Subclass of the package's view, with input fixes (dictation). |
 | `App/Terminal/FindBar.swift`, `App/Terminal/WorkspaceController+Find.swift` | Scrollback search: the find bar over a terminal pane and Edit → Find (⌘F, ⌘G, ⇧⌘G, ⌘E). |
-| `Linux/GlassmuxLinux/` | The GTK 4 app (in `Package.swift` only with `GLASSMUX_LINUX_APP=1`): `main.swift`, `MainWindow` (header bar, menu, shortcut capture), `Appearance`, `Styles` (CSS, status colors, robot icon), `Workspaces/` (`WorkspaceController`, `PaneContainer`, `KeyChords`), `Sidebar/`, `Agents/` (socket, launching and agent actions, session, `NewAgentDialog`, `CloseAgentDialog`, D-Bus `Notifier`), `Terminal/` (`GhosttyRuntime`, `TerminalPane` with keys and input methods, `Clipboard`). Its shortcut table is `LinuxShortcuts` in GlassmuxCore. |
+| `Linux/GlassmuxLinux/` | The GTK 4 app (in `Package.swift` only with `GLASSMUX_LINUX_APP=1`): `main.swift`, `MainWindow` (header bar, menu, shortcut capture), `Appearance`, `Styles` (CSS, status colors, robot icon), `Workspaces/` (`WorkspaceController`, `PaneContainer`, `KeyChords`), `Sidebar/`, `Agents/` (socket, launching and agent actions, session, `NewAgentDialog`, `CloseAgentDialog`, D-Bus `Notifier`), `Terminal/` (`GhosttyRuntime`, `TerminalPane` with keys and input methods, `Clipboard`). Its shortcut table is `Keybindings` in GlassmuxCore. |
 | `Linux/GlassmuxGtkShims/` | C: the terminal widget (presents libghostty's frames), the pane container widget, EGL display, libghostty's path. `CLibghostty`, `CGtk4` expose the headers. |
 | `Scripts/smoke-linux.sh` | `make smoke`: launches the Linux app headlessly (Xvfb, llvmpipe) and checks a terminal works; CI runs it. |
 | `Scripts/build-libghostty.sh`, `patches/ghostty/` | Builds libghostty for Linux from the pinned Ghostty commit plus our patch (ARCHITECTURE.md → libghostty on Linux). |
@@ -157,10 +157,12 @@ Never touch the user's real `~/.glassmux` (on Linux, `~/.local/state/glassmux`,
   and prints nothing.
 - **License hygiene:** MIT. Never copy code from cmux (AGPL) or from
   Ghostty's GPL shell-integration scripts.
-- **New shortcut? Add it to `GhosttyUserConfig.reservedKeys`,** or the
-  terminal view may swallow it (see ARCHITECTURE.md → Reserved shortcuts).
-  On Linux, add it to `LinuxShortcuts`, on a key Ghostty's Linux defaults
-  leave free (`LinuxShortcutsTests` checks).
+- **New shortcut? Add a `WorkspaceCommand` and its defaults to
+  `Keybindings`** (GlassmuxCore) for both platforms. The menus and
+  `GhosttyUserConfig.reservedKeys` follow the table, so the terminal view
+  doesn't swallow it (see ARCHITECTURE.md → Reserved shortcuts). On Linux,
+  pick a key Ghostty's Linux defaults leave free (`KeybindingsTests`
+  checks), and list the action in README → Changing shortcuts.
 - Pin dependencies exactly. libghostty's API is unstable.
 - Errors (`GlassmuxError`) tell the user what to do next.
 - Comments explain *why*, not *what*.
