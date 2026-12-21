@@ -34,6 +34,8 @@ struct SidebarAgentRow: Equatable {
     var attention: Attention?
     var branch: String?
     var focused: Bool
+    /// Restart Agent resumes its conversation.
+    var resumes: Bool
 }
 
 /// The workspace list: a `GtkListBox` of workspaces with their agents as
@@ -53,6 +55,7 @@ final class Sidebar {
     var onRename: ((WorkspaceID, String) -> String?)?
     var onClose: ((WorkspaceID) -> Void)?
     var onNew: (() -> Void)?
+    var onAgentAction: ((PaneID, AgentAction) -> Void)?
 
     private let list: UnsafeMutablePointer<GtkWidget>
     private var items: [Item] = []
@@ -150,6 +153,7 @@ final class Sidebar {
             row.onClose = { [weak self] in
                 if case let .workspace(id) = item { self?.onClose?(id) }
             }
+            row.onAgentAction = { [weak self] pane, action in self?.onAgentAction?(pane, action) }
             rows[item] = row
             gtk_list_box_append(list.cast(), row.row)
         }
@@ -169,12 +173,13 @@ final class Sidebar {
 
 /// One row: a workspace (terminal icon, name, shortcut, directory) or an
 /// agent (robot tinted by status, name, "status · age", what it's doing,
-/// branch).
+/// branch). Right-click for the workspace's or agent's actions.
 @MainActor
 private final class SidebarRowView {
     let row: UnsafeMutablePointer<GtkWidget>
     var onRename: ((String) -> String?)?
     var onClose: (() -> Void)?
+    var onAgentAction: ((PaneID, AgentAction) -> Void)?
 
     private let item: Sidebar.Item
     private let icon: UnsafeMutablePointer<GtkWidget>
@@ -225,7 +230,7 @@ private final class SidebarRowView {
         for child in [top, detail, footnote] { gtk_box_append(box.cast(), child) }
         gtk_list_box_row_set_child(row.cast(), box)
 
-        if case .workspace = item { addContextMenu() }
+        addContextMenu()
     }
 
     func showWorkspace(_ workspace: SidebarRow) {
@@ -331,8 +336,22 @@ private final class SidebarRowView {
         let popover = makePopover(menu)
         var rect = GdkRectangle(x: gint(x), y: gint(y), width: 1, height: 1)
         gtk_popover_set_pointing_to(popover.cast(), &rect)
-        addMenuButton(menu, "Rename…") { [weak self] in self?.startRename() }
-        addMenuButton(menu, "Close Workspace") { [weak self] in self?.onClose?() }
+        // The agent this row shows: its own row's, or a one-agent
+        // workspace's.
+        let agent = shownAgent
+        if case .workspace = item {
+            addMenuButton(menu, "Rename…") { [weak self] in self?.startRename() }
+        }
+        if let agent {
+            let act = { [weak self] (action: AgentAction) in self?.onAgentAction?(agent.pane, action) }
+            addMenuButton(menu, "Open Folder") { act(.openFolder) }
+            if agent.branch != nil { addMenuButton(menu, "Copy Branch Name") { act(.copyBranch) } }
+            addMenuButton(menu, agent.resumes ? "Resume Agent…" : "Restart Agent…") { act(.restart) }
+            addMenuButton(menu, "Close Agent") { act(.close) }
+        }
+        if case .workspace = item {
+            addMenuButton(menu, "Close Workspace") { [weak self] in self?.onClose?() }
+        }
         gtk_popover_popup(popover.cast())
     }
 

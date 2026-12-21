@@ -42,6 +42,13 @@ struct LinuxShortcutsTests {
         #expect(LinuxShortcuts.command(for: [KeyChord(.character("h"), [.ctrl, .alt, .shift])]) == .swap(.left))
     }
 
+    @Test func agentKeysAddAltToTheMacOSLetters() {
+        #expect(LinuxShortcuts.chord(for: .newAgent)?.label == "Ctrl+Alt+Shift+A")
+        #expect(LinuxShortcuts.chord(for: .jumpToWaitingAgent)?.label == "Ctrl+Alt+Shift+U")
+        // Ctrl+Shift+U is the input method's Unicode entry.
+        #expect(LinuxShortcuts.command(for: [KeyChord(.character("u"), [.ctrl, .shift])]) == nil)
+    }
+
     /// Ghostty's default Linux bindings (src/config/Config.zig at the pinned
     /// commit) that do something glassmux doesn't. None may be taken.
     @Test func leavesGhosttysOwnBindingsAlone() {
