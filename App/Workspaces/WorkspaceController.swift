@@ -100,11 +100,7 @@ final class WorkspaceController: NSViewController {
         if let ws = list.selected, let container = containers[ws.id] {
             container.apply(ws, dimColor: dimColor, headers: headers(for: ws))
             // Let a click on the sidebar finish before taking focus.
-            if let pane = panes[ws.focused] {
-                DispatchQueue.main.async { pane.focus() }
-            } else if let browser = browsers[ws.focused] {
-                DispatchQueue.main.async { browser.focus() }
-            }
+            DispatchQueue.main.async { [weak self] in self?.focusCurrentPane() }
             for pane in ws.agentPanes where ws.isVisible(pane) {
                 notifier.clear(agent: ws.agents[pane]!.name)
             }
@@ -112,6 +108,18 @@ final class WorkspaceController: NSViewController {
         }
         renderSidebar()
         updateWindowTitle()
+    }
+
+    /// Gives the keyboard to the pane that's focused now, not the one that
+    /// was when `render()` asked. Taking focus selects a pane, so two
+    /// queued calls for different panes would reselect each other forever.
+    private func focusCurrentPane() {
+        guard let id = list.focusedPane else { return }
+        if let pane = panes[id] {
+            pane.focus()
+        } else {
+            browsers[id]?.focus()
+        }
     }
 
     /// Header contents for each terminal pane of a workspace: agents get
