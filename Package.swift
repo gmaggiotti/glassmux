@@ -47,7 +47,12 @@ let package = Package(
         let libghostty = "\(Context.packageDirectory)/vendor/libghostty-linux"
         package.dependencies += [
             // GTK 4 bindings (only the Gtk product, not the SwiftCrossUI framework).
-            .package(url: "https://github.com/moreSwift/swift-cross-ui", exact: "0.11.0")
+            .package(url: "https://github.com/moreSwift/swift-cross-ui", exact: "0.11.0"),
+            // Not used by us: swift-cross-ui brings it in through AndroidKit,
+            // and 2.1.1+ adds an AndroidMedia target that clashes with
+            // AndroidKit's, which stops the build. Drop this pin once a
+            // newer swift-cross-ui resolves without it.
+            .package(url: "https://github.com/swift-android-sdk/swift-android-native.git", exact: "2.1.0"),
         ]
         package.targets += [
             .systemLibrary(name: "CLibghostty", path: "Linux/CLibghostty"),
