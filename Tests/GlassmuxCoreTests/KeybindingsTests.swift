@@ -146,6 +146,32 @@ struct KeybindingParserTests {
         #expect(table.command(for: [KeyChord(.character("y"), [.ctrl, .shift])]) == .split(.right))
     }
 
+    @Test func listsEveryKeyOfAnAction() {
+        let (table, _) = parse("keybind = ctrl+shift+x=split-right\nkeybind = ctrl+shift+y=split-right")
+        #expect(table.chords(for: .split(.right)).map(\.label) == ["Ctrl+Shift+X", "Ctrl+Shift+Y"])
+        #expect(table.chords(for: .split(.down)).map(\.label) == ["Ctrl+Shift+E"])
+        #expect(table.chords(for: .renameWorkspace).isEmpty)
+    }
+
+    @Test func readsTheReadmesExample() {
+        let text = """
+            keybind = super+shift+x=split-right   # Split Right is now ⇧⌘X; ⌘D goes to the terminal
+            keybind = ctrl+alt+h=focus-pane:left  # on Linux, instead of Ctrl+Alt+←
+            keybind = super+e=unbind              # ⌘E does nothing in glassmux
+            """
+        let (table, problems) = parse(text, .macOS)
+        #expect(problems.isEmpty)
+        #expect(table.chord(for: .split(.right))?.ghosttyTrigger == "super+shift+x")
+        #expect(table.chord(for: .focus(.left))?.ghosttyTrigger == "ctrl+alt+h")
+        #expect(table.chord(for: .useSelectionForFind) == nil)
+    }
+
+    @Test func aHashCanStillBeAKey() {
+        let (table, problems) = parse("  # a comment\nkeybind = ctrl+#=split-right # mine")
+        #expect(problems.isEmpty)
+        #expect(table.chord(for: .split(.right)) == KeyChord(.character("#"), .ctrl))
+    }
+
     @Test func takingAnotherActionsKeyUnbindsIt() {
         let (table, problems) = parse("keybind = ctrl+shift+t=split-right")
         #expect(problems.isEmpty)

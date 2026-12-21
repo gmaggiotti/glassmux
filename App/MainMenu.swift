@@ -148,8 +148,7 @@ enum MainMenu {
         for n in 1...9 {
             focusNumberMenu.add(
                 "Pane \(n)", #selector(WorkspaceController.focusPaneByTag(_:)), command: .focusPane(n - 1),
-                icon: "\(n).square", target: ws
-            ).tag = n - 1
+                icon: "\(n).square", tag: n - 1, target: ws)
         }
         paneMenu.addItem(.separator())
         paneMenu.add(
@@ -180,8 +179,7 @@ enum MainMenu {
         for n in 1...9 {
             windowMenu.add(
                 "Workspace \(n)", #selector(WorkspaceController.selectWorkspaceByTag(_:)),
-                command: .selectWorkspace(n - 1), icon: "terminal", target: ws
-            ).tag = n - 1
+                command: .selectWorkspace(n - 1), icon: "terminal", tag: n - 1, target: ws)
         }
 
         let mainMenu = NSMenu()
@@ -198,15 +196,33 @@ extension NSMenu {
     @MainActor fileprivate static var keys = Keybindings.defaults(for: .macOS)
 
     /// Add an item whose shortcut is the command's in the table, if any.
-    @discardableResult
+    /// A menu item has only one key equivalent, so each further key gets a
+    /// hidden twin: the terminal gave those keys up too (`reservedKeys`).
+    @MainActor @discardableResult
     fileprivate func add(
         _ title: String,
         _ action: Selector,
         command: WorkspaceCommand,
         icon: String,
+        tag: Int = 0,
         target: AnyObject? = nil
     ) -> NSMenuItem {
-        guard let chord = NSMenu.keys.chord(for: command) else {
+        let chords = NSMenu.keys.chords(for: command)
+        let item = add(title, action, chord: chords.first, icon: icon, target: target)
+        item.tag = tag
+        for chord in chords.dropFirst() {
+            let twin = add(title, action, chord: chord, icon: icon, target: target)
+            twin.tag = tag
+            twin.isHidden = true
+            twin.allowsKeyEquivalentWhenHidden = true
+        }
+        return item
+    }
+
+    private func add(
+        _ title: String, _ action: Selector, chord: KeyChord?, icon: String, target: AnyObject?
+    ) -> NSMenuItem {
+        guard let chord else {
             return add(title, action, key: "", modifiers: [], icon: icon, target: target)
         }
         let (key, mods) = chord.macKeyEquivalent

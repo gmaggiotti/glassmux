@@ -387,6 +387,11 @@ public struct Keybindings: Equatable, Sendable {
         shortcuts.first { $0.command == command }?.chord
     }
 
+    /// All the command's chords, the one menus show first.
+    public func chords(for command: WorkspaceCommand) -> [KeyChord] {
+        shortcuts.filter { $0.command == command }.map(\.chord)
+    }
+
     /// Triggers glassmux handles, so the terminal mustn't (macOS's
     /// libghostty swallows any key Ghostty binds).
     public var ghosttyTriggersInUse: [String] {
@@ -426,8 +431,8 @@ public struct Keybindings: Equatable, Sendable {
             func problem(_ message: String) {
                 problems.append(GlassmuxError("\(file):\(number): \(message)", code: "bad_config"))
             }
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty || line.hasPrefix("#") { continue }
+            let line = stripComment(raw).trimmingCharacters(in: .whitespaces)
+            if line.isEmpty { continue }
             guard let equals = line.firstIndex(of: "=") else {
                 problem("“\(line)” isn't a setting; write keybind = <keys>=<action>, \(example)")
                 continue
@@ -491,6 +496,17 @@ public struct Keybindings: Equatable, Sendable {
         }
         table.reindex()
         return (table, problems)
+    }
+
+    /// Drops a comment: a "#" that starts the line or follows a space. Any
+    /// other "#" is a key (`ctrl+#=split-right`).
+    static func stripComment(_ line: Substring) -> Substring {
+        var previous: Character = " "
+        for index in line.indices {
+            if line[index] == "#", previous.isWhitespace { return line[..<index] }
+            previous = line[index]
+        }
+        return line
     }
 
     /// Splits `ctrl+shift+o=split-right` at the "=" between the keys and
